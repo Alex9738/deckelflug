@@ -1,0 +1,28 @@
+/* game.js ohne Browser laden (Attrappen für Seite, Szene, Personen): node tools/node.js "SIM.series('mit','mit',2,1,200)" */
+const fs = require("fs"),
+  vm = require("vm"),
+  path = require("path"),
+  root = path.dirname(__dirname);
+const T = require("/home/claude/t/package/build/three.min.js");
+const els = {},
+  el = () => ({ hidden: false, style: { setProperty() {} }, dataset: {}, classList: { toggle() {}, add() {}, remove() {} }, textContent: "", innerHTML: "", value: "", className: "", firstChild: {}, lastChild: {}, addEventListener() {}, setAttribute() {} });
+const obj = () => ({ position: new T.Vector3(), t: 9, w: 0, ax: new T.Vector3(1, 0, 0), fill() {} });
+const box = {
+  console, Math, performance, THREE: T, innerWidth: 390, innerHeight: 800, devicePixelRatio: 1,
+  matchMedia: () => ({ matches: false }), localStorage: { getItem: () => null, setItem() {} }, navigator: {},
+  requestAnimationFrame() {}, addEventListener() {},
+  document: { getElementById: (i) => (els[i] = els[i] || el()), querySelectorAll: () => [], addEventListener() {} },
+  makeBar: () => ({ FL: -125, sn: { add() {}, remove() {} }, cam: new T.PerspectiveCamera(), rd: { setPixelRatio() {}, setSize() {} }, bottle: obj, cap: obj, og: {}, dots: [], fairy: [] }),
+  makePerson: () => ({ st: {}, g: {} }), fetch: async () => ({ ok: true, json: async () => ({}) }),
+};
+box.window = box;
+let src = fs.readFileSync(root + "/game.js", "utf8");
+const i = src.lastIndexOf("}");
+src = src.slice(0, i) + "\nwindow.__ev=c=>eval(c);\n}";
+vm.createContext(box);
+vm.runInContext(src, box);
+setTimeout(() => {
+  box.__ev(fs.readFileSync(__dirname + "/sim.js", "utf8"));
+  const r = box.__ev(process.argv[2]);
+  console.log(typeof r == "string" ? r : JSON.stringify(r));
+}, 30);

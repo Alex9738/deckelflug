@@ -1,0 +1,1069 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Deckelflug</title>
+    <meta
+      name="claude:search"
+      content="Deckelflug is a realistic 3D party game about flicking bottle caps across a mat on a bar table. Two lifelike players sit opposite each other; you pull a cap back, aim and let the hand flick it at the other side's rings and bottles, then pass the phone on. Caps slide, bounce, hop and fall off the table with real physics. Also known as a bottle cap flicking game, Kronkorken schnippen, Trinkspiel; plays like curling or shuffleboard."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+    <style>
+      @font-face { font-family: "Lilita One"; src: url(fonts/lilita.woff2) format("woff2"); font-display: swap }
+      @font-face { font-family: Manrope; font-weight: 200 800; src: url(fonts/manrope.woff2) format("woff2"); font-display: swap }
+      :root {
+        --ink: #fbf3e4;
+        --dim: #d3c4b0;
+        --glass: #17100cd9;
+        --line: #ffffff1f;
+        --hot: #ffb52e;
+        --a: #2f6fe0;
+        --b: #c92f45;
+        --st: env(safe-area-inset-top, 0px);
+        --sb: env(safe-area-inset-bottom, 0px);
+        --sl: env(safe-area-inset-left, 0px);
+        --sr: env(safe-area-inset-right, 0px);
+        --big: "Lilita One", "Arial Rounded MT Bold", Impact, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        color-scheme: dark;
+        margin: 0;
+        background: #120b08;
+        color: var(--ink);
+        font:
+          500 16px/1.45 Manrope,
+          system-ui,
+          sans-serif;
+        font-synthesis: none;
+        overflow: hidden;
+        position: fixed;
+        inset: 0;
+        overscroll-behavior: none;
+        touch-action: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      h1,
+      h2 {
+        margin: 0;
+        font-weight: 800;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        min-height: 44px;
+        border: 0;
+        border-radius: 14px;
+        cursor: pointer;
+        touch-action: manipulation;
+        font-weight: 700;
+        background: var(--glass);
+      }
+      button:active {
+        transform: scale(0.97);
+      }
+      :focus-visible {
+        outline: 3px solid var(--hot);
+        outline-offset: 2px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="c" aria-label="Spieltisch: am Korken ziehen und loslassen"></canvas>
+
+    <style>
+      header {
+        position: fixed;
+        inset: 0 0 auto;
+        padding: calc(8px + var(--st)) calc(10px + var(--sr)) 0 calc(10px + var(--sl));
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        pointer-events: none;
+      }
+      .side {
+        display: grid;
+        gap: 8px;
+        justify-items: start;
+        width: min(36%, 190px);
+      }
+      .duo .side {
+        width: min(41%, 230px);
+      }
+      .side + .side {
+        justify-items: end;
+      }
+      .side > * {
+        pointer-events: auto;
+      }
+      .team {
+        position: relative;
+        width: 100%;
+        height: 44px;
+        border-radius: 13px;
+        padding: 6px 10px 7px;
+        background: var(--glass);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        border: 2px solid transparent;
+        transition: border-color 0.3s;
+      }
+      .team b {
+        font-size: 14px;
+        line-height: 1.15;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding-right: 24px;
+      }
+      .team.on {
+        border-color: var(--t);
+      }
+      .bar {
+        display: flex;
+        gap: 3px;
+      }
+      .bar i {
+        flex: 1;
+        height: 7px;
+        border-radius: 4px;
+        background: linear-gradient(90deg, var(--t) var(--f), #ffffff2e var(--f));
+      }
+      .bar span {
+        position: absolute;
+        right: 10px;
+        top: 5px;
+        font-size: 15px;
+        line-height: 1.15;
+        font-weight: 800;
+      }
+      #menu {
+        padding: 0;
+        width: 44px;
+        display: grid;
+        place-items: center;
+      }
+      #evt {
+        max-width: 100%;
+        padding: 0 11px 0 9px;
+        font-size: 13px;
+        line-height: 1.15;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--hot);
+      }
+      #evt svg {
+        flex: none;
+      }
+      #msgs {
+        position: fixed;
+        left: calc(14px + var(--sl));
+        right: calc(14px + var(--sr));
+        top: 33%;
+        display: grid;
+        gap: 10px;
+        justify-items: center;
+        text-align: center;
+        pointer-events: none;
+      }
+      #say {
+        margin: 0;
+        padding: 9px 16px;
+        border-radius: 14px;
+        background: var(--glass);
+        box-shadow: inset 0 0 0 2px var(--t, transparent);
+        font-weight: 800;
+        font-size: 16px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      #say.big {
+        font: 900 24px/1.15 var(--big);
+        padding: 11px 20px;
+      }
+      #say:not(.pop, .stay),
+      #toast:not(.show) {
+        display: none;
+      }
+      #say.pop,
+      #toast.show {
+        animation: rein 0.28s ease-out;
+      }
+      #say.weg,
+      #toast.weg {
+        opacity: 0;
+        transition: opacity 0.3s;
+      }
+      @keyframes rein {
+        from {
+          opacity: 0;
+          transform: scale(0.86);
+        }
+      }
+      #toast {
+        text-shadow:
+          0 2px 10px #000,
+          0 0 3px #000;
+      }
+      #toast b {
+        display: block;
+        font: 900 32px/1.1 var(--big);
+        color: var(--hot);
+      }
+      #toast span {
+        font-weight: 700;
+      }
+      #dock {
+        width: fit-content;
+        position: fixed;
+        left: 0;
+        bottom: 0;
+        padding: 0 0 calc(12px + var(--sb)) calc(12px + var(--sl));
+        display: flex;
+        flex-direction: column-reverse;
+        gap: 12px;
+        align-items: flex-start;
+        pointer-events: none;
+        transition: opacity 0.25s;
+      }
+      #dock.dim {
+        opacity: 0.3;
+      }
+      #dock.off {
+        opacity: 0;
+        visibility: hidden;
+      }
+      #dock.off * {
+        pointer-events: none !important;
+      }
+      #dock > * {
+        pointer-events: auto;
+      }
+      #spinbox {
+        width: 132px;
+        display: grid;
+        justify-items: center;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.2;
+        text-align: center;
+      }
+      #sl {
+        padding: 3px 9px;
+        border-radius: 9px;
+        background: var(--glass);
+      }
+      #spin {
+        position: relative;
+        width: 88px;
+        height: 88px;
+        border-radius: 50%;
+        touch-action: none;
+        cursor: pointer;
+        filter: drop-shadow(0 2px 5px #000a);
+      }
+      #spin svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #dot {
+        position: absolute;
+        width: 20px;
+        height: 20px;
+        margin: -10px;
+        left: 50%;
+        top: 50%;
+        border-radius: 50%;
+        background: var(--t, #c92f45);
+        border: 3px solid #fff;
+        box-shadow: 0 1px 4px #0008;
+      }
+      .stack {
+        display: flex;
+        gap: 6px;
+      }
+      .stack button {
+        width: 63px;
+        min-height: 66px;
+        padding: 6px 2px;
+        font-size: 13px;
+        line-height: 1.1;
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        gap: 4px;
+      }
+      #put.go2 {
+        width: 132px;
+        background: var(--hot);
+        color: #241503;
+        font: 900 20px/1.1 var(--big);
+      }
+      #put.go2 svg {
+        display: none;
+      }
+      .hint {
+        outline: 3px solid var(--hot);
+        outline-offset: 4px;
+        border-radius: 16px;
+      }
+      #coach {
+        position: fixed;
+        left: calc(14px + var(--sl));
+        right: calc(14px + var(--sr));
+        top: 31%;
+        max-width: 340px;
+        margin: 0 auto;
+        padding: 12px 14px 8px;
+        border-radius: 18px;
+        background: #1b120ef2;
+        border: 1px solid var(--line);
+        pointer-events: none;
+      }
+      #coach b {
+        font: 900 21px/1.15 var(--big);
+        color: var(--hot);
+      }
+      #coach p {
+        margin: 3px 0 4px;
+        font-size: 15px;
+        line-height: 1.35;
+      }
+      #coach div {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 14px;
+      }
+      #coach button {
+        pointer-events: auto;
+        background: none;
+        padding: 0 8px;
+        margin: 0 -8px;
+        color: var(--dim);
+      }
+      #coach #cn {
+        color: var(--ink);
+        font-weight: 800;
+      }
+      #ghost {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 0;
+        height: 0;
+        pointer-events: none;
+      }
+      #ghost svg {
+        position: absolute;
+        left: -30px;
+        top: -30px;
+        overflow: visible;
+      }
+      #ghost g {
+        animation: zieh 2s ease-in-out infinite;
+        transform: translateY(70px);
+      }
+      @keyframes zieh {
+        0% {
+          transform: none;
+          opacity: 0;
+        }
+        15% {
+          transform: none;
+          opacity: 1;
+        }
+        65%,
+        80% {
+          transform: translateY(100px);
+          opacity: 1;
+        }
+        90%,
+        100% {
+          transform: translateY(100px);
+          opacity: 0;
+        }
+      }
+      @media (orientation: landscape) {
+        #msgs {
+          top: calc(64px + var(--st));
+        }
+        #coach {
+          top: calc(64px + var(--st));
+          margin-right: calc(56px);
+          max-width: 300px;
+        }
+      }
+      @media (orientation: landscape) and (max-height: 480px) {
+        #dock {
+          flex-direction: row;
+          align-items: flex-end;
+        }
+        .stack {
+          flex-direction: column;
+        }
+        #put.go2 {
+          width: 100px;
+        }
+        #spinbox {
+          width: 108px;
+        }
+      }
+    </style>
+    <header id="hud" hidden>
+      <div class="side">
+        <div class="team" id="ta" style="--t: var(--a)">
+          <b id="na"></b>
+          <div class="bar" id="fa" role="img"></div>
+        </div>
+        <button id="evt" hidden>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z" /></svg
+          ><span id="evn"></span>
+        </button>
+      </div>
+      <div class="side">
+        <div class="team" id="tb" style="--t: var(--b)">
+          <b id="nb"></b>
+          <div class="bar" id="fb" role="img"></div>
+        </div>
+        <button id="menu" aria-label="Menü">
+          <svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M3 5h14M3 10h14M3 15h14" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <div id="msgs">
+      <div id="toast" role="status"></div>
+      <p id="say" aria-live="polite"></p>
+    </div>
+    <div id="ghost" hidden>
+      <svg width="60" height="60" viewBox="-30 -30 60 60" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M0 34v78m-10-11 10 11 10-11" stroke-dasharray="1 8" />
+        <g><circle r="20" fill="#ffb52e66" stroke="#ffb52e" /><circle r="7" fill="#fff" stroke="none" /></g>
+      </svg>
+    </div>
+    <div id="coach" role="status" hidden>
+      <b id="ch"></b>
+      <p id="cp"></p>
+      <div><button id="cx">Überspringen</button><span id="cc"></span><button id="cn">Weiter</button></div>
+    </div>
+    <div id="dock" class="off">
+      <div id="spinbox">
+        <div id="spin" role="application" tabindex="0" aria-label="Treffpunkt am Korken, mit Pfeiltasten verschieben" aria-describedby="sl">
+          <svg viewBox="-50 -50 100 100" fill="none" aria-hidden="true">
+            <circle r="43" stroke="#8d877c" stroke-width="9" stroke-dasharray="7.4 5.466" stroke-linecap="butt" />
+            <circle r="42" fill="#d9d4c9" stroke="#a7a196" stroke-width="2" />
+            <circle r="13" stroke="#17100c40" stroke-width="1.5" />
+            <g stroke="#3b332b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M-6-25l6-6 6 6M-6-32l6-6 6 6" />
+              <path d="M-9 34q4-10 9 0q5-10 9 0" />
+              <path d="M-25 7q0-11-9-13m5-4-5 4 3 5" />
+              <path d="M25 7q0-11 9-13m-5-4 5 4-3 5" />
+            </g>
+          </svg>
+          <div id="dot"></div>
+        </div>
+        <span id="sl">Gerade</span>
+      </div>
+      <div class="stack">
+        <button id="view">
+          <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 13S6.5 6 13 6s10.5 7 10.5 7-4 7-10.5 7S2.5 13 2.5 13z" />
+            <circle cx="13" cy="13" r="3" /></svg
+          ><span id="vl">Von oben</span></button
+        ><button id="put">
+          <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="13" cy="13" r="4" />
+            <path d="M13 1.5v5M10.5 4 13 1.5 15.5 4M13 24.5v-5M10.5 22l2.5 2.5 2.5-2.5M1.5 13h5M4 10.5 1.5 13 4 15.5M24.5 13h-5M22 10.5l2.5 2.5-2.5 2.5" /></svg
+          ><span id="pl">Korken setzen</span>
+        </button>
+      </div>
+    </div>
+
+    <style>
+      #setup::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background: linear-gradient(#0d0705b8, #0d070500 34%);
+        pointer-events: none;
+      }
+      #logo {
+        position: fixed;
+        inset: calc(18px + var(--st)) 0 auto;
+        text-align: center;
+        pointer-events: none;
+      }
+      #logo h1 {
+        display: inline-block;
+        position: relative;
+        font: 900 clamp(48px, 15.5vw, 76px)/1 var(--big);
+        letter-spacing: -0.01em;
+        transform: rotate(-3deg);
+        text-shadow:
+          0 2px 0 #b3301f,
+          0 4px 0 #b3301f,
+          0 5px 0 #6e1a10,
+          0 10px 22px #000b;
+      }
+      #logo svg {
+        display: block;
+        width: min(74vw, 330px);
+        margin: 0 auto -12px;
+        overflow: visible;
+      }
+      .sheet {
+        position: fixed;
+        inset: auto calc(10px + var(--sr)) calc(10px + var(--sb)) calc(10px + var(--sl));
+        margin: 0 auto;
+        max-width: 460px;
+        max-height: calc(100% - 20px - var(--st) - var(--sb));
+        overflow: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+        background: #1b120ef0;
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        padding: 14px;
+        z-index: 2;
+      }
+      .sheet h2 {
+        font: 900 28px/1.1 var(--big);
+        letter-spacing: 0;
+      }
+      .sheet p {
+        margin: 4px 0 12px;
+        color: var(--dim);
+      }
+      .lab {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--dim);
+      }
+      .seg {
+        display: flex;
+        gap: 4px;
+        margin: 6px 0 12px;
+        background: #ffffff14;
+        border-radius: 14px;
+        padding: 3px;
+      }
+      #mode {
+        margin-top: 0;
+      }
+      .seg button {
+        flex: 1;
+        background: none;
+        border-radius: 11px;
+        padding: 4px;
+        font-size: 15px;
+      }
+      .seg button[aria-pressed="true"] {
+        background: var(--ink);
+        color: #1b120e;
+      }
+      .names {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .names input {
+        width: 100%;
+        min-height: 46px;
+        font-size: 16px;
+        font-weight: 700;
+        border: 2px solid var(--a);
+        border-radius: 12px;
+        background: #ffffff0f
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%23d3c4b0' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='m3 15 .8-3.6L12 3.2l2.8 2.8-8.2 8.2z'/%3E%3C/svg%3E")
+          no-repeat right 10px center;
+        padding: 0 32px 0 12px;
+        text-overflow: ellipsis;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      .names .b {
+        border-color: var(--b);
+      }
+      .names .solo {
+        grid-column: 1 / -1;
+      }
+      .go {
+        width: 100%;
+        background: var(--hot);
+        color: #241503;
+        font: 900 24px/1.1 var(--big);
+        min-height: 60px;
+        border-radius: 17px;
+      }
+      .go:disabled {
+        color: var(--ink);
+        font: 800 16px/1.2 Manrope, system-ui, sans-serif;
+        text-shadow: 0 1px 4px #000c;
+        cursor: progress;
+        background: linear-gradient(90deg, #b26a10 calc(var(--p, 0) * 1% - 5px), #fff3d6 calc(var(--p, 0) * 1% - 5px) calc(var(--p, 0) * 1%), #ffffff1f 0);
+      }
+      .paused #mode {
+        margin-top: 12px;
+      }
+      .paused .names {
+        margin-bottom: 0;
+      }
+      .paused #start {
+        background: #ffffff1a;
+        color: var(--ink);
+        font: 700 16px/1.2 Manrope, system-ui, sans-serif;
+        min-height: 48px;
+        margin-top: 8px;
+      }
+      .alt2,
+      #onroom .go {
+        width: 100%;
+        margin-bottom: 8px;
+      }
+      .alt2 {
+        background: #ffffff14;
+      }
+      #onb {
+        margin: 8px 0 0;
+      }
+      .names #p1.solo {
+        order: 1;
+      }
+      .teams {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin: 12px 0 10px;
+      }
+      .teams > div {
+        border-radius: 16px;
+        padding: 12px;
+        background: #ffffff0f;
+        box-shadow: inset 0 3px 0 var(--t);
+      }
+      .seat {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        width: 100%;
+        min-height: 48px;
+        margin-top: 8px;
+        padding: 4px 12px;
+        border-radius: 12px;
+        background: var(--t);
+        font-weight: 700;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+      }
+      .seat small {
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .seat.off {
+        opacity: 0.5;
+      }
+      .seat.free {
+        background: none;
+        border: 1.5px dashed #ffffff40;
+        color: var(--dim);
+        font-size: 14px;
+        text-align: left;
+      }
+      #onurl {
+        width: 100%;
+        min-height: 44px;
+        font-size: 16px;
+        margin-top: 8px;
+        border-radius: 12px;
+        border: 1px solid #ffffff40;
+        background: #0004;
+        padding: 0 12px;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      #one {
+        color: #ff9d8a;
+        font-weight: 700;
+      }
+      .sheet a {
+        color: var(--hot);
+      }
+      .foot {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .foot button {
+        flex: 1;
+        background: #ffffff14;
+        font-size: 15px;
+        line-height: 1.2;
+        padding: 5px 8px;
+      }
+      .foot #optb {
+        flex: 1.7;
+      }
+      .foot small {
+        display: block;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--dim);
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: -14px -14px 6px;
+        padding: 8px 8px 4px;
+        position: sticky;
+        top: -14px;
+        z-index: 1;
+        background: #1b120e;
+      }
+      .head button {
+        width: 44px;
+        padding: 0;
+        background: none;
+        display: grid;
+        place-items: center;
+      }
+      #pgrules ul {
+        margin: 0 0 10px;
+        padding-left: 20px;
+        color: var(--dim);
+        font-size: 15px;
+      }
+      #pgrules li {
+        margin-bottom: 6px;
+      }
+      .sheet p.fine {
+        margin: 10px 2px 0;
+        font-size: 13px;
+        line-height: 1.35;
+        text-align: center;
+      }
+      #err p {
+        margin: 2px 2px 10px;
+        color: var(--ink);
+      }
+      .res {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin: 0 0 12px;
+      }
+      .res div {
+        border-radius: 14px;
+        padding: 9px 12px;
+        background: #ffffff12;
+        border: 2px solid var(--t);
+        display: grid;
+        grid-template-columns: auto 1fr;
+        column-gap: 8px;
+        align-items: baseline;
+      }
+      .res b {
+        grid-column: 1 / -1;
+        font-size: 14px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .res strong {
+        font: 900 34px/1.1 var(--big);
+      }
+      .res span {
+        font-size: 14px;
+        color: var(--dim);
+      }
+      #ns {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+        margin: 0 0 12px;
+        font-size: 15px;
+        text-align: center;
+      }
+      #ns th {
+        font-weight: 500;
+        color: var(--dim);
+        width: 46%;
+      }
+      #ns td {
+        font-weight: 800;
+        font-size: 18px;
+      }
+      #ns thead td {
+        font-size: 14px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        border-bottom: 3px solid var(--t);
+      }
+      #ns tbody tr + tr > * {
+        border-top: 1px solid var(--line);
+      }
+      #ns tbody tr > * {
+        padding: 4px 0;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+      }
+      .row #nm {
+        flex: 0 0 104px;
+        background: #ffffff1a;
+      }
+      @media (orientation: landscape) {
+        body:has(#note:not([hidden])) #msgs {
+          right: calc(min(46%, 400px) + 20px);
+        }
+        body:has(#note:not([hidden])) header {
+          padding-right: calc(min(46%, 400px) + 20px + var(--sr));
+        }
+        .sheet {
+          left: auto;
+          width: min(46%, 400px);
+        }
+        #setup {
+          top: calc(10px + var(--st));
+          height: fit-content;
+          margin: auto 0;
+        }
+        #logo {
+          right: calc(min(46%, 400px) + 10px);
+        }
+        #logo h1 {
+          font-size: min(9.5vw, 84px);
+        }
+        #logo svg {
+          width: min(40vw, 330px);
+        }
+      }
+      @media (orientation: landscape) and (max-height: 480px) {
+        #logo {
+          inset: auto calc(min(46%, 400px) + 10px) calc(24px + var(--sb)) 0;
+        }
+      }
+      /* Handy quer: Ergebnis rechts, links bleibt die Person sichtbar */
+      @media (orientation: landscape) and (max-height: 520px) {
+        #note {
+          left: auto;
+          width: 46%;
+          margin: 0;
+          border-radius: 24px 0 0 0;
+        }
+      }
+    </style>
+    <section class="sheet" id="setup" aria-label="Menü">
+      <div id="logo">
+        <svg viewBox="0 0 330 46" fill="none" aria-hidden="true">
+          <path d="M14 44Q150-22 268 22" stroke="#ffb52e" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 11" />
+          <g transform="translate(294 30) rotate(18) scale(1 0.8)">
+            <circle r="21" stroke="#8f1d2e" stroke-width="7" stroke-dasharray="3.9 2.383" />
+            <circle r="20" fill="#c92f45" />
+            <circle r="14" stroke="#fbf3e4" stroke-width="1.5" />
+            <path d="m0-10 2.9 6.1 6.6.9-4.8 4.7 1.2 6.7L0 5.2l-5.9 3.2 1.2-6.7L-9.5-3l6.6-.9z" fill="#fbf3e4" />
+          </g>
+        </svg>
+        <h1>Deckelflug</h1>
+      </div>
+      <div id="pgmain">
+      <button class="go" id="resume" hidden>Weiterspielen</button>
+      <div id="fresh">
+      <div class="seg" id="mode"><button data-v="1">1 gegen 1</button><button data-v="3">2 gegen 1</button><button data-v="2">2 gegen 2</button><button data-v="0">Solo</button></div>
+      <div class="names">
+        <input id="p0" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-label="Name Blau 1" /><input
+          id="p1"
+          class="b"
+          maxlength="12"
+          autocomplete="off"
+          autocapitalize="words"
+          spellcheck="false"
+          enterkeyhint="done"
+          aria-label="Name Rot 1"
+        /><input id="p2" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-label="Name Blau 2" /><input
+          id="p3"
+          class="b"
+          maxlength="12"
+          autocomplete="off"
+          autocapitalize="words"
+          spellcheck="false"
+          enterkeyhint="done"
+          aria-label="Name Rot 2"
+        />
+      </div>
+      </div>
+      <button class="go" id="start" disabled>Bar wird geladen …</button>
+      <div id="err" role="alert" hidden>
+        <p id="et"></p>
+        <button class="go" id="again">Nochmal versuchen</button>
+      </div>
+      <button id="onb" class="alt2"><span id="onbt">Online mit Freunden spielen</span></button>
+      <div class="foot">
+        <button id="optb">Einstellungen<small id="optt"></small></button><button id="ruleb">Regeln</button>
+      </div>
+      <p class="fine">Klappt genauso mit Wasser oder Alkoholfreiem. Wer fährt, bleibt dabei.</p>
+      </div>
+      <div id="pgnet" hidden>
+      <div class="head"><button data-back aria-label="Zurück"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 4-7 7 7 7" /></svg></button><h2>Online spielen</h2></div>
+      <div id="onjoin">
+        <div class="names"><input id="onn" class="solo" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="Dein Name" aria-label="Dein Name" /></div>
+        <p id="onwait" role="status" hidden>Verbunden. Suche die Lobby …</p>
+        <p id="onweb" hidden>Online geht es nur in der Web-Version: <a href="https://alex9738.github.io/deckelflug/" target="_blank" rel="noopener">alex9738.github.io/deckelflug</a></p>
+      </div>
+      <button class="go" id="ongo">Lobby erstellen</button>
+      <div id="onroom" hidden>
+        <button class="go" id="onlink"><span id="onlt">Link verschicken</span></button>
+        <input id="onurl" readonly hidden aria-label="Einladungslink" />
+        <div class="teams"><div style="--t: var(--a)"><b>Blau</b><div id="on0"></div></div><div style="--t: var(--b)"><b>Rot</b><div id="on1"></div></div></div>
+        <p id="oninfo" role="status"></p>
+        <button id="onset" class="alt2">Flaschen und Schwierigkeit</button>
+        <button class="go" id="onstart">Spiel starten</button>
+      </div>
+      <p id="onoff" role="status" hidden>Verbindung unterbrochen, versuche es weiter …</p>
+      <p id="one" role="alert" hidden></p>
+      <button id="onleave" class="alt2" hidden>Lobby verlassen</button>
+      <p class="fine">2 bis 4 Spieler. Namen und Spielzüge laufen verschlüsselt über einen öffentlichen Vermittlungsserver.</p>
+      </div>
+      <div id="pgopt" hidden>
+      <div class="head"><button data-back aria-label="Zurück"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 4-7 7 7 7" /></svg></button><h2>Einstellungen</h2></div>
+      <p id="later" hidden>Flaschen und Schwierigkeit gelten ab dem nächsten Spiel.</p>
+      <div class="lab">Flaschen pro Team</div>
+      <div class="seg" id="num"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div>
+      <div class="lab">Schwierigkeit</div>
+      <div class="seg" id="lvl"><button data-v="0">Locker</button><button data-v="1">Schwer</button><button data-v="2">Profi</button></div>
+      <div class="lab">Ton</div>
+      <div class="seg" id="sound"><button data-v="1">An</button><button data-v="0">Aus</button></div>
+      <button class="go" data-back>Fertig</button>
+      </div>
+      <div id="pgrules" hidden>
+      <div class="head"><button data-back aria-label="Zurück"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 4-7 7 7 7" /></svg></button><h2>Regeln</h2></div>
+        <ul>
+          <li>Jeder sitzt hinter seinen eigenen Flaschen und schnippt auf die Seite gegenüber. Pro Runde hat jedes Team zwei Korken.</li>
+          <li>Korken anfassen, zurückziehen, loslassen. Daneben wischen dreht die Richtung. Wer lange zögert, zittert.</li>
+          <li>
+            Am Rundenende zählt, wo die Korken liegen: 1, 2 oder 3 Schlücke pro Korken gehen von deinen Flaschen ab. Eine Flasche hat 9 Schlücke. Wer
+            zuerst leer ist, gewinnt.
+          </li>
+          <li>
+            Rauswurf: Schubst du einen gegnerischen Korken von der Matte, bekommst du sofort seine Punkte, mindestens 1. Korken direkt vor den Flaschen
+            sind gut geschützt. „Korken setzen“ hilft beim Winkel.
+          </li>
+          <li>
+            Bleibt dein Korken genau zwischen den gegnerischen Flaschen liegen, bekommt das andere Team eine neue Flasche, beim zweiten Mal noch eine
+            halbe. Danach zählt die Lücke normal. Bei einer Flasche pro Team gibt es das nur einmal.
+          </li>
+          <li>Neben der Matte und auf dem Boden zählt nichts. Ein Korken, der ins Glas hüpft, zählt 3.</li>
+          <li>
+            Wer hinten liegt, hat in der nächsten Runde den letzten Schuss. Sperrstunde ist nach 8, 12 oder 16 Runden (bei 1, 2 oder 3 Flaschen): Die
+            letzten zwei Runden zählen doppelt, dann gewinnt, wer weniger übrig hat.
+          </li>
+          <li>Treffpunkt: Seitlich gibt eine Kurve, oben schiebt nach (gut für Rauswürfe), unten lässt den Korken hüpfen, mit viel Kraft sogar übers Glas.</li>
+          <li>
+            Schwer und Profi: Glas, Bierpfütze und Bierdeckel liegen jede Runde woanders, und ab Runde 2 stellt die Bar etwas an: nasse Matte, Durchzug,
+            tanzende Flaschen und mehr. Profi hat keine Ziellinie.
+          </li>
+        </ul>
+      <button class="go" id="tour">Am Tisch zeigen</button>
+      <p class="fine">Klappt genauso mit Wasser oder Alkoholfreiem. Wer fährt, bleibt dabei. 3D-Personen: MakeHuman, CC0.</p>
+      </div>
+    </section>
+    <section class="sheet" id="note" role="dialog" aria-labelledby="nt" aria-describedby="np" hidden>
+      <h2 id="nt"></h2>
+      <p id="np"></p>
+      <div class="res" id="nr">
+        <div style="--t: var(--a)"><b id="ra"></b><strong id="sa"></strong><span id="ua"></span></div>
+        <div style="--t: var(--b)"><b id="rb"></b><strong id="sb"></strong><span id="ub"></span></div>
+      </div>
+      <table id="ns" hidden></table>
+      <div class="row"><button class="go" id="ok">Weiter</button><button id="nm" hidden>Menü</button></div>
+    </section>
+    <script>
+      // Fehlerfall mit neuem Versuch, auch wenn 3D-Bibliothek oder Spielcode fehlen
+      window.dfFail = (text, again) => {
+        const $ = (i) => document.getElementById(i);
+        $("et").textContent = text;
+        $("err").hidden = false;
+        $("start").hidden = true;
+        $("again").onclick = () => {
+          $("err").hidden = true;
+          $("start").hidden = false;
+          again();
+        };
+      };
+    </script>
+    <script src="three.min.js"></script>
+    <script src="person.js"></script>
+    <script src="bar.js"></script>
+    <script src="net.js"></script>
+    <script src="game.js"></script>
+    <script>
+      (function check() {
+        if (document.getElementById("start").dataset.boot) return;
+        window.dfFail("Die Bar konnte nicht geladen werden. Bitte die Internetverbindung prüfen.", async () => {
+          const add = (u) =>
+            new Promise((ok) => {
+              const e = document.createElement("script");
+              e.src = u;
+              e.onload = e.onerror = ok;
+              document.body.append(e);
+            });
+          if (!window.THREE) await add("three.min.js");
+          if (!window.makePerson) await add("person.js");
+          if (!window.makeBar) await add("bar.js");
+          if (window.THREE && window.makePerson && window.makeBar) {
+            if (!window.DFNet) await add("net.js");
+            await add("game.js");
+          }
+          check();
+        });
+      })();
+    </script>
+  </body>
+</html>
