@@ -43,13 +43,26 @@ Kein Build nötig, ein einfacher Webserver genügt: `python3 -m http.server 8123
 
 - `game.js`: Lobby, Menüs, Ton, Kamera und die Regeln von Deckelflug
 - `spiele.js`: Anmeldung der Spiele und Leitung einer Runde. Oben in der Datei steht, wie sich ein Spiel anmeldet.
-- `spiele/`: je Spiel eine Datei. `figuren.js` enthält gemeinsame Bausteine für Minigolf und Kellner-Chaos.
+- `spiele/`: je Spiel eine Datei. `figuren.js` lässt für Minigolf und Kellner-Chaos kleine Menschen gehen, tanzen, tragen und sitzen.
 - `spiele/plaetze.js`: Rundensystem. Macht aus einer Spielerzahl Farben, Plätze, Tischgröße und Reihenfolge.
-- `bar.js`: Raum und Licht, `person.js`: Figuren am Tisch, `net.js`: Verbindung
+- `bar.js`: Licht, Spiegelungen und Laden der Räume, `person.js`: Menschen, `leute.js`: Gäste rund um den Tisch, `dinge.js`: Bierkrüge, Holz, Taube, Katze, Golfball, `net.js`: Verbindung
+- `raum/`: Kneipe, WG-Zimmer und Gastraum. Gebaut und beleuchtet in Blender mit den Skripten in `tools/blender/`, das Licht steckt fertig in den Bildern.
 
 **Neues Spiel:** Datei in `spiele/` anlegen, sich darin mit `DFGames.add({…})` anmelden und die Datei in `index.html` an zwei Stellen eintragen (Skriptliste und Nachladeliste darunter).
 
 **Vor jedem Veröffentlichen:** `sh tools/version.sh` aufrufen. Sonst mischen Handys die neue Seite mit alten Skripten aus dem Zwischenspeicher.
+
+## Räume neu backen
+
+Nur nötig, wenn sich an einem Raum etwas ändert. Blender muss installiert sein. `wg0`, `wg1` und `wg2` sind die drei Zimmer im Minigolf, `saal` gehört zum Kellner-Chaos, die Kneipe entsteht mit `kneipe.py`.
+
+```bash
+cd tools/blender
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P stuben.py -- wg0 backen 4096 160
+python3 packe.py wg0
+```
+
+Ändert sich die Lage der Hindernisse in `spiele/golf.js` oder `spiele/kellner.js`, muss sie in `stuben.py` gleich mitgeändert werden, sonst passen Bild und Physik nicht zusammen.
 
 ## Online
 
@@ -68,9 +81,9 @@ Einrichten steht oben in `tools/play.py`. Alles auf einmal: `sh tools/alles.sh`.
 - `viele.py`: mehr Leute als Plätze, Zuschauen, Durchwechseln
 - `handy.py`: kleine und große Handys, Drehen, Zurückwischen, App-Wechsel, alte Einladungslinks
 - `messen.py <Spieler> [Verzögerung] [Schwankung] [netz]`: Verkehr und Bildrate der Großen Runde
-- `laden.py`: Ladezeit bei langsamem Netz (LTE etwa 2,5 s, schwaches 4G etwa 7 s) und Herunterregeln der Grafik
+- `laden.py`: Ladezeit bei langsamem Netz (LTE etwa 4 s, schwaches 4G etwa 11 s, 3G etwa 27 s) und Herunterregeln der Grafik
 - `smoke.py`, `fuzz.py`, `online.py`, `node.js`: Deckelflug
 
 ## Fremde Teile
 
-three.js r128 (MIT), MQTT.js (MIT), Lilita One und Manrope (SIL OFL 1.1), Figuren am Tisch aus MakeHuman-Daten (CC0). Alles andere, auch Grafik und Klänge der neuen Spiele, entsteht im Code.
+three.js r128 (MIT), MQTT.js (MIT), Lilita One und Manrope (SIL OFL 1.1), Menschen in allen Spielen aus MakeHuman-Daten (CC0). Alles andere, auch Räume, Dinge, Tiere und Klänge, ist selbst gebaut.

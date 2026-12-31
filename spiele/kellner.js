@@ -27,6 +27,7 @@ DFGames.add({
       TB = 15, // halbe Tablettbreite
       ECK = 17.5,
       MAXG = 6,
+      HOCH = 14.6, // so hoch tragen sie das Tablett
       ECKE = [[-1, 1], [1, -1], [1, 1], [-1, -1]], // erst gegenüber, dann der Rest
       TISCH = [[-40, -40, -1], [40, -26, 1], [-40, 40, -1], [40, 54, 1], [0, 108, 0]],
       WAND = [[-51, 8, 11, 2], [51, 14, 11, 2], [0, -118, 48, 8]], // x, z, halbe Breite, halbe Tiefe
@@ -313,63 +314,17 @@ DFGames.add({
     }
 
     // -------- Szene
-    const { M, kiste, kugel, rohr, teil, backe, gast: figur } = DFGames.figuren(a),
+    const { M, kiste, teil, gast: mensch, lache, zimmer, ende } = DFGames.figuren(a),
       { mat, lin } = bar;
-    const boden = new T.Mesh(
-      new T.PlaneGeometry(128, 260),
-      mat("#fff", {
-        roughness: 0.4,
-        envMapIntensity: 0.6,
-        map: bar.tex(512, 1024, (g, w, h) => {
-          bar.planks(g, w, h, 8, "#7d4a28", 17);
-          // Teppich vor der Theke zeigt die Ladezone
-          g.fillStyle = "#7a2636";
-          g.fillRect(w * 0.12, h * 0.085, w * 0.76, h * 0.115);
-          g.strokeStyle = "#e9c46a";
-          g.lineWidth = 5;
-          g.strokeRect(w * 0.12 + 8, h * 0.085 + 8, w * 0.76 - 16, h * 0.115 - 16);
-        }),
-      }),
-    );
-    boden.rotation.x = -Math.PI / 2;
-    boden.position.y = -0.02;
-    boden.receiveShadow = true;
-    root.add(boden);
-    const wand = (x, z, w, d, h) => {
-      teil(root, kiste, M("#2f5a4c", { roughness: 0.9 }), x, h / 2, z, w, h, d);
-      teil(root, kiste, M("#c99552", { roughness: 0.5 }), x, h + 0.3, z, w + 0.8, 0.8, d + 0.8);
-    };
-    wand(-64, 0, 3, 260, 7);
-    wand(64, 0, 3, 260, 7);
-    wand(0, -130, 131, 3, 24);
-    wand(0, 130, 131, 3, 3);
-    wand(WAND[0][0], WAND[0][1], 22, 4, 9);
-    wand(WAND[1][0], WAND[1][1], 22, 4, 9);
-    // Theke mit Zapfhahn und Regal
-    teil(root, kiste, M("#5a3018"), 0, 6, -118, 96, 12, 14);
-    teil(root, kiste, M("#8a5a34", { roughness: 0.3 }), 0, 12.4, -118, 99, 1.4, 17);
-    teil(root, rohr, M("#d9a441", { metalness: 1, roughness: 0.25 }), -24, 17, -119, 1.6, 9, 1.6);
-    teil(root, rohr, M("#d9a441", { metalness: 1, roughness: 0.25 }), -24, 21, -116.5, 0.9, 6, 0.9).rotation.x = Math.PI / 2;
-    for (let i = 0; i < 13; i++) teil(root, rohr, M(["#2f7a4a", "#5a2f0c", "#c9862a", "#8a1f2f", "#dfe7ea"][(i * 3) % 5], { roughness: 0.12 }), -48 + i * 8, 17.5 + (i % 3) * 0.6, -126.5, 1.5, 8 + (i % 3), 1.5);
-    teil(root, kiste, M("#8a5a34"), 0, 13.5, -126.5, 104, 0.8, 4);
-    const wirt = figur("#3a3236", 2, true);
-    wirt.position.set(8, 3, -124.5);
-    // Nasse Stelle mit Warnschild
+    // Gastraum mit Theke, Tischen und Hockern: fertig ausgeleuchtet aus Blender (tools/blender/stuben.py)
+    zimmer("saal");
+    const wirt = mensch("#efe9dc", 1);
+    wirt.g.position.set(8, 2.2, -124.6);
     {
-      const o = new T.Mesh(new T.CircleGeometry(NASS[2], 40), M("#9fc4d8", { transparent: true, opacity: 0.3, roughness: 0.02, envMapIntensity: 1.7, depthWrite: false })),
-        p = o.geometry.attributes.position;
-      for (let i = 1; i < p.count; i++) {
-        const w = Math.atan2(p.getY(i), p.getX(i)),
-          k = 0.93 + 0.1 * Math.sin(w * 3) + 0.05 * Math.sin(w * 7);
-        p.setXY(i, p.getX(i) * k, p.getY(i) * k);
-      }
-      o.rotation.x = -Math.PI / 2;
-      o.position.set(NASS[0], 0.05, NASS[1]);
+      const o = lache(NASS[2] * 1.05, "#bcd2dc", 1.4, 0.2);
+      o.position.set(NASS[0], 0.16, NASS[1]);
       root.add(o);
-      for (const q of [-1, 1]) teil(root, kiste, M("#f2c230"), NASS[0], 3.6, NASS[1] + q * 1.3, 5, 7.5, 0.4).rotation.x = -q * 0.34;
     }
-    backe(root);
-    root.add(wirt);
     // Tische mit Gästen, Blase und Gläsern
     const blase = [1, 2, 3].map((n) => {
       const t = bar.tex(160, 160, (g) => {
@@ -398,44 +353,30 @@ DFGames.add({
       });
       return new T.SpriteMaterial({ map: t, depthTest: false, toneMapped: false });
     });
-    const glasG = bar.lathe([[0, 0.1], [2.2, 0.1], [2.7, 6.6], [2.45, 6.6], [2, 0.8], [0, 0.8]], 20),
-      klar = bar.trink.clone();
-    klar.onBeforeCompile = bar.trink.onBeforeCompile;
-    klar.opacity = 0.25;
-    const glas = (i) => {
-      const g = new T.Group(),
-        c = ["#e08a12", "#c92f45", "#e9b52b"][i % 3];
-      teil(g, rohr, M(c, { roughness: 0.15, envMapIntensity: 0.8, emissive: lin(c), emissiveIntensity: 0.25 }), 0, 2.9, 0, 2.25, 4.8, 2.25);
-      if (i % 3 != 1) teil(g, kugel, M("#fff6e2", { roughness: 0.9 }), 0, 5.6, 0, 2.35, 1.15, 2.35);
-      const o = teil(g, glasG, klar, 0, 0, 0);
-      o.renderOrder = 1;
-      return g;
-    };
+    const krug = DFDinge.seidel(a, { r: 5, h: 14.5 }),
+      glas = () => {
+        const g = new T.Group(),
+          k = krug();
+        k.scale.setScalar(0.49);
+        k.fuellung(0.97);
+        g.add(k);
+        g.bewegt = k.bewegt;
+        return g;
+      };
     const tische = TISCH.map(([x, z, seite], i) => {
       const g = new T.Group();
       g.position.set(x, 0, z);
       root.add(g);
-      bar.blobs.push([g, 13, 0.7]);
-      teil(g, rohr, M("#8a5a34", { roughness: 0.35 }), 0, 9, 0, 9, 1.2, 9);
-      teil(g, rohr, M("#2b1a10"), 0, 4.5, 0, 1.3, 9, 1.3);
-      teil(g, rohr, M("#2b1a10"), 0, 0.4, 0, 4.5, 0.8, 4.5);
       g.leute = [0, 1].map((k) => {
-        const f = figur(["#3f8f7a", "#c2566a", "#5a78c9", "#e9a52b", "#8a5ab0"][(i * 2 + k) % 5], i + k),
-          w = seite ? (seite * Math.PI) / 2 + (k ? 0.75 : -0.75) : k ? 0.8 : -0.8;
-        f.position.set(Math.sin(w) * 13.5, -1.5, Math.cos(w) * 13.5);
-        f.rotation.y = w + Math.PI;
-        f.scale.setScalar(0.92);
-        f.bein.forEach((b) => (b.rotation.x = -1.45));
-        backe(f, [f.leib]);
-        g.add(f);
-        teil(g, rohr, M("#c92f45", { roughness: 0.5 }), Math.sin(w) * 14, 4.7, Math.cos(w) * 14, 3.8, 1.2, 3.8);
-        teil(g, rohr, M("#2b1a10"), Math.sin(w) * 14, 2, Math.cos(w) * 14, 0.9, 4, 0.9);
+        const w = seite ? (seite * Math.PI) / 2 + (k ? 0.75 : -0.75) : k ? 0.8 : -0.8,
+          f = mensch(["#2f7a68", "#a8405a", "#3f62b8", "#c98a1e", "#7a4a9a"][(i * 2 + k) % 5], i * 2 + k);
+        f.g.position.set(x + Math.sin(w) * 14, 0.05, z + Math.cos(w) * 14);
+        f.g.rotation.y = w + Math.PI;
         return f;
       });
-      backe(g, g.leute);
       g.gl = [0, 1, 2].map((k) => {
         const o = glas(k);
-        o.position.set(Math.cos(k * 2.1 + i) * 4.2, 9.6, Math.sin(k * 2.1 + i) * 4.2);
+        o.position.set(Math.cos(k * 2.1 + i) * 4.6, 9.75, Math.sin(k * 2.1 + i) * 4.6);
         g.add(o);
         return o;
       });
@@ -455,19 +396,60 @@ DFGames.add({
       return g;
     });
     const laeufer = LAUF.map((_, i) => {
-      const f = figur(["#8a5ab0", "#e9a52b"][i], i + 1);
-      root.add(f);
-      bar.blobs.push([f, 6.5, 0.6]);
+      const f = mensch(["#7a4a9a", "#c98a1e"][i], i + 5, { becher: true });
+      bar.blobs.push([f.g, 6.5, 0.6]);
       return f;
     });
     // Tablett
     const tab = new T.Group();
     root.add(tab);
     const silber = mat("#cfd3d6", { metalness: 0.9, roughness: 0.28, envMapIntensity: 1 });
-    teil(tab, kiste, silber, 0, 0, 0, TB * 2 + 2, 0.7, TB * 2 + 2);
-    teil(tab, kiste, M("#3b4a45", { roughness: 0.95 }), 0, 0.4, 0, TB * 2 - 0.5, 0.2, TB * 2 - 0.5);
-    for (const [x, z, w, d] of [[0, TB + 1, TB * 2 + 3, 0.8], [0, -TB - 1, TB * 2 + 3, 0.8], [TB + 1, 0, 0.8, TB * 2 + 3], [-TB - 1, 0, 0.8, TB * 2 + 3]]) teil(tab, kiste, silber, x, 0.8, z, w, 1.3, d);
-    backe(tab);
+    {
+      // Blech mit runden Ecken und hochgezogenem Rand
+      const ring = (h, e) => {
+          const s1 = new T.Shape(),
+            b = TB + e,
+            r = 3.2 + e;
+          s1.moveTo(-b + r, -b);
+          for (const [X, Y, w] of [[b - r, -b + r, -Math.PI / 2], [b - r, b - r, 0], [-b + r, b - r, Math.PI / 2], [-b + r, -b + r, Math.PI]]) s1.absarc(X, Y, r, w, w + Math.PI / 2, false);
+          s1.closePath(); // sonst fehlt hinten ein Stück Rand
+          return s1.getPoints(8).map((q) => [q.x, h, q.y]);
+        },
+        P = [],
+        I = [],
+        L = [ring(-0.5, 0.2), ring(-0.35, 0.9), ring(0.95, 1.5), ring(1.15, 1.8), ring(1.05, 1.95), ring(0.85, 1.7), ring(-0.6, 1), ring(-0.75, 0.2)],
+        N = L[0].length;
+      L.forEach((q) => q.forEach((v) => P.push(...v)));
+      for (let j = 0; j < L.length - 1; j++)
+        for (let i = 0; i < N - 1; i++) {
+          const e = j * N + i;
+          I.push(e, e + 1, e + N, e + 1, e + N + 1, e + N);
+        }
+      for (const [j, u] of [[0, 1], [L.length - 1, 0]]) {
+        const m = P.length / 3;
+        P.push(0, L[j][0][1], 0);
+        for (let i = 0; i < N - 1; i++) u ? I.push(m, j * N + i + 1, j * N + i) : I.push(m, j * N + i, j * N + i + 1);
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.Float32BufferAttribute(P, 3));
+      g.setIndex(I);
+      g.computeVertexNormals();
+      silber.side = T.DoubleSide;
+      teil(tab, g, silber, 0, 0, 0);
+      const s2 = new T.Shape();
+      ring(0, -0.4).forEach(([X, , Y], i) => s2[i ? "lineTo" : "moveTo"](X, Y));
+      const k2 = new T.ShapeGeometry(s2);
+      k2.rotateX(-Math.PI / 2);
+      const gummi = bar.tex(128, 128, (g, w, h) => {
+        g.fillStyle = "#23302c";
+        g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 900; i++) {
+          g.fillStyle = ["#1b2623", "#2c3b36", "#202c28"][i % 3];
+          g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+        }
+      }, 0.12, 0.12);
+      teil(tab, k2, mat("#fff", { map: gummi, roughness: 0.92 }), 0, -0.36, 0);
+    }
     const vis = gl.map((_, i) => {
       const o = glas(i);
       tab.add(o);
@@ -476,10 +458,8 @@ DFGames.add({
     bar.blobs.push([tab, 20, 0.5]);
     const pm = [0, 1, 2, 3].map((i) => new T.MeshBasicMaterial({ color: lin(a.players[i] ? a.COL[i] : "#b9b0a6"), transparent: true, opacity: 0.9, depthWrite: false }));
     const kell = [0, 1, 2, 3].map((i) => {
-      const f = figur(a.players[i] ? a.COL[i] : "#6d6660", i, true);
-      root.add(f);
-      bar.blobs.push([f, 6.5, 0.6]);
-      f.arm.forEach((b) => (b.rotation.x = -2.5));
+      const f = mensch(a.players[i] ? a.COL[i] : "#6d6660", i + 2);
+      bar.blobs.push([f.g, 6.5, 0.6]);
       // Pfeil am Boden: wohin zieht diese Ecke?
       const p = new T.Group(),
         s1 = new T.Mesh(new T.PlaneGeometry(1.8, 1), pm[i]),
@@ -494,13 +474,11 @@ DFGames.add({
       const r = new T.Mesh(new T.RingGeometry(5, 6, 30), pm[i]);
       r.rotation.x = -Math.PI / 2;
       r.position.y = 0.12;
-      f.add(r);
+      root.add(r);
       f.ring = r;
       return f;
     });
-    const scherben = [],
-      sg = new T.CircleGeometry(1, 16);
-    sg.rotateX(-Math.PI / 2);
+    const scherben = [];
 
     // -------- Bedienung: Daumen irgendwo aufsetzen und ziehen
     const st = document.createElement("style"),
@@ -611,9 +589,8 @@ DFGames.add({
           a.puff(x, 3, z, "splitter", 1.6);
           a.puff(x, 3, z, "bier", 1.2);
           buzz(40);
-          const o = new T.Mesh(sg, M("#c97a12", { transparent: true, opacity: 0.5, roughness: 0.04, envMapIntensity: 1.5, depthWrite: false }));
-          o.position.set(x, 0.06 + scherben.length * 0.002, z);
-          o.scale.set(4 + Math.random() * 3, 1, 4 + Math.random() * 3);
+          const o = lache(4 + Math.random() * 3, "#8a4204", x + z, 0.55);
+          o.position.set(x, 0.16 + scherben.length * 0.002, z);
           root.add(o);
           scherben.push(o);
           if (scherben.length > 16) root.remove(scherben.shift());
@@ -647,7 +624,7 @@ DFGames.add({
           f = p[2] / 10,
           v = Math.hypot(p[6], p[7]),
           zt = p[5];
-        tab.position.set(x, 17.5 + Math.sin(mt * 13) * Math.min(0.35, v * 0.012), z);
+        tab.position.set(x, HOCH + Math.sin(mt * 13) * Math.min(0.35, v * 0.012), z);
         tab.rotation.set(0, f, 0);
         tab.rotateX(p[4] / 100 * 1.9);
         tab.rotateZ((-p[3] / 100) * 1.9);
@@ -655,28 +632,36 @@ DFGames.add({
           o.visible = !!s.gl[i];
           const X = p[17 + i * 2],
             ZZ = p[18 + i * 2];
-          o.position.set(X, 0.5, ZZ);
+          o.position.set(X, -0.34, ZZ);
           const r = o.alt ? Math.hypot(X - o.alt[0], ZZ - o.alt[1]) / Math.max(dt, 0.004) : 0;
           o.rotation.z = lerp(o.rotation.z, Math.min(0.2, r * 0.008) * Math.sin(mt * 22 + i), 0.3);
+          // Das Bier schwappt mit der Beschleunigung
+          const vx = o.alt ? (X - o.alt[0]) / Math.max(dt, 0.004) + p[6] : 0,
+            vz = o.alt ? (ZZ - o.alt[1]) / Math.max(dt, 0.004) + p[7] : 0;
+          if (o.visible) o.bewegt(dt, o.va ? clamp((vx - o.va[0]) / Math.max(dt, 0.004), -900, 900) : 0, o.va ? clamp((vz - o.va[1]) / Math.max(dt, 0.004), -900, 900) : 0);
+          o.va = [vx, vz];
           o.alt = [X, ZZ];
         });
         kell.forEach((k, i) => {
           const [cx, cz] = eckeW(i, x, z, f),
             u = i == ichI ? ich : [p[9 + i * 2] / 10, p[10 + i * 2] / 10],
             m = Math.hypot(u[0], u[1]),
-            geh = Math.sin(mt * (6 + v * 0.18) + i * 1.7) * Math.min(0.75, v * 0.03);
-          k.position.set(cx + u[0] * 1.2, 0, cz + u[1] * 1.2);
-          const ziel = v > 4 ? Math.atan2(p[6], p[7]) : Math.atan2(x - cx, z - cz);
-          let d = ziel - k.rotation.y;
+            [ax, az] = eckeW(i, x, z, f).map((q, j) => (q - (j ? z : x)) / ECK),
+            px = cx + ax * 0.4 + u[0] * 1.2,
+            pz = cz + az * 0.4 + u[1] * 1.2;
+          k.g.position.set(px, 0.12, pz);
+          // Alle schauen zum Tablett und gehen vorwärts, seitwärts oder rückwärts mit
+          const ziel = Math.atan2(x - px, z - pz);
+          let d = ziel - k.g.rotation.y;
           d = Math.atan2(Math.sin(d), Math.cos(d));
-          k.rotation.y += d * (1 - Math.exp(-dt * 7));
-          k.bein[0].rotation.x = geh;
-          k.bein[1].rotation.x = -geh;
-          k.leib.rotation.set(0, 0, 0);
-          k.leib.rotation.x = 0.12 * m;
+          k.g.rotation.y += k.da ? d * (1 - Math.exp(-dt * 9)) : d;
+          const vor = Math.sin(ziel) * p[6] + Math.cos(ziel) * p[7];
+          k.lebe(dt, mt, { tut: "traegt", v: v > 2 ? (vor < -3 ? -1 : 1) * v : 0, hoch: HOCH - 0.8, zu: null });
+          k.m.st.lean += 0.12 * m;
+          k.ring.position.set(px, 0.24, pz);
           k.ring.scale.setScalar(i == ichI ? 1.12 + 0.06 * Math.sin(mt * 4) : 0.85);
           k.pf.visible = m > 0.08;
-          k.pf.position.set(cx + (u[0] / (m || 1)) * 7, 0.2, cz + (u[1] / (m || 1)) * 7);
+          k.pf.position.set(cx + (u[0] / (m || 1)) * 7, 0.26, cz + (u[1] / (m || 1)) * 7);
           k.pf.rotation.y = Math.atan2(-u[0], -u[1]);
           const L = 2 + m * 9;
           k.pf.s1.scale.y = L;
@@ -684,15 +669,11 @@ DFGames.add({
           k.pf.s2.position.z = -L - 1;
         });
         laeufer.forEach((l, i) => {
-          const g = gast(LAUF[i], zt),
-            w = g.g ? Math.sin(zt * 8 + i) * 0.6 : 0;
-          l.position.set(g.x, 0, g.z);
-          l.rotation.y = (g.r * Math.PI) / 2;
-          l.bein[0].rotation.x = w;
-          l.bein[1].rotation.x = -w;
-          l.leib.rotation.z = Math.sin(zt * 2.6) * 0.11;
-          l.arm[0].rotation.x = -w;
-          l.arm[1].rotation.x = -1.3;
+          const g = gast(LAUF[i], zt);
+          l.g.position.set(g.x, 0.12, g.z);
+          const d = Math.atan2(Math.sin((g.r * Math.PI) / 2 - l.g.rotation.y), Math.cos((g.r * Math.PI) / 2 - l.g.rotation.y));
+          l.g.rotation.y += l.da ? d * (1 - Math.exp(-dt * 6)) : d;
+          l.lebe(dt, zt, { tut: g.g ? "geht" : "steht", v: g.g ? LAUF[i].v : 0, schwankt: true, trinkt: !g.g });
         });
         tische.forEach((g, i) => {
           const [n, q, da] = s.t[i],
@@ -722,12 +703,11 @@ DFGames.add({
             e.lastChild.textContent = n;
           }
           g.leute.forEach((l, k) => {
-            l.arm[0].rotation.x = n ? -2.7 + Math.sin(mt * (eng ? 14 : 5) + k) * 0.4 : -0.9;
-            l.arm[1].rotation.x = da && !n ? -1.9 + Math.sin(mt * 2 + k * 2) * 0.5 : -1.1;
-            l.leib.rotation.z = Math.sin(mt * 1.7 + k * 2 + i) * 0.06;
+            l.lebe(dt, mt * (eng ? 1.6 : 1), { tut: n ? "ruft" : "sitzt", v: 0, zu: n ? W1.set(x, 14, z).clone() : null });
           });
         });
-        wirt.arm.forEach((b, i) => (b.rotation.x = -1.3 + 0.4 * Math.sin(mt * 6 + i * 3) * (z < -75 ? 1 : 0.15)));
+        wirt.g.rotation.y = 0;
+        wirt.lebe(dt, mt * (z < -75 ? 1.5 : 0.7), { tut: "steht", v: 0, zapft: true });
         // Anzeige
         const n = zahl(),
           offen = s.t.some((t) => t[0]);
@@ -739,6 +719,7 @@ DFGames.add({
         const tall = clamp(innerHeight / innerWidth, 0.6, 2.2);
         a.cam({ P: V(x * 0.55, 128, clamp(z, -92, 100) + 82), L: V(x * 0.55, 0, clamp(z, -92, 100) - 8), zoom: tall > 1.2 ? 55 : 48, rate: 3.5, o: 0.05 });
       },
+      end: ende,
     };
   },
 });

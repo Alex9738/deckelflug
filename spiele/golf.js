@@ -1,4 +1,4 @@
-/* Betrunkenes Minigolf: eine WG-Party als Puppenstube auf dem Tisch. Alle spielen gleichzeitig, jeder mit eigenem Ball.
+/* Betrunkenes Minigolf: eine WG-Party als Modell auf dem Tisch. Alle spielen gleichzeitig, jeder mit eigenem Ball.
    Mit jedem Schlag schwankt die Zielrichtung mehr. Die Katze klaut Bälle, Leute laufen durchs Bild, das Loch ist ein Hausschuh.
    Maße in cm auf dem Tisch: x -60..60, z 126 (vorn) bis -126. */
 DFGames.add({
@@ -457,233 +457,62 @@ DFGames.add({
 
     // -------- Szene
     const { mat, lin } = bar,
-      { M, kiste, kugel, rohr, teil, eig, weg, backe, gast: hut } = DFGames.figuren(a);
+      { M, teil, weg, gast: mensch, lache, zimmer, ende } = DFGames.figuren(a);
     let raum = null,
       gaeste = [],
       boxen = [],
       schuhG = null,
       gebaut = -1,
       pfeilZ = null;
-    const BODEN = {
-      diele: (g, w, h) => bar.planks(g, w, h, 9, "#a8703f", 41),
-      fliese: (g, w, h) => {
-        const n = 10,
-          q = w / n;
-        for (let j = 0; j * q < h; j++)
-          for (let i = 0; i < n; i++) {
-            g.fillStyle = (i + j) % 2 ? "#e6dcc6" : "#7fa39a";
-            g.fillRect(i * q, j * q, q, q);
-            g.strokeStyle = "#00000030";
-            g.lineWidth = 2;
-            g.strokeRect(i * q, j * q, q, q);
-          }
-      },
-    };
+    const membran = bar.lathe([[1, 0.02], [0.96, 0.1], [0.88, 0.1], [0.82, 0.02], [0.4, -0.12], [0.36, -0.02], [0.2, 0.06], [0, 0.08]], 36),
+      pfeilG = new T.ConeGeometry(2.6, 5, 20),
+      pfeilM = bar.mat("#ffb52e", { roughness: 0.35, emissive: bar.lin("#c97a10"), emissiveIntensity: 0.6 });
+    // Zimmer, Möbel und Hausschuh kommen fertig ausgeleuchtet aus Blender (tools/blender/stuben.py), hier nur, was sich bewegt
+    zimmer("wg0", "wg1");
     function bau() {
       if (raum) weg(raum);
       raum = new T.Group();
       root.add(raum);
       gebaut = s.h;
       boxen = [];
-      const zi = Z(),
-        tapete = ["#7c3f34", "#3f6b63", "#5a4570"][s.h],
-        wandM = eig(mat(tapete, { roughness: 0.9 })),
-        leisteM = M("#f3e7cf", { roughness: 0.6 });
-      const f = new T.Mesh(eig(new T.PlaneGeometry(128, 260)), eig(mat("#fff", { map: bar.tex(512, 1024, BODEN[zi.boden]), roughness: 0.45, envMapIntensity: 0.6 })));
-      f.rotation.x = -Math.PI / 2;
-      f.position.y = -0.02;
-      f.receiveShadow = true;
-      raum.add(f);
-      const wand = (x, z, w, d, h) => {
-        teil(raum, kiste, wandM, x, h / 2, z, w, h, d);
-        teil(raum, kiste, leisteM, x, h + 0.3, z, w + 0.8, 0.8, d + 0.8);
-        teil(raum, kiste, leisteM, x, 0.8, z, w + 0.5, 1.6, d + 0.5, false);
-      };
-      wand(-64, 0, 3, 260, 8);
-      wand(64, 0, 3, 260, 8);
-      wand(0, -130, 131, 3, 15);
-      wand(0, 130, 131, 3, 4);
-      zi.w.forEach(([x1, z1, x2, z2]) => wand((x1 + x2) / 2, (z1 + z2) / 2, Math.abs(x2 - x1) + 3, Math.abs(z2 - z1) + 3, 8));
-      // Bilder an der Rückwand
-      [[-38, "#e9a52b"], [2, "#2f6fe0"], [40, "#c92f45"]].forEach(([x, c], i) => {
-        teil(raum, kiste, M("#2b1a10"), x, 9, -128.2, 15 - i * 2, 9, 0.6, false);
-        teil(raum, kiste, M(c), x, 9, -127.8, 13 - i * 2, 7, 0.5, false);
-      });
+      const zi = Z();
+      zimmer("wg" + s.h, s.h + 1 < ZIMMER.length ? "wg" + (s.h + 1) : "");
       zi.z.forEach(([art, x, z, r]) => {
-        if (art == "bier") {
-          const o = new T.Mesh(eig(new T.CircleGeometry(1, 40)), M("#c9801a", { transparent: true, opacity: 0.62, roughness: 0.03, envMapIntensity: 1.6, depthWrite: false }));
-          o.rotation.x = -Math.PI / 2;
-          const p = o.geometry.attributes.position;
-          for (let i = 1; i < p.count; i++) {
-            const w = Math.atan2(p.getY(i), p.getX(i)),
-              k = 0.92 + 0.09 * Math.sin(w * 3 + x) + 0.06 * Math.sin(w * 5 + z);
-            p.setXY(i, p.getX(i) * k, p.getY(i) * k);
-          }
-          o.position.set(x, 0.05, z);
-          o.scale.set(r, r, 1);
-          raum.add(o);
-          const b = teil(raum, rohr, M("#c92f45"), x + r * 0.5, 1.3, z - r * 0.6, 1.3, 4, 1.3);
-          b.rotation.set(Math.PI / 2, 0, 0.8);
-        } else {
-          [["#7a2636", 1], ["#e9c46a", 0.86], ["#7a2636", 0.78], ["#24435e", 0.45]].forEach(([c, k], i) => {
-            const o = new T.Mesh(eig(new T.CircleGeometry(r * k, 48)), M(c, { roughness: 1 }));
-            o.rotation.x = -Math.PI / 2;
-            o.position.set(x, 0.03 + i * 0.03, z);
-            o.receiveShadow = true;
-            raum.add(o);
-          });
-        }
+        if (art != "bier") return;
+        const o = lache(r * 1.08, "#8a4204", x + z, 0.62);
+        o.position.set(x, 0.16, z);
+        raum.add(o);
       });
-      zi.k.forEach(([art, x, z, w, d, h]) => {
-        const g = new T.Group();
-        g.position.set(x, 0, z);
+      // Membranen der Boxen, sie schlagen im Takt
+      zi.k.forEach(([art, x, z, w, , h]) => {
+        if (art != "box") return;
+        const g = new T.Group(),
+          zu = x < 0 ? 1 : -1;
+        g.position.set(x + (zu * w) / 2 + zu * 0.12, 0.05, z);
+        g.zu = zu;
+        for (const [Y, r] of [[h * 0.34, 4.7], [h * 0.77, 2.5]]) {
+          const c = teil(g, membran, M("#1c1b1d", { roughness: 0.62 }), 0, Y, 0, r, r, r, false);
+          c.rotation.z = (-zu * Math.PI) / 2;
+        }
         raum.add(g);
-        const K1 = (c, X, Y, ZZ, W, HH, D) => teil(g, kiste, M(c), X, Y, ZZ, W, HH, D);
-        if (art == "kiste") {
-          K1("#c9962e", 0, h * 0.42, 0, w, h * 0.84, d);
-          K1("#5a3a12", 0, h * 0.85, 0, w - 1.6, 0.3, d - 1.6);
-          for (let i = -1; i < 2; i++) for (const j of [-0.5, 0.5]) teil(g, rohr, M("#5a2f0c", { roughness: 0.15 }), i * 4.7, h * 0.8, j * 5, 1.5, h * 0.9, 1.5);
-        } else if (art == "regal") {
-          K1("#8a5a34", 0, h / 2, 0, w, h, d);
-          const n = Math.floor(d / 9);
-          for (let i = 0; i < n; i++) {
-            const Z1 = (i - (n - 1) / 2) * 9;
-            for (const X of [-1.9, 1.9]) teil(g, kugel, M(["#c92f45", "#2f6fe0", "#efe6d8", "#3a3a3a", "#2f9e5b"][(i * 2 + s.h) % 5]), X, h + 1.2, Z1, 1.5, 1.4, 3.4);
-          }
-        } else if (art == "theke" || art == "insel") {
-          K1(art == "theke" ? "#e9e0cc" : "#33566b", 0, h * 0.45, 0, w - 1.5, h * 0.9, d - 1.5);
-          K1("#4d3524", 0, h * 0.95, 0, w, h * 0.1, d);
-          if (art == "theke") {
-            K1("#2b2b2e", 1, h + 0.2, d * 0.3, w - 5, 0.5, 15);
-            for (const q of [-3.5, 3.5]) teil(g, rohr, M("#0f0f10"), 1, h + 0.5, d * 0.3 + q, 2.6, 0.3, 2.6);
-            K1("#b9c3c8", 1, h + 0.2, -d * 0.1, w - 5, 0.6, 14);
-            for (let i = 0; i < 4; i++) teil(g, rohr, M(["#2f7a4a", "#5a2f0c", "#2f7a4a", "#8a1f2f"][i], { roughness: 0.15 }), -2 + (i % 2) * 4, h + 3.5, -d * 0.34 - i * 3, 1.1, 7, 1.1);
-          } else {
-            const p = teil(g, rohr, M("#e8b45a"), -9, h + 0.5, 0, 6, 1, 6);
-            p.receiveShadow = true;
-            for (let i = 0; i < 6; i++) teil(g, rohr, M("#b3301f"), -9 + Math.cos(i * 1.05) * 3.6, h + 1.1, Math.sin(i * 1.05) * 3.6, 1, 0.3, 1);
-            for (let i = 0; i < 3; i++) teil(g, rohr, M("#c92f45"), 5 + i * 4, h + 1.7, (i % 2) * 6 - 3, 1.4, 3.4, 1.4);
-          }
-        } else if (art == "kuehl") {
-          K1("#dfe7ea", 0, h / 2, 0, w, h, d);
-          K1("#9fb0b6", 0, h * 0.62, d / 2 + 0.1, w - 1, 0.5, 0.3);
-          K1("#6c7a80", -w * 0.35, h * 0.4, d / 2 + 0.6, 0.9, 8, 1);
-          [["#e9a52b", -2, 9], ["#c92f45", 4, 12], ["#2f6fe0", 3, 6]].forEach(([c, X, Y]) => K1(c, X, Y, d / 2 + 0.2, 3, 2.4, 0.3));
-        } else if (art == "sofa") {
-          K1("#2f6d5e", 0, h * 0.27, 0, w, h * 0.54, d);
-          K1("#285c50", 0, h * 0.5, d / 2 - 2.5, w, h, 5);
-          for (const q of [-1, 1]) K1("#285c50", q * (w / 2 - 2.5), h * 0.4, 0, 5, h * 0.8, d);
-          for (const q of [-1, 1]) teil(g, kugel, M(q < 0 ? "#e9a52b" : "#c92f45"), q * 13, h * 0.72, 1, 4.5, 3.8, 2);
-        } else if (art == "tisch") {
-          K1("#7a4a28", 0, h - 0.7, 0, w, 1.4, d);
-          K1("#5a3418", 0, (h - 1.4) / 2, 0, w - 3, h - 1.4, d - 3);
-          for (let i = 0; i < 4; i++) teil(g, rohr, M(["#5a2f0c", "#2f7a4a", "#5a2f0c", "#c92f45"][i], { roughness: 0.15 }), -10 + i * 6.5, h + 2, (i % 2) * 4 - 2, 1.1, 5, 1.1);
-        } else if (art == "box") {
-          K1("#1d1a1c", 0, h / 2, 0, w, h, d);
-          const f2 = (g.f = new T.Group());
-          g.add(f2);
-          const zu = x < 0 ? 1 : -1;
-          f2.position.x = (zu * w) / 2;
-          for (const [Y, r] of [[h * 0.34, 4.8], [h * 0.77, 2.6]]) {
-            const c = teil(f2, rohr, M("#4a4448"), zu * 0.1, Y, 0, r, 0.6, r);
-            c.rotation.z = Math.PI / 2;
-            const e = teil(f2, kugel, M("#a89a90", { roughness: 0.3 }), zu * 0.4, Y, 0, 0.7, r * 0.4, r * 0.4);
-            e.castShadow = false;
-          }
-          boxen.push(g);
-        }
+        boxen.push(g);
       });
-      zi.r.forEach(([art, x, z, r]) => {
-        if (art == "korb") return;
-        const g = new T.Group();
-        g.position.set(x, 0, z);
-        raum.add(g);
-        bar.blobs.push([g, r * 1.9, 0.6]);
-        if (art == "schirm") {
-          teil(g, rohr, M("#46525c", { metalness: 0.5, roughness: 0.4 }), 0, 5, 0, r, 10, r);
-          for (let i = 0; i < 3; i++) {
-            const o = teil(g, rohr, M(["#c92f45", "#2f6fe0", "#1a1a1c"][i]), Math.cos(i * 2.1) * 2, 11, Math.sin(i * 2.1) * 2, 0.9, 13, 0.9);
-            o.rotation.set(Math.sin(i * 2) * 0.15, 0, Math.cos(i * 2) * 0.15);
-          }
-        } else if (art == "pflanze") {
-          teil(g, rohr, M("#b5603a"), 0, 3.5, 0, r * 0.9, 7, r * 0.9);
-          for (let i = 0; i < 8; i++) {
-            const o = teil(g, kugel, M(i % 2 ? "#2f7a4a" : "#3f9458", { roughness: 0.8 }), Math.cos(i * 0.79) * 4, 11 + (i % 3) * 2, Math.sin(i * 0.79) * 4, 1.7, 5, 0.6);
-            o.rotation.set(Math.sin(i * 0.79) * 0.7, -i * 0.79, -Math.cos(i * 0.79) * 0.7);
-          }
-        } else {
-          teil(g, rohr, M("#c92f45", { roughness: 0.4 }), 0, 8, 0, r + 1.2, 1.6, r + 1.2);
-          teil(g, rohr, M("#c9c2b8", { metalness: 0.9, roughness: 0.25 }), 0, 4, 0, 0.9, 7, 0.9);
-          teil(g, rohr, M("#c9c2b8", { metalness: 0.9, roughness: 0.25 }), 0, 0.4, 0, r, 0.8, r);
-        }
-      });
-      // Hausschuh: Sohle und Kappe, hinten offen
-      const c = ["#c92f45", "#2f6fe0", "#2f9e5b"][s.h],
-        karo = eig(
-          mat("#fff", {
-            roughness: 0.95,
-            side: T.DoubleSide,
-            map: bar.tex(128, 128, (g, w, h) => {
-              g.fillStyle = c;
-              g.fillRect(0, 0, w, h);
-              for (let i = 0; i < 4; i++) {
-                g.fillStyle = "#00000040";
-                g.fillRect(i * 32, 0, 12, h);
-                g.fillRect(0, i * 32, w, 12);
-                g.fillStyle = "#ffffff66";
-                g.fillRect(i * 32 + 20, 0, 3, h);
-                g.fillRect(0, i * 32 + 20, w, 3);
-              }
-            }, 3, 2),
-          }),
-        ),
-        sh = (schuhG = new T.Group()),
-        form = new T.Shape();
-      for (let i = 0; i <= 40; i++) {
-        const w = (i / 40) * Math.PI * 2,
-          y = Math.sin(w),
-          x = Math.cos(w) * (7.3 + (y > 0 ? 0.9 : -0.6) * Math.abs(y));
-        form[i ? "lineTo" : "moveTo"](x, y * 14.5);
-      }
-      const so = eig(new T.ExtrudeGeometry(form, { depth: 0.7, bevelEnabled: true, bevelSize: 0.5, bevelThickness: 0.3, bevelSegments: 2 }));
-      so.rotateX(-Math.PI / 2);
-      teil(sh, so, M("#d9c7a4", { roughness: 1 }), 0, 0.1, 1).receiveShadow = true;
-      const ka = eig(new T.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2)),
-        kp = ka.attributes.position,
-        ix = ka.index.array,
-        neu = [];
-      for (let i = 0; i < kp.count; i++) kp.setZ(i, Math.min(kp.getZ(i), 0.12));
-      for (let i = 0; i < ix.length; i += 3) {
-        // hinten offen lassen
-        if (![0, 1, 2].every((j) => kp.getZ(ix[i + j]) > 0.119)) neu.push(ix[i], ix[i + 1], ix[i + 2]);
-      }
-      ka.setIndex(neu);
-      teil(sh, ka, karo, 0, 0.6, -1, 8.3, 8.2, 12.6);
-      teil(sh, kugel, M("#fbf3e4", { roughness: 1 }), 0, 8.6, -3, 2.2, 1.9, 2.2);
-      const [x, z, w] = zi.schuh;
-      sh.position.set(x, 0, z);
-      sh.rotation.y = w;
-      raum.add(sh);
-      pfeilZ = teil(raum, new T.ConeGeometry(3, 6, 4), new T.MeshBasicMaterial({ color: lin("#ffb52e") }), x, 24, z, 1, 1, 1, false);
-      pfeilZ.geometry.eigen = pfeilZ.material.eigen = true;
+      const [x, z] = zi.schuh;
+      pfeilZ = teil(raum, pfeilG, pfeilM, x, 24, z, 1, 1, 1, false);
       pfeilZ.rotation.x = Math.PI;
-      // Körbchen
-      const ko = teil(raum, eig(new T.TorusGeometry(7, 1.9, 8, 26)), M("#9a6a3a", { roughness: 1 }), zi.katze[0], 1.5, zi.katze[1]);
-      ko.rotation.x = Math.PI / 2;
-      teil(raum, rohr, M("#c92f45", { roughness: 1 }), zi.katze[0], 0.6, zi.katze[1], 6.5, 1, 6.5);
-      backe(raum, [pfeilZ, ...boxen.map((g) => g.f)]);
-      gaeste = zi.l.map((_, i) => {
-        const g = hut(["#e9a52b", "#3f8f7a", "#c2566a", "#5a78c9"][(i + s.h * 2) % 4], i + s.h);
-        raum.add(g);
-        bar.blobs.push([g, 6.5, 0.6]);
-        return g;
-      });
+      gaeste.forEach((g) => (root.remove(g.g), g.b && root.remove(g.b)));
+      gaeste = zi.l.map((_, i) => mensch(["#c98a1e", "#2f7a68", "#a8405a", "#3f62b8", "#7a4a9a"][(i + s.h * 2) % 5], i + s.h * 3, { becher: i % 3 != 1 }));
+      gaeste.forEach((g) => bar.blobs.push([g.g, 6.5, 0.5]));
     }
     // Bälle mit Ring in Spielerfarbe
+    const golfball = DFDinge.golfball(a);
     const baelle = pl.map((_, i) => {
       const g = new T.Group();
-      g.kern = teil(g, kugel, mat("#fff", { roughness: 0.25, envMapIntensity: 0.8 }), 0, R, 0, R, R, R);
-      g.kern.material.color.copy(lin(a.COL[i])).lerp(lin("#ffffff"), 0.1);
+      g.kern = golfball(lin(a.COL[i]).lerp(lin("#ffffff"), 0.03));
+      g.kern.position.y = R;
+      g.kern.scale.setScalar(R);
+      g.kern.castShadow = g.kern.receiveShadow = true;
+      g.add(g.kern);
       const r = new T.Mesh(new T.RingGeometry(3.3, 4.1, 32), new T.MeshBasicMaterial({ color: lin(a.COL[i]), transparent: true, opacity: 0.9, depthWrite: false }));
       r.rotation.x = -Math.PI / 2;
       r.position.y = 0.14;
@@ -694,38 +523,7 @@ DFGames.add({
       return g;
     });
     // Katze
-    const kz = new T.Group(),
-      fell = mat("#d98232", { roughness: 1 }),
-      hell = mat("#f6e4c8", { roughness: 1 });
-    kz.leib = new T.Group();
-    kz.add(kz.leib);
-    teil(kz.leib, kugel, fell, 0, 4.3, -1, 2.7, 2.7, 5);
-    teil(kz.leib, kugel, hell, 0, 3.7, 1.5, 2.1, 2.2, 2.9);
-    for (let i = 0; i < 3; i++) teil(kz.leib, kugel, M("#9a5218", { roughness: 1 }), 0, 6.3 - i * 0.15, -0.2 - i * 1.7, 1.9, 0.8, 0.55);
-    const kk = (kz.kopf = new T.Group());
-    kk.position.set(0, 6.7, 4.5);
-    kz.leib.add(kk);
-    teil(kk, kugel, fell, 0, 0, 0, 2.5, 2.25, 2.2);
-    teil(kk, kugel, hell, 0, -0.7, 1.5, 1.2, 0.9, 1);
-    teil(kk, kugel, M("#d86a78"), 0, -0.3, 2.45, 0.35, 0.25, 0.2, false);
-    for (const x of [-1, 1]) {
-      const o = teil(kk, new T.ConeGeometry(0.95, 2.1, 4), fell, x * 1.45, 2.3, -0.2);
-      o.rotation.z = -x * 0.2;
-      teil(kk, kugel, M("#e6d24a"), x * 0.95, 0.35, 1.9, 0.55, 0.6, 0.35, false);
-      teil(kk, kugel, M("#14100c"), x * 0.95, 0.35, 2.2, 0.2, 0.5, 0.15, false);
-    }
-    kz.bein = [[-1.4, 2.2], [1.4, 2.2], [-1.4, -3.8], [1.4, -3.8]].map(([x, z]) => {
-      const g = new T.Group();
-      g.position.set(x, 3.4, z);
-      teil(g, rohr, fell, 0, -1.6, 0, 0.7, 3.4, 0.7);
-      teil(g, kugel, hell, 0, -3, 0.35, 0.85, 0.55, 1.1);
-      kz.leib.add(g);
-      return g;
-    });
-    kz.schw = [0, 1, 2, 3].map((i) => teil(kz.leib, kugel, i == 3 ? hell : fell, 0, 5, -6 - i * 1.7, 0.8, 0.8, 1.4));
-    kz.bein.forEach((b) => backe(b));
-    backe(kk);
-    backe(kz.leib, [kk, ...kz.bein, ...kz.schw]);
+    const kz = DFDinge.katze(a);
     root.add(kz);
     bar.blobs.push([kz, 6, 0.6]);
     // Zielpunkte
@@ -847,8 +645,8 @@ DFGames.add({
             dz = z - alt[1],
             m = Math.hypot(dx, dz);
           g.alt = [x, z];
-          g.visible = q.f != 2;
-          g.position.set(x, q.g ? 4.2 : f ? 0.6 : 0, z);
+    g.visible = q.f != 2;
+          g.position.set(x, q.g ? 5.2 : f ? 1 : 0.12, z);
           g.ring.visible = !q.f && !q.g;
           g.ring.scale.setScalar(i == ichI && still && !q.s && darf() ? 1 + 0.15 * Math.sin(mt * 5) : 1);
           if (m > 0.001 && m < 20) g.kern.rotateOnWorldAxis(V(dz / m, 0, -dx / m), m / R);
@@ -856,18 +654,16 @@ DFGames.add({
         // Gäste
         gaeste.forEach((g, i) => {
           const q = gast(Z().l[i], zt),
-            w = Math.sin(zt * (q.tanz ? 9 : 8) + i) * (q.g ? 0.62 : 0);
-          g.position.set(q.x, q.tanz ? Math.abs(Math.sin(zt * 6.6 + i)) * 1.5 : 0, q.z);
-          g.rotation.y = q.a;
-          g.bein[0].rotation.x = w;
-          g.bein[1].rotation.x = -w;
-          g.leib.rotation.z = Math.sin(zt * 3.3 + i * 2) * (q.tanz ? 0.16 : 0.07);
-          g.arm[0].rotation.x = q.tanz ? -2.5 + Math.sin(zt * 6.6 + i) * 0.5 : -w * 0.8;
-          g.arm[1].rotation.x = -1.35 + Math.sin(zt * 2 + i) * 0.15;
+            l = Z().l[i];
+          g.g.position.set(q.x, 0.12, q.z);
+          let d = q.a - g.g.rotation.y;
+          d = Math.atan2(Math.sin(d), Math.cos(d));
+          g.g.rotation.y += g.da ? d * (1 - Math.exp(-dt * 7)) : d;
+          g.lebe(dt, zt, { tut: q.tanz ? "tanzt" : q.g ? "geht" : "steht", v: q.tanz ? 0 : q.g ? l.v : 0, schwankt: true, trinkt: !q.tanz && !q.g });
         });
         const bt = Math.floor(zt / 1.9),
           bu = (zt / 1.9) % 1;
-        boxen.forEach((g) => g.f.scale.set(1 + 2.5 * Math.max(0, 1 - bu * 6), 1, 1));
+        boxen.forEach((g) => g.children.forEach((c) => (c.position.x = g.zu * 0.5 * Math.max(0, 1 - bu * 6) * Math.cos(bu * 60))));
         if (boxen.length && bt != bassAlt && s.ph == "spiel") ring([58], 0.3, 0.3, 0, 0.6);
         bassAlt = bt;
         // Katze
@@ -875,17 +671,11 @@ DFGames.add({
           kzz = p[n * 2 + 1],
           pp = s.k.p,
           lauf = pp != "schlaf",
-          h = lauf ? Math.sin(mt * 19) : 0;
-        kz.position.set(kx, lauf ? Math.abs(Math.sin(mt * 9.5)) * 1.5 : -1.3, kzz);
-        kz.rotation.y = p[n * 2 + 2];
-        kz.bein.forEach((g, i) => (g.rotation.x = lauf ? h * (i == 0 || i == 3 ? 0.8 : -0.8) : 1.45));
-        kz.kopf.position.y = lauf ? 6.7 : 4.6;
-        kz.kopf.rotation.x = lauf ? 0 : 0.45;
-        kz.leib.scale.y = lauf ? 1 : 0.84 + 0.03 * Math.sin(mt * 1.9);
-        kz.schw.forEach((o, i) => {
-          const w = Math.sin(mt * (lauf ? 5 : 0.9) - i * 0.7);
-          o.position.set(w * i * 0.55 + (lauf ? 0 : i * 1.3), lauf ? 5 + i * 1.1 : 3, -5.6 - i * (lauf ? 1.15 : 1));
-        });
+          dk = (p[n * 2 + 2] - kz.rotation.y) % (2 * Math.PI);
+        kz.position.set(kx, 0.08, kzz);
+        kz.rotation.y += Math.atan2(Math.sin(dk), Math.cos(dk)) * (1 - Math.exp(-dt * 14));
+        kz.position.y = lauf ? 0.14 : 1.2;
+        kz.stellung(lauf ? 1 : 0, mt, dt);
         pfeilZ.position.y = 22 + Math.sin(mt * 3) * 2;
         pfeilZ.rotation.y = mt * 1.5;
         // Zielen
@@ -949,6 +739,7 @@ DFGames.add({
       },
       end() {
         if (raum) weg(raum);
+        ende();
       },
     };
   },

@@ -1389,10 +1389,13 @@
       } else {
         // je näher an den Flaschen gegenüber, desto tiefer und dichter dran
         const n = ease(clamp((-z * s + 10) / 80, 0, 1));
-        P.set(lerp(shot.x, x, 0.55) - cx * 48, lerp(54, 40, n), lerp(shot.z, z, lerp(0.62, 0.78, n)) - cz * 48);
-        L.set(x * 0.8, n * 5, z - s * 12);
-        zoom = 52 - n * 4;
-        rate = 4;
+        // Dicht hinter dem Korken her, beim Hüpfer tief und etwas seitlich: So sieht man, wie er sich dreht und aufsetzt
+        const f = calm ? 0 : clamp(q.y / 7, 0, 1),
+          w = 48 - 9 * f;
+        P.set(lerp(shot.x, x, 0.62) - cx * w - cz * 15 * f, lerp(44, 34, n) - 12 * f, lerp(shot.z, z, lerp(0.7, 0.82, n)) - cz * w + cx * 15 * f);
+        L.set(x * 0.85, n * 5 + Math.max(0, q.y) * 0.5, z - s * (12 - 6 * f));
+        zoom = 51 - n * 4;
+        rate = 5.5;
       }
     }
     camGo(dt, o, ox, rate, zoom);

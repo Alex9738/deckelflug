@@ -269,7 +269,39 @@ function makeBar(T, W) {
     hofe = r.hofe;
     return r;
   }
-  async function holeRaum(name, on) {
+  // Spielfeld eines Spiels: steht zusätzlich zur Kneipe auf dem Tisch. Bleibt geladen, bis stubeWeg() aufräumt
+  const stuben = {};
+  function stube(name) {
+    return (stuben[name] =
+      stuben[name] ||
+      holeRaum(name, null, true).catch((e) => {
+        delete stuben[name];
+        throw e;
+      }));
+  }
+  function stubeWeg() {
+    for (const k in stuben) {
+      stuben[k].then((g) => {
+        sn.remove(g);
+        g.traverse((o) => o.isMesh && (o.geometry.dispose(), o.material.map && o.material.map.dispose(), o.material.dispose()));
+      }, () => {}); // prettier-ignore
+      delete stuben[k];
+    }
+  }
+  // Gegenstück zu eng() in tools/blender/packe.py: n Einträge mit c Werten, gespeichert als Unterschiede in getrennten Bytes
+  function weit(ab, s, n, c, gross) {
+    const N = n * c,
+      b = new Uint8Array(ab, s, N * (gross ? 4 : 2)),
+      a = new (gross ? Uint32Array : Uint16Array)(N);
+    for (let k = 0; k < c; k++)
+      for (let i = 0, v = 0; i < n; i++) {
+        const j = k * n + i;
+        v += b[j] + (b[N + j] << 8) + (gross ? (b[2 * N + j] << 16) + (b[3 * N + j] << 24) : 0);
+        a[i * c + k] = v;
+      }
+    return a;
+  }
+  async function holeRaum(name, on, solo) {
     const u = "raum/" + name,
       bild = (d) =>
         new Promise((ja, nein) => {
@@ -288,16 +320,16 @@ function makeBar(T, W) {
       g = new T.Group();
     const fertig = await Promise.all([
       ...H.teile.map((t) => bild(`${u}_${t.name}${klein ? "_k" : ""}.webp`).then((q) => (on && on(1), q))),
-      bild(u + "_licht.png").catch(() => null),
+      solo ? null : bild(u + "_licht.png").catch(() => null),
     ]);
     H.teile.forEach((t, i) => {
       const G = new T.BufferGeometry(),
-        q = new Uint16Array(ab, o0 + t.pos, t.n * 3),
+        q = weit(ab, o0 + t.pos, t.n, 3),
         P = new Float32Array(t.n * 3);
       for (let j = 0; j < P.length; j++) P[j] = t.lo[j % 3] + q[j] * t.s[j % 3];
       G.setAttribute("position", new T.BufferAttribute(P, 3));
-      G.setAttribute("uv", new T.BufferAttribute(new Uint16Array(ab, o0 + t.uv, t.n * 2), 2, true));
-      G.setIndex(new T.BufferAttribute(new (t.gross ? Uint32Array : Uint16Array)(ab, o0 + t.idx, t.i), 1));
+      G.setAttribute("uv", new T.BufferAttribute(weit(ab, o0 + t.uv, t.n, 2), 2, true));
+      G.setIndex(new T.BufferAttribute(weit(ab, o0 + t.idx, t.i, 1, t.gross), 1));
       fertig[i].anisotropy = Math.min(4, aniso);
       const m = new T.MeshBasicMaterial({ map: fertig[i], fog: false });
       m.fest = fertig[i].fest = G.fest = true;
@@ -1213,5 +1245,5 @@ function makeBar(T, W) {
     sun.position.x = an(sun.position.x, w ? -70 + Math.sin(t * 2.6 + 0.6) * 38 : -70, 6);
     partikel(dt);
   }
-  return { raum, matte, tisch, mat, put, tex, lathe, planks, trink, lin, mood, T, rd, sn, cam, V, bottle, cap, og, dots, texImg, FL, puff, setQ, blobs };
+  return { stufe: () => Q, raum, stube, stubeWeg, matte, tisch, mat, put, tex, lathe, planks, trink, lin, mood, T, rd, sn, cam, V, bottle, cap, og, dots, texImg, FL, puff, setQ, blobs };
 }
