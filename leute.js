@@ -27,7 +27,23 @@ window.DFLeute = (() => {
     return typeof w[0] == "string" && !a.da(w[0]) ? [i % 2] : w;
   }
   const vorrat = {}; // einmal gebaute Gäste bleiben für die nächste Runde da
+  let runde = 0;
+  // Wer in dieser Runde nicht mehr dabei ist, gibt seinen Grafikspeicher frei
+  const aufraeumen = () => {
+    for (const s in vorrat) {
+      if (vorrat[s].runde == runde) continue;
+      vorrat[s].m.g.traverse((o) => {
+        if (!o.isMesh) return;
+        o.geometry.dispose();
+        for (const n of ["map", "normalMap"]) o.material[n] && o.material[n].dispose();
+        o.material.dispose();
+        o.skeleton && o.skeleton.dispose();
+      });
+      delete vorrat[s];
+    }
+  };
   function gast(a, i, o) {
+    if (!i) runde++;
     let cw = Math.cos(o.w),
       sw = Math.sin(o.w);
     const { T, V, clamp, ease, calm } = a,
@@ -35,8 +51,9 @@ window.DFLeute = (() => {
       neu = typeof k == "string",
       j = i % 8,
       art = { farbe: o.farbe, einfach: o.einfach, sparsam: true, schatten: o.schatten },
-      schl = [i, k, o.farbe, !!o.einfach, o.schatten !== false].join(),
-      m = (vorrat[schl] = vorrat[schl] || a.mensch(k, neu ? { ...art, haar: hf } : { ...art, haut: HAUT[j], haar: i > 1 || k ? HAAR[j] : null, bart: BART[j], gross: GROSS[j] })),
+      schl = [i, k, hf, o.farbe, !!o.einfach, o.schatten !== false].join(),
+      platz = (vorrat[schl] = vorrat[schl] || { m: a.mensch(k, neu ? { ...art, haar: hf } : { ...art, haut: HAUT[j], haar: i > 1 || k ? HAAR[j] : null, bart: BART[j], gross: GROSS[j] }) }),
+      m = platz.m,
       ort = (x, y, z) => V(x * cw + (z + dz) * sw, y, (z + dz) * cw - x * sw),
       dir = (x, y, z) => V(x * cw + z * sw, y, z * cw - x * sw),
       up = V(0, 1, 0),
@@ -62,7 +79,10 @@ window.DFLeute = (() => {
       wende(w);
       m.g.position.copy(ort(0, -125, 151));
     };
+    platz.runde = runde;
+    if (i == (a.players || []).length - 1) aufraeumen();
     drehe(o.w);
+    m.schuhSchatten(a.bar);
     m.p0 = m.pinch(0, C0);
     m.p1 = m.pinch(0, C1);
     const F0 = m.fist(0),

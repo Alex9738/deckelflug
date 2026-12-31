@@ -2051,10 +2051,7 @@ th.length > 1
         roll *= 1 - e;
         fc = [los * 0.55, e * 0.07, 0, e * 0.38, 0, 0, 0, e * 0.7];
       } else {
-        // Rechte Hand liegt auf dem Tisch
-        f = fwd.clone().multiplyScalar(0.6).addScaledVector(right, -0.75).addScaledVector(up, -0.06);
-        n = up.clone().multiplyScalar(-1);
-        m.aim(0, H0(s * 34, 3.6, s * 128), m.handQ(0, f, n), m.curls.relax, kf);
+        m.ruhe(0, kf); // jeder hat seine eigene Ruhehaltung, siehe HALTUNG in person.js
       }
       // Linke Hand
       if (act == "cheer" && va == 0) {
@@ -2079,12 +2076,10 @@ th.length > 1
         n = up.clone().multiplyScalar(-1);
         m.aim(1, H0(-s * 34, -24, s * 158), m.handQ(1, f, n), m.curls.relax, kf);
       } else {
-        f = fwd.clone().multiplyScalar(0.6).addScaledVector(right, 0.75).addScaledVector(up, -0.06);
-        n = up.clone().multiplyScalar(-1);
         // abwartend mit den Fingern trommeln
         const tr = act == "idle" && slot % 3 == 1 && inSlot > 1 && inSlot < 4 ? 1 : 0,
           cu = tr ? m.curls.relax.map((q, i) => (i < 4 ? [q[0] - 0.12 + 0.3 * Math.max(0, Math.sin(t * 11 + i * 0.9)), q[1], q[2]] : q)) : m.curls.relax;
-        m.aim(1, H0(-s * 34, 3.6, s * 128), m.handQ(1, f, n), cu, tr ? 1 - Math.exp(-dt * 25) : kf);
+        m.ruhe(1, tr ? 1 - Math.exp(-dt * 25) : kf, tr ? cu : null);
       }
       // Blick: Kopf übernimmt den größeren Teil, die Augen den Rest
       if (see) {
@@ -3489,11 +3484,13 @@ th.length > 1
       m.g.position.set(seitX(k), -125, sgn(k) * 151);
       m.g.rotation.y = k & 1 ? 0 : Math.PI;
       bar.sn.add(m.g);
+      m.schuhSchatten(bar);
       men[k] = m;
       if (!alt) return void ((m.st.mood = "idle"), (m.st.since = t));
       m.st.mood = alt.st.mood;
       m.st.since = alt.st.since;
       bar.sn.remove(alt.g);
+      alt.schuhSchatten();
       // Grafikspeicher freigeben. Setzt sich derselbe Gast später wieder hin, lädt three.js die Daten von selbst neu hoch
       alt.g.traverse((o) => {
         if (!o.isMesh) return;
@@ -3592,6 +3589,7 @@ th.length > 1
       ds.forEach((d, k) => {
         const m = makePerson(T, d, k, bar.texImg);
         bar.sn.add(m.g);
+        m.schuhSchatten(bar);
         m.wer = k;
         sitzt[k][k] = m;
         men.push(m);

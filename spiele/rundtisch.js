@@ -1417,7 +1417,7 @@ window.DFRundtisch = (() => {
         for (const o of Object.values(dingF || {}).flat()) o.map && o.map.dispose(), o.dispose(); // hängt nicht immer in der Szene
         bar.sn.fog.near = 330;
         bar.sn.fog.far = 1100;
-        leute.forEach((g) => (g.m.fp(false), (g.m.g.visible = true), root.remove(g.m.g))); // bleiben im Vorrat
+        leute.forEach((g) => (g.m.fp(false), g.m.schuhSchatten(), (g.m.g.visible = true), root.remove(g.m.g))); // bleiben im Vorrat
       },
     };
   }

@@ -3,7 +3,7 @@ python runde.py [Breite] [Höhe]"""
 import sys
 from tisch import *
 # Ohne die vier Korken der Partie im Startbild und ohne die Leute am Tisch, die wechseln
-STAND='[bar.blobs.length-caps.length,bar.rd.info.memory.geometries,bar.rd.info.memory.textures,bar.sn.children.length-caps.length-men.filter(Boolean).length]'
+STAND='[bar.blobs.filter(b=>{let o=b[0];if(!o.parent)return false;while(o&&!men.some(m=>m&&m.g==o))o=o.parent;return !o}).length-caps.length,bar.rd.info.memory.geometries,bar.rd.info.memory.textures,bar.sn.children.length-caps.length-men.filter(Boolean).length]'
 RUNDEN=int(sys.argv[3]) if len(sys.argv)>3 else 2
 W,HH=(int(sys.argv[1]),int(sys.argv[2])) if len(sys.argv)>2 else (390,800)
 with Tisch(2,w=W,h=HH) as t:
