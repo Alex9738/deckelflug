@@ -27,6 +27,10 @@ function makeBar(T, W) {
   rd.shadowMap.enabled = true;
   rd.shadowMap.type = T.PCFShadowMap; // weiche Kante über shadow.radius
   rd.shadowMap.autoUpdate = false;
+  // Randabdunklung wie bei einem Objektiv: ein stehendes Bild über der Zeichenfläche, kostet keine Rechenzeit im 3D
+  const rand = document.createElement("div");
+  rand.style.cssText = "position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 75% at 50% 48%,transparent 45%,rgba(6,3,1,.42) 110%)";
+  cv.after(rand);
   const sn = new T.Scene(),
     cam = new T.PerspectiveCamera(50, 1, 3, 1600),
     V = (x, y, z) => new T.Vector3(x, y, z),
@@ -316,8 +320,8 @@ function makeBar(T, W) {
             bz = Math.max(0, Math.abs(Math.abs(z) - W.TZ + 11) - 3.6),
             b = Math.hypot(bx, bz),
             d = Math.hypot(x, Math.abs(z) - 160);
-          k *= (1 - 0.6 * Math.exp(-b / 3.2)) * (1 - 0.3 * Math.exp(-b / 14));
-          k *= (1 - 0.6 * scheibe(d, 20, 58)) * (1 - 0.62 * Math.exp(-Math.max(0, d - 17) / 3.5));
+          k *= (1 - 0.72 * Math.exp(-b / 4)) * (1 - 0.35 * Math.exp(-b / 15));
+          k *= (1 - 0.6 * scheibe(d, 20, 58)) * (1 - 0.75 * Math.exp(-Math.max(0, d - 17) / 5));
         }
         const rand = Math.min(1, 6 * (1 - Math.max(Math.abs(x) / m.x, Math.abs(z) / m.y)));
         aoD[(j * w + i) * 4] = 255 * (1 + (k - 1) * rand);
@@ -337,8 +341,8 @@ function makeBar(T, W) {
       vec3 rf = reflect(bl, nb); rf.y = max(rf.y, .02);
       vec3 tt = (vec3(520., 392., 640.) * sign(rf) - vP) / rf; float tm = min(tt.x, min(tt.y, tt.z));
       vec3 zi = vP + rf * tm - vec3(0., 50., 0.); zi = normalize(zi);
-      vec3 en = texture2DLodEXT(uEnv, vec2(atan(zi.z, zi.x) * .15915494 + .5, asin(clamp(zi.y, -1., 1.)) * .31830989 + .5), .4 + 1.6 * (1. - ab) + tm / 500.).rgb;
-      diffuseColor.rgb += pow(en, vec3(3.2)) * 12. * uR * (.035 + .5 * pow(1. - max(0., -dot(bl, nb)), 4.)) * smoothstep(.12, .5, lu) * (.45 + .8 * ab);
+      vec3 en = texture2DLodEXT(uEnv, vec2(atan(zi.z, zi.x) * .15915494 + .5, asin(clamp(zi.y, -1., 1.)) * .31830989 + .5), 1.5 * (1. - ab) + tm / 700.).rgb;
+      diffuseColor.rgb += pow(en, vec3(3.2)) * 12. * uR * (.05 + .85 * pow(1. - max(0., -dot(bl, nb)), 4.)) * smoothstep(.05, .5, lu) * (.6 + .9 * ab);
       vec2 aq = vP.xz / uAM * .5 + .5;
       if (aq == clamp(aq, 0., 1.)) diffuseColor.rgb *= texture2D(uAO, aq).r;
     }`;
@@ -568,7 +572,7 @@ function makeBar(T, W) {
   const metal = mat("#fff", { vertexColors: true, metalness: 1, roughness: 0.3, envMapIntensity: 0.75 });
   // Tisch
   // Holz: ein Bild der ganzen Platte (tools/blender/tisch.py). Glanz und Relief folgen aus seiner Helligkeit
-  const wood = mat("#b3977f", { map: holzBild, bumpMap: holzBild, bumpScale: 0.12, roughness: 0.4, envMapIntensity: 0.8, vertexColors: true });
+  const wood = mat("#a99783", { map: holzBild, bumpMap: holzBild, bumpScale: 0.12, roughness: 0.4, envMapIntensity: 0.8, vertexColors: true });
   wood.onBeforeCompile = (s) => {
     s.uniforms.uW = { value: webe };
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uW;").replace(

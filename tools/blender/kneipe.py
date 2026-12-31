@@ -123,7 +123,7 @@ FORM=[ # (Radius, Höhe) der Flaschenformen, Etikett von/bis
  ([(0,0),(5,0),(5.4,1),(5.4,33),(4.4,38),(2,43),(1.9,53),(2.4,53.4),(2.4,56),(0,56)],9,26,5.5),
  ([(0,0),(8.6,0),(9.4,3),(8.6,12),(5.4,22),(2.6,28),(2.4,37),(3.4,38),(3.4,42),(0,42)],0,0,0),
  ([(0,0),(6.4,0),(7,1),(7,27),(6.6,28.5),(3,29.6),(2.5,31),(2.5,39),(3,39.4),(3,43),(0,43)],6,23,7.1)]
-gf=[lack('fl%d'%i,c,.06,0,.12,9,1) for i,c in enumerate(['#1f4a26','#4a2009','#8a5a14','#3a0d12','#143a4a','#b8bdb4','#201008','#5a7a3a','#a8641a','#6a1a1a'])]
+gf=[lack('fl%d'%i,c,.06,0,.12,9,1) for i,c in enumerate(['#14301a','#2e1707','#6a4413','#1c3722','#1b2c33','#8f948b','#1a0d06','#36482a','#74451a','#3f1212'])]
 kap=[lack('kap%d'%i,c,.35,m,.1) for i,(c,m) in enumerate([('#141213',0),('#b08a3a',1),('#7d1d14',0),('#d9d4c8',0)])];et=[bild('et%d'%i,B('et_%s.png'%q),.65) for i,q in enumerate('abcdef')]
 def flasche(x,y,z,i,k=1,n=14):
     f,a,b,r=FORM[i%5];q=[(p*k,h*k) for p,h in f];dreh('flaschen',gf[(i*7+i//5)%10],q[:-3]+[(0,q[-4][1])],x,y,z,n,glatt=60);dreh('flaschen',kap[(i*3+1)%4],[(q[-3][0],q[-3][1]-1),q[-2],q[-1]],x,y,z,n)
@@ -233,8 +233,8 @@ for k,b,a,e in FEN:
     # Gussheizkörper: Glieder aus zwei Säulen, oben und unten verbunden, Ventil und Rohre
     for i in range(14):
         z=k-52+i*8
-        for y in(FL+22,FL+110):polster('moebel',guss,7.4,13,19,-X+18,y,z,(0,0,0),3.4,0) if 0 else kiste('moebel',guss,19,12,7.3,-X+18,y,z,3.2,seg=4)
-        for d in(-6.4,0,6.4):rohr('klein',guss,2.35,84,-X+18+d,FL+66,z,10)
+        for y in(FL+22,FL+110):kiste('moebel',guss,19,12,7.3,-X+18,y,z,3.2,seg=3)
+        for d in(-6.4,0,6.4):rohr('klein',guss,2.35,84,-X+18+d,FL+66,z,8)
     for y in(FL+21,FL+111):rohr('klein',guss,2.6,118,-X+18,y,k,10,(PI/2,0,0))
     rohr('klein',guss,1.7,22,-X+18,FL+10,k-62,10);rohr('klein',guss,1.7,22,-X+18,FL+10,k+62,10);dreh('klein',keram,[(0,0),(3.6,.4),(4,3),(3.6,8),(0,9)],-X+18,FL+111,k+60,16,(PI/2,0,0))
     for d in(-44,44):
