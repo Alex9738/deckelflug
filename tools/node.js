@@ -11,7 +11,7 @@ const box = {
   console, Math, performance, THREE: T, innerWidth: 390, innerHeight: 800, devicePixelRatio: 1,
   matchMedia: () => ({ matches: false }), localStorage: { getItem: () => null, setItem() {} }, navigator: {},
   requestAnimationFrame() {}, addEventListener() {}, setTimeout, clearTimeout, setInterval, clearInterval,
-  location: { hostname: "localhost", hash: "", pathname: "/" }, history: { replaceState() {} }, DFNet: { id: () => "test", parse: () => null },
+  location: { hostname: "localhost", hash: "", pathname: "/" }, history: { replaceState() {} }, DFNet: { id: () => "test", parse: () => null }, DFZuruf: () => ({ zeig() {}, an() {} }),
   document: { getElementById: (i) => (els[i] = els[i] || el()), querySelectorAll: () => [], createElement: el, addEventListener() {} },
   makeBar: () => ({ FL: -125, leser() {}, setQ() {}, puff() {}, mood() {}, blobs: [], sn: { add() {}, remove() {} }, cam: new T.PerspectiveCamera(), rd: { setPixelRatio() {}, setSize() {}, render() {} }, bottle: obj, cap: obj, og: {}, dots: [], raum: async () => ({}) }),
   makePerson: () => ({ st: {}, g: {} }), fetch: async () => ({ ok: true, json: async () => ({}) }),
