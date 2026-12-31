@@ -24,19 +24,27 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 function partie(id, pl, o = {}) {
   let ende = null;
-  const a = { T: U, bar: new Proxy({}, { get: (_, k) => (k == "FL" ? -125 : U) }), V: () => U, W: { R: 3.5 }, clamp, ease: (x) => x, root: U, ui: U, snd: U, buzz() {}, calm: true, any: (l) => l[0], players: pl, ich: -1, COL: DFPlaetze.COL, here: () => true, boss: () => true, sync() {}, finish: (r) => (ende = r), tell() {}, button: () => U, on() {}, puff() {}, noise() {}, denkzeit: 1e9, ...o.a }, // prettier-ignore
-    g = arten[id].create(a),
-    z = pl.map(() => ({ wuerfe: 0, treffer: 0, punkte: 0, theke: 0, unten: 0 }));
+  const a = { T: U, bar: new Proxy({}, { get: (_, k) => (k == "FL" ? -125 : U) }), V: () => U, W: { R: 3.5 }, clamp, ease: (x) => x, root: U, ui: U, snd: U, buzz() {}, calm: true, any: (l) => l[0], players: pl, ich: -1, COL: DFPlaetze.COL, here: () => true, boss: () => true, sync() {}, finish: (r) => (ende = r), tell() {}, button: () => U, on() {}, puff() {}, noise() {}, denkzeit: 1e9, ...o.a }; // prettier-ignore
+  let g = arten[id].create(a);
+  const z = pl.map(() => ({ wuerfe: 0, treffer: 0, punkte: 0, theke: 0, unten: 0 }));
   let ph = "",
     nr = 0,
     stechen = 0,
-    fluege = 0;
+    fluege = 0,
+    dinge = 0;
   g.start();
   for (let q = 0; !ende && q < 1e5; q++) {
     g.step(0.05);
+    if (o.uebergabe && q % o.uebergabe == 0 && !ende) {
+      // der Rechner fällt aus, ein anderes Gerät macht mit dem Stand aus dem Netz weiter
+      const st = JSON.parse(JSON.stringify([g.state(), g.nums()]));
+      g = arten[id].create(a);
+      g.load(...st);
+    }
     const s = g.state();
     if (s.ph == "flug" && s.nr != nr) {
       nr = s.nr;
+      dinge = Math.max(dinge, s.hi.length);
       fluege++;
       if (s.sp) stechen++;
       else s.w.forEach((w, i) => w && z[i].wuerfe++);
@@ -56,20 +64,22 @@ function partie(id, pl, o = {}) {
     ph = s.ph;
   }
   const s = g.state();
-  return { ende, z, stechen, fluege, runden: s.r, pk: s.pk, ab: s.ab, raus: (s.ex || []).map((e) => e[0]), da: s.da };
+  return { ende, z, dinge, stechen, fluege, runden: s.r, pk: s.pk, ab: s.ab, raus: (s.ex || []).map((e) => e[0]), da: s.da };
 }
-// Misst ueberlege() im laufenden Spiel
+// Misst ueberlege() im laufenden Spiel. Gezählt wird Rechenzeit, nicht Wanduhr, sonst stört alles, was nebenher läuft
 function zeit(n, st) {
-  const r = { summe: 0, zahl: 0, lang: 0, happen: 0 };
+  const r = { summe: 0, zahl: 0, lang: 0 },
+    h = [],
+    uhr = () => process.cpuUsage().user / 1000;
   DFRundtisch.uhr = (g) => {
     let s = 0;
     return {
       next() {
-        const t = performance.now(),
+        const t = uhr(),
           x = g.next(),
-          d = performance.now() - t;
+          d = uhr() - t;
         s += d;
-        r.happen = Math.max(r.happen, d);
+        h.push(d);
         if (x.done) (r.summe += s), r.zahl++, (r.lang = Math.max(r.lang, s));
         return x;
       },
@@ -77,7 +87,8 @@ function zeit(n, st) {
   };
   for (let q = 0; q < 3; q++) partie("runde", leute(Array(n).fill(st)));
   DFRundtisch.uhr = (g) => g;
-  return { ...r, mittel: r.summe / r.zahl };
+  h.sort((a, b) => a - b);
+  return { ...r, mittel: r.summe / r.zahl, happen: h[Math.floor(h.length * 0.99)], anzahl: h.length / r.zahl };
 }
 // Gleich starke Leute mit wechselnder Spielweise. Oma Gerda bleibt weg, sie ist besser als ihre Stufe
 const leute = (stufen) => {
@@ -131,6 +142,6 @@ if (require.main == module) {
     for (const n of [2, 8, 16])
       for (const st of [1, 2, 3, 4]) {
         const r = zeit(n, st);
-        console.log("zeit", String(n).padStart(2), DFBots.STUFEN[st].wort.padEnd(12), `je Entscheidung im Mittel ${r.mittel.toFixed(1)} ms, längster ${r.lang.toFixed(1)} ms, längster Happen ${r.happen.toFixed(2)} ms`);
+        console.log("zeit", String(n).padStart(2), DFBots.STUFEN[st].wort.padEnd(12), `je Entscheidung im Mittel ${r.mittel.toFixed(1)} ms, längster ${r.lang.toFixed(1)} ms, ${r.anzahl.toFixed(0)} Happen, 99 % davon unter ${r.happen.toFixed(2)} ms`);
       }
 }

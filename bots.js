@@ -96,25 +96,24 @@
   function fuelle(anzahl, { stufe: st, vergeben = [], zufall, ab = 0 }) {
     const ids = new Set(vergeben.map((p) => p && p.id)),
       misch = (l) => l.map((b) => [zufall(), b]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), // prettier-ignore
-      l = misch(frei(vergeben)),
+      l = misch(frei(vergeben).length ? frei(vergeben) : LISTE),
       fest = stufe(st);
-    let wer = l;
-    if (fest) wer = [...l.filter((b) => b.st == fest), ...l.filter((b) => b.st != fest)]; // zuerst, wer von Haus aus so spielt
-    else {
-      // gemischt: reihum aus jeder Stufe, damit auch an kleinen Tischen nicht alle gleich stark sind
-      const t = misch([1, 2, 3, 4]).map((s) => l.filter((b) => b.st == s));
-      wer = [];
-      while (t.some((x) => x.length)) for (const x of t) if (x.length) wer.push(x.shift());
-    }
-    const r = [],
+    // feste Stufe: zuerst, wer von Haus aus so spielt. Gemischt: reihum aus jeder Stufe, damit auch kleine Tische bunt sind
+    const neu = () => (fest ? [l.filter((b) => b.st == fest), l.filter((b) => b.st != fest)] : misch([1, 2, 3, 4]).map((s) => l.filter((b) => b.st == s))),
+      r = [],
       da = new Set(vergeben.map((p) => p && p.bot && (von(p).figur || [])[0])); // möglichst kein Gesicht doppelt
-    for (let i = 0, nr = ab, rest = [...wer]; i < anzahl; i++, nr++) {
+    let topf = neu(),
+      satz = 1;
+    for (let nr = ab; r.length < anzahl; nr++) {
       while (ids.has("#" + nr)) nr++;
-      if (!rest.length) rest = [...(wer.length ? wer : LISTE)];
-      const b = rest.splice(Math.max(0, rest.findIndex((x) => !da.has(x.figur[0]))), 1)[0],
+      topf = topf.filter((t) => t.length);
+      if (!topf.length) (topf = neu().filter((t) => t.length)), satz++; // mehr Plätze als Leute
+      const t = topf[0],
+        b = t.splice(Math.max(0, t.findIndex((x) => !da.has(x.figur[0]))), 1)[0],
         e = eintrag(b.key, fest, "#" + nr);
+      if (!fest) topf.push(topf.shift());
       da.add(b.figur[0]);
-      if (i >= wer.length) e.name += " " + (Math.floor(i / (wer.length || LISTE.length)) + 1); // mehr Plätze als Leute
+      if (satz > 1) e.name += " " + satz;
       r.push(e);
     }
     return r;

@@ -62,13 +62,13 @@ window.DFRundtisch = (() => {
   }
 
   /* Ein Bot überlegt. Er kennt nur, was jeder auf dem Tisch sieht: Felder, liegende Korken, Hindernisse, die Krone. Was andere gerade zielen, kommt hier nicht hinein.
-     o: { P, i, da, K, start, welt, weit, tempo(weite, art), mal(j), bot, zufall, dreh, merk }
-        K = liegende Korken [{ i, … }], start = sein bereiter Korken, weit = Weite bei voller Kraft, merk = {} zum Merken gleicher Rechnungen
+     o: { P, i, da, K, start, welt(filter), weit, tempo(weite, art), mal(j), bot, zufall, dreh, merk }
+        K = liegende Korken [{ i, … }], start = sein bereiter Korken, welt(filter) = Flugwelt mit den Flaschen, Leuten und Hindernissen, die filter durchlässt, weit = Weite bei voller Kraft, merk = {} zum Merken gleicher Rechnungen
      Als Generator, damit sich das Rechnen auf viele Bilder verteilt: Jedes yield liefert den besten Wurf bis dahin, [Richtung, Kraft, Art], noch ohne Fehler. */
   const TIEFE = [36, 46, 56, 62, 68, 74, 80, 86], // Zielpunkte in den Feldern, von der Spitze bis zur Theke
     NETZ = [-1.6, -0.8, 0, 0.8, 1.6].map((s) => [s, Math.exp((-s * s) / 2)]);
   function* ueberlege(o) {
-    const { P, i, da, K, start, welt, bot, merk } = o,
+    const { P, i, da, K, start, bot, merk } = o,
       g = bot.gewicht,
       sitz = da.indexOf(i),
       m = da.length,
@@ -134,8 +134,7 @@ window.DFRundtisch = (() => {
           let p = 0;
           for (let j = 0; j < m; j++) if (da[j] != c.i) p += (c.i == i ? lohn : Number)(P.wert(c.p[0], c.p[2], j)) * mal(da[j]);
           return s + (c.i == i ? p : -gRaus * p);
-        }, 0),
-      vorher = stand(K);
+        }, 0);
     // 2. Fremde Korken, die viel einbringen, und eigene, die noch weiter könnten: flach drauf
     const stoss = K.filter((c) => c.st == 1)
       .map((c) => ({ c, u: Math.max(...da.map((j, q) => (j == c.i ? 0 : P.wert(c.p[0], c.p[2], q)))) }))
@@ -151,9 +150,16 @@ window.DFRundtisch = (() => {
     // 3. Die besten im Kopf durchspielen, mit denselben Formeln wie der echte Flug
     for (let q = 0; q < reihe.length; q++) {
       const z = reihe[q],
-        Z = [...K, start].map((c) => ({ ...c, p: [...c.p], q: [...c.q], v: [...c.v], l: [...c.l], w: [...c.w], a: [...c.a] }));
+        ex = Math.sin(z.w[0]),
+        ez = Math.cos(z.w[0]),
+        // Was weit neben der Bahn steht oder liegt, lässt er weg: spart am vollen Tisch das meiste
+        nah = (x, zz, r) => Math.abs((x - x0) * ez - (zz - z0) * ex) < r + 26 && (x - x0) * ex + (zz - z0) * ez > -30,
+        L = K.filter((c) => nah(c.p[0], c.p[2], R)),
+        welt = o.welt((t) => nah(t.x, t.z, t.r)),
+        vorher = stand(L),
+        Z = [...L, start].map((c) => ({ ...c, p: [...c.p], q: [...c.q], v: [...c.v], l: [...c.l], w: [...c.w], a: [...c.a] }));
       Z.forEach(welt.frisch);
-      welt.wurf(Z[K.length], +z.w[0].toFixed(4), +o.tempo(z.w[1] * o.weit, z.art).toFixed(1), z.art, o.dreh);
+      welt.wurf(Z[L.length], +z.w[0].toFixed(4), +o.tempo(z.w[1] * o.weit, z.art).toFixed(1), z.art, o.dreh);
       for (let n = 1; n < 1200 && welt.schritt(Z); n++) if (n % 24 == 0) yield raus(best);
       const d = stand(Z) - vorher;
       // Beim Feld gilt der Mittelwert mit Fehler, gebessert oder verschlechtert um das, was der Flug anders macht. Ein Stoß gelingt nicht jedem
@@ -292,21 +298,16 @@ window.DFRundtisch = (() => {
       los = sitz.map((j) => (j < 0 ? { x: 0, z: 0 } : P.los(j)));
     }
     setze();
+    const weltMit = (stangen) => F.welt({ R, H, tisch: TR + 6.5, boden: bar.FL, stangen });
     function baueWelt() {
       const k = JSON.stringify([s.da, s.hi]);
       if (k == weltK) return;
       weltK = k;
-      welt = F.welt({
-        R,
-        H,
-        tisch: TR + 6.5,
-        boden: bar.FL,
-        stangen: [
+      welt = weltMit([
           ...s.da.flatMap((i, j) => [0, 1].map((f) => stange(P.flasche(j, f), { i, f }))),
           ...s.da.map((i, j) => ({ ...M.ort(j, TR + 28), y0: -70, y1: 62, r: 15, e: 0.12, art: "leib", i })),
           ...s.hi.map(([x, z, art], h) => ({ x, z, y0: 0, y1: DING[art].h, r: DING[art].r, e: DING[art].e, deckel: true, art: "ding", h })),
-        ],
-      });
+      ]);
     }
     const echt = (i) => !pl[i].bot && a.here(pl[i].id),
       punkte = (c, j) => P.wert(c.p[0], c.p[2], sitz[j]);
@@ -355,7 +356,7 @@ window.DFRundtisch = (() => {
       return (kopf[i] = kopf[i] || {
         w: null,
         fertig: false,
-        gen: DFRundtisch.uhr(ueberlege({ P, i, da: s.da, K: K.filter((o) => o.st == 1 && o != c), start: c, welt, weit: WEIT, tempo, mal: regel.mal || (() => 1), bot: bots[i], zufall: Math.random, dreh: i % 2 ? -1 : 1, merk })),
+        gen: DFRundtisch.uhr(ueberlege({ P, i, da: s.da, K: K.filter((o) => o.st == 1 && o != c), start: c, welt: (f) => weltMit(welt.ST.filter(f)), weit: WEIT, tempo, mal: regel.mal || (() => 1), bot: bots[i], zufall: Math.random, dreh: i % 2 ? -1 : 1, merk })),
       });
     }
     const weiterdenken = (k) => {
