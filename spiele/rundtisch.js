@@ -15,6 +15,7 @@ window.DFRundtisch = (() => {
     R = 4.4, // Radius Korken
     RB = 6, // Radius Flasche
     GELB = "#f4b51e",
+    HANDY = navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 1000, // wie klein in bar.js: dort werfen nur die eigenen Hände Schatten
     // Hindernisse: Turm aus Bierdeckeln, Schnapsglas
     DING = [
       { r: 7, h: 7.4, e: 0.2 },
@@ -476,7 +477,7 @@ window.DFRundtisch = (() => {
         return m;
       });
     // Leute, jeder im Hemd seiner Farbe. Auf meinem Platz sitze ich selbst: Beim Zielen sieht man nur die eigene Hand
-    const leute = pl.map((_, i) => DFLeute.gast(a, i, { farbe: a.COL[i], w: M.w(i), r: TR, einfach: n > 9 && i != ich }));
+    const leute = pl.map((_, i) => DFLeute.gast(a, i, { farbe: a.COL[i], w: M.w(i), r: TR, einfach: n > 9 && i != ich, schatten: i == ich || !HANDY }));
     leute.forEach((g) => {
       root.add(g.m.g);
       Object.assign(g, { tut: "schaut", seit: -9, zug: 0, zz: Math.random() * 9, hin: V(), w: 0, r: TR, geht: null });

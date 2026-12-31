@@ -1,5 +1,5 @@
 /* Gäste am runden Tisch: Aussehen und Bewegung. Die Menschen selbst baut person.js.
-     DFLeute.gast(a, i, { farbe, w, r, einfach })   setzt jemanden an den Platz mit Richtung w und Tischradius r
+     DFLeute.gast(a, i, { farbe, w, r, einfach, schatten })   setzt jemanden an den Platz mit Richtung w und Tischradius r
      .drehe(w, r)          an einen anderen Platz setzen
      .geh(dt, t, u)        steht auf und geht vom Tisch weg, u = Sekunden seit dem Aufstehen
      .bewege(dt, t, l)   l = { tut: "zielt" | "schaut" | "jubelt" | "aergert" | "trinkt", seit, blick, korken, hin, zug, schnipp, flasche } */
@@ -34,8 +34,9 @@ window.DFLeute = (() => {
       [k, hf] = figur(a, i),
       neu = typeof k == "string",
       j = i % 8,
-      schl = [i, k, o.farbe, !!o.einfach].join(),
-      m = (vorrat[schl] = vorrat[schl] || a.mensch(k, neu ? { farbe: o.farbe, haar: hf, einfach: o.einfach } : { farbe: o.farbe, haut: HAUT[j], haar: i > 1 || k ? HAAR[j] : null, bart: BART[j], gross: GROSS[j], einfach: o.einfach })),
+      art = { farbe: o.farbe, einfach: o.einfach, sparsam: true, schatten: o.schatten },
+      schl = [i, k, o.farbe, !!o.einfach, o.schatten !== false].join(),
+      m = (vorrat[schl] = vorrat[schl] || a.mensch(k, neu ? { ...art, haar: hf } : { ...art, haut: HAUT[j], haar: i > 1 || k ? HAAR[j] : null, bart: BART[j], gross: GROSS[j] })),
       ort = (x, y, z) => V(x * cw + (z + dz) * sw, y, (z + dz) * cw - x * sw),
       dir = (x, y, z) => V(x * cw + z * sw, y, z * cw - x * sw),
       up = V(0, 1, 0),
