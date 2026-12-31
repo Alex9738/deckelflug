@@ -162,7 +162,7 @@ q = me.z > ZZ && v2 / 2 < arbeit(me.x, me.z, Math.atan2(me.vx, -me.vz), me.z - Z
           }
       for (const g of gl) {
         if (g.st == 2) {
-          g.vy -= 900 * dt;
+          g.vy -= 1635 * dt;
           g.y += g.vy * dt;
           g.x += g.vx * dt;
           g.z += g.vz * dt;
@@ -313,8 +313,11 @@ q = me.z > ZZ && v2 / 2 < arbeit(me.x, me.z, Math.atan2(me.vx, -me.vz), me.z - Z
     // Messingleiste am Rand
     const messing = bar.mat("#d9a441", { metalness: 1, roughness: 0.28, envMapIntensity: 0.9 });
     for (const [x, z, w, l] of [[-65.6, 0, 1.2, 268], [65.6, 0, 1.2, 268], [0, 133.4, 132, 1.2], [0, -133.4, 132, 1.2]]) {
-      const o = new T.Mesh(new T.BoxGeometry(w, 1, l), messing);
-      o.position.set(x, -0.2, z);
+      const o = new T.Mesh(new T.CylinderGeometry(0.9, 0.9, Math.max(w, l), 16), messing);
+      if (l > w) o.rotation.x = Math.PI / 2;
+      else o.rotation.z = Math.PI / 2;
+      o.position.set(x, -0.3, z);
+      o.castShadow = true;
       root.add(o);
     }
     // Klebrige Stellen: Raster als Textur mit weichen, unregelmäßigen Rändern. Multipliziert: 1 = sauber, dunkler = klebrig
@@ -359,37 +362,19 @@ q = me.z > ZZ && v2 / 2 < arbeit(me.x, me.z, Math.atan2(me.vx, -me.vz), me.z - Z
     dm.position.set(0, 0.03, (ZA + ZE) / 2);
     dm.renderOrder = -2;
     root.add(dm);
-    // Glas mit Henkel
-    const glasG = bar.lathe([[0, 0.2], [4.3, 0.2], [4.5, 1.2], [5, 13.5], [4.6, 13.5], [4.05, 1.5], [0, 1.5]], 28),
-      bierG = new T.CylinderGeometry(4.45, 3.98, 1, 24),
-      schG = bar.lathe([[0, -0.8], [4.45, -0.8], [4.5, 0.2], [4.1, 0.9], [2.5, 1.4], [0, 1.5]], 24),
-      henG = new T.TorusGeometry(3.3, 0.75, 8, 18, Math.PI);
-    bierG.translate(0, 0.5, 0);
-    const klar = bar.trink.clone();
-    klar.onBeforeCompile = bar.trink.onBeforeCompile;
-    klar.opacity = 0.2;
-    const bierM = [0, 1].map(() => bar.mat("#e08a12", { roughness: 0.15, envMapIntensity: 0.8, emissive: lin("#7a3600"), emissiveIntensity: 0.55 })),
-      schM = bar.mat("#fff6e2", { roughness: 0.9 }),
-      bandM = [0, 1].map((k) => bar.mat(a.COL[k], { roughness: 0.5, emissive: lin(a.COL[k]), emissiveIntensity: 0.25 }));
-    const glas = () => {
-      const o = new T.Group(),
-        put = (g, m, x = 0, y = 0, z = 0) => {
-          const q = new T.Mesh(g, m);
-          q.position.set(x, y, z);
-          q.castShadow = true;
-          o.add(q);
-          return q;
-        };
-      o.bier = put(bierG, bierM[0], 0, 1.5);
-      o.sch = put(schG, schM);
-      const h = put(henG, klar, 4.8, 7.2);
-      h.rotation.z = -Math.PI / 2;
-      put(glasG, klar).renderOrder = 1;
-      o.band = put(new T.CylinderGeometry(4.75, 4.68, 2, 28, 1, true), bandM[0], 0, 3.2);
-      root.add(o);
-      bar.blobs.push([o, 8.5, 0.6]);
-      return o;
-    };
+    // Gläser: ein farbiger Ring zeigt das Team
+    const seidel = DFDinge.seidel(a, { r: R * 0.97 }),
+      glas = () => {
+        const o = seidel(a.COL[0]);
+        root.add(o);
+        bar.blobs.push([o, 9, 0.75]);
+        return o;
+      };
+    // Meine Hand am Glas
+    const hand = a.ich >= 0 ? DFLeute.gast(a, a.ich, { farbe: a.COL[a.players[a.ich].k], w: 0, r: 138 }) : null,
+      hin = V(0, 0, -1);
+    let losT = -1;
+    if (hand) root.add(hand.m.g);
     const vis = Array.from({ length: GLAS * 2 }, glas);
     // Pfützen vom Verschütten
     const pf = [],
@@ -496,7 +481,7 @@ q = me.z > ZZ && v2 / 2 < arbeit(me.x, me.z, Math.atan2(me.vx, -me.vz), me.z - Z
         const { gl: h, a: r, dirt, ...rest } = q;
         s = { ...rest, dirt: [...dirt].map((c) => c / 9) };
         aimR = r && { w: r[0], p: r[1] };
-        gl = h.map(([k, st, f], i) => ({ k, st, f, x: p[i * 5], y: p[i * 5 + 1], z: p[i * 5 + 2], vx: p[i * 5 + 3], vz: p[i * 5 + 4], vy: st == 2 ? -200 : 0 }));
+        gl = h.map(([k, st, f], i) => ({ k, st, f, x: p[i * 5], y: p[i * 5 + 1], z: p[i * 5 + 2], vx: p[i * 5 + 3], vz: p[i * 5 + 4], vy: st == 2 ? -260 : 0 }));
       },
       event(e) {
         if (e.schub) {
@@ -506,7 +491,7 @@ q = me.z > ZZ && v2 / 2 < arbeit(me.x, me.z, Math.atan2(me.vx, -me.vz), me.z - Z
         } else if (e.platsch) {
           const [x, z, n] = e.platsch;
           noise(0.35, 1500, 0.7, 0.25, "bandpass", 500);
-          a.puff(x, 13, z, "bier", 1 + n * 3);
+          a.puff(x, 19, z, "bier", 1 + n * 3);
           for (let i = 0; i < 2 + n * 8; i++) {
             const o = new T.Mesh(pfG, pfM),
               r = 1.5 + Math.random() * 6 * Math.sqrt(n);
@@ -568,6 +553,7 @@ q = me.z > ZZ && v2 / 2 < arbeit(me.x, me.z, Math.atan2(me.vx, -me.vz), me.z - Z
           const [x, y, z, vx, vz] = p.slice(i * 5, i * 5 + 5),
             v = Math.hypot(vx, vz);
           let zz = z;
+          if (g.st == 1 && v > 6) o.rotation.y += v * dt * 0.004 * (i % 2 ? 1 : -1); // dreht sich beim Rutschen langsam mit
           if (i == s.i && s.ph == "ziel") {
             const d = mine ? (drag && drag.pull ? drag : { w: A, p: 0 }) : aimR || { w: 0, p: 0 };
             zz += d.p * 14;
@@ -577,16 +563,34 @@ q = me.z > ZZ && v2 / 2 < arbeit(me.x, me.z, Math.atan2(me.vx, -me.vz), me.z - Z
           o.position.set(x, y, zz);
           o.fuell = o.fuell == null || o.wer != s.round * 10 + g.k ? g.f : lerp(o.fuell, g.f, 1 - Math.exp(-dt * 9));
           o.wer = s.round * 10 + g.k;
-          const h = 0.6 + 10 * o.fuell,
-            sw = Math.min(0.2, v * 0.0012) * Math.sin(mt * 17 + i);
-          o.bier.scale.y = h;
-          o.bier.rotation.x = o.sch.rotation.x = sw;
-          o.sch.position.y = 1.5 + h + 0.7;
-          o.sch.visible = o.fuell > 0.3;
-          o.band.material = bandM[g.k];
+          o.fuellung(o.fuell);
+          if (o.k != g.k) o.farbe(a.COL[(o.k = g.k)]);
+          // Beschleunigung aus der gezeigten Bewegung, gedreht in das Glas hinein
+          const X = o.vor || [x, zz, 0, 0],
+            ux = clamp((x - X[0]) / Math.max(dt, 0.004), -300, 300),
+            uz = clamp((zz - X[1]) / Math.max(dt, 0.004), -300, 300),
+            bx = clamp((ux - X[2]) / Math.max(dt, 0.004), -900, 900),
+            bz = clamp((uz - X[3]) / Math.max(dt, 0.004), -900, 900),
+            cw = Math.cos(o.rotation.y),
+            sw = Math.sin(o.rotation.y);
+          o.vor = [x, zz, ux, uz];
+          if (!calm) o.bewegt(dt, bx * cw - bz * sw, bx * sw + bz * cw);
         });
         mt += dt;
         schmutz();
+        // Meine Hand umfasst das Glas, gibt ihm den Schwung und lässt los
+        if (hand) {
+          const zielt = mine && s.ph == "ziel",
+            z = zielt && drag && drag.pull ? drag.p : 0,
+            w = zielt ? (drag && drag.pull ? drag.w : A) : null;
+          if (zielt) losT = -1;
+          else if (losT >= 0 || (s.ph == "rutscht" && hand.war)) losT = Math.max(0, losT) + dt;
+          hand.war = zielt;
+          if (w != null) hin.set(Math.sin(w), 0, -Math.cos(w));
+          hand.m.fp(true);
+          hand.m.g.visible = zielt || (losT >= 0 && losT < 0.75);
+          if (hand.m.g.visible) hand.bewege(dt, mt, { tut: "schiebt", seit: 0, zug: z, hin, schnipp: 0, los: losT, hoehe: 6.6, korken: zielt ? V(0, 0, Z0 + z * 14) : V(hin.x * Math.min(losT, 0.1) * 150, 0, Z0 + hin.z * Math.min(losT, 0.1) * 150), blick: null });
+        }
         // Pfeil und Kraft
         const d = mine ? (drag && drag.pull ? drag : { w: A, p: 0 }) : aimR;
         pfeil.visible = s.ph == "ziel" && !!d;

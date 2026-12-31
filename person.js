@@ -68,6 +68,7 @@ function makePerson(T, d, k, tex, o = {}) {
     return { G, P };
   };
   d.meshes.forEach((m) => {
+    if (m.kind == "teeth") g.userData.mouth = V(m.lo[0] + m.s[0] * 32767, m.lo[1] + m.s[1] * 32767, m.lo[2] + m.s[2] * 65535);
     if (o.einfach && /teeth|tongue|eyelashes/.test(m.kind)) return;
     const { G: G0, P } = m.form || (m.form = bauen(m)),
       G = new T.BufferGeometry(); // eigene Hülle, gemeinsame Daten: Die Ich-Sicht tauscht nur den Index
@@ -294,7 +295,6 @@ function makePerson(T, d, k, tex, o = {}) {
         if (is(I.array[i]) && is(I.array[i + 1]) && is(I.array[i + 2])) ar.push(I.array[i], I.array[i + 1], I.array[i + 2]);
       parts.push({ me, G, full: I, arm: new T.BufferAttribute(new Uint16Array(ar), 1) });
     }
-    if (m.kind == "teeth") g.userData.mouth = V(m.lo[0] + m.s[0] * 32767, m.lo[1] + m.s[1] * 32767, m.lo[2] + m.s[2] * 65535);
   });
   const h = (n) => V(...B[id[n]].h),
     D = B.map(Q),

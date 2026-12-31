@@ -263,8 +263,7 @@ DFGames.add({
     }
 
     // -------- Szene
-    const holz = bar.tex(128, 512, (g, w, h) => bar.planks(g, w, h, 1, "#c99552", 33)),
-      form = new T.Shape();
+    const form = new T.Shape();
     const e = 0.35,
       bx = LG / 2 - 0.12 - e,
       by = H / 2 - 0.03 - e;
@@ -272,61 +271,21 @@ DFGames.add({
     form.lineTo(bx, -by);
     form.lineTo(bx, by);
     form.lineTo(-bx, by);
-    const geo = new T.ExtrudeGeometry(form, { depth: BR - 0.24 - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: e, bevelSegments: 2, steps: 1 });
+    const geo = new T.ExtrudeGeometry(form, { depth: BR - 0.24 - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: e, bevelSegments: 3, steps: 1 });
     geo.translate(0, 0, -(BR - 0.24 - 2 * e) / 2);
-    {
-      const p = geo.attributes.position,
-        n = geo.attributes.normal,
-        uv = geo.attributes.uv;
-      for (let i = 0; i < p.count; i++) {
-        const x = Math.abs(n.getX(i)) > 0.8;
-        uv.setXY(i, (p.getZ(i) + (x ? 0 : p.getY(i))) / 14 + 0.5, x ? p.getY(i) / 90 : p.getX(i) / LG + 0.5);
-      }
-    }
-    const steine = new T.InstancedMesh(geo, bar.mat("#fff", { map: holz, roughness: 0.62, envMapIntensity: 0.45 }), N);
+    geo.setAttribute("aS", new T.InstancedBufferAttribute(Float32Array.from({ length: N }, (_, i) => (i * 0.618 + 0.11) % 1), 1));
+    const steine = new T.InstancedMesh(geo, DFDinge.holz(bar.mat("#fff", { roughness: 0.52, envMapIntensity: 0.55 })), N);
     steine.castShadow = steine.receiveShadow = true;
     steine.frustumCulled = false;
     root.add(steine);
-    const TON = ["#ffffff", "#e8c9a0", "#f6e2c4", "#d9b184"].map((c) => bar.lin(c)),
+    const TON = ["#ffffff", "#f1dcc4", "#fbeedd", "#e6cbb0"].map((c) => bar.lin(c)),
       col = new T.Color();
     const sockel = new T.Group();
     root.add(sockel);
     bar.blobs.push([sockel, 27, 0.8]);
     // Taube
-    const taube = new T.Group(),
-      gr = bar.mat("#8d96a6", { roughness: 0.85 }),
-      dk = bar.mat("#4b5262", { roughness: 0.8 }),
-      gn = bar.mat("#4f8a7c", { roughness: 0.35, metalness: 0.3 }),
-      or = bar.mat("#e08a3a"),
-      kug = new T.SphereGeometry(1, 16, 12),
-      tp = (g, m, x, y, z, sx, sy, sz, p = taube) => {
-        const o = new T.Mesh(g, m);
-        o.position.set(x, y, z);
-        o.scale.set(sx, sy, sz);
-        o.castShadow = true;
-        p.add(o);
-        return o;
-      };
-    tp(kug, gr, 0, 6.5, 0, 4.2, 4, 6.6).rotation.x = -0.25;
-    tp(kug, gn, 0, 9.6, 4.4, 2.5, 3.2, 2.6);
-    const kopf = new T.Group();
-    kopf.position.set(0, 12.4, 5.6);
-    taube.add(kopf);
-    tp(kug, gr, 0, 0.6, 0, 2.3, 2.3, 2.5, kopf);
-    tp(new T.ConeGeometry(0.7, 2.6, 8), or, 0, 0.3, 3, 1, 1, 1, kopf).rotation.x = Math.PI / 2;
-    for (const x of [-1, 1]) {
-      tp(kug, bar.mat("#fff"), x * 1.7, 1.1, 1.1, 0.85, 0.85, 0.85, kopf);
-      tp(kug, bar.mat("#14100e"), x * 2.2, 1.1, 1.4, 0.42, 0.42, 0.42, kopf);
-      tp(new T.CylinderGeometry(0.3, 0.3, 3.4, 6), or, x * 1.5, 1.7, 0.6, 1, 1, 1);
-    }
-    tp(kug, dk, 0, 6.6, -7.4, 2.4, 0.6, 4.4).rotation.x = 0.2;
-    const flug = [-1, 1].map((x) => {
-      const g = new T.Group();
-      g.position.set(x * 3.4, 8.2, 0.6);
-      tp(kug, dk, x * 5.5, 0, -0.8, 6.4, 0.55, 3.9, g);
-      taube.add(g);
-      return g;
-    });
+    const taube = DFDinge.taube(a),
+      kopf = taube.kopf;
     taube.visible = false;
     root.add(taube);
     // Pusten: helle Streifen
@@ -460,48 +419,19 @@ DFGames.add({
     function brich(p) {
       const [dx, dz] = s.fd,
         yj = (s.fj + 1) * H;
+      const w0 = clamp(150 / Math.max(14, ((blk.length / 3 - s.fj) * H) / 2), 2.6, 6.5); // reicht, um über die Kante zu kippen
       trum = blk.map((b, n) => {
         pose(n, p, p[0], p[1]);
-        const y = ps.y,
-          h = Math.max(0, y - yj),
+        const h = Math.max(0, ps.y - yj),
           bleibt = b.l >= 0 && b.l <= s.fj,
           R = () => Math.random() - 0.5;
-        return { p: ps.clone(), q: q1.clone(), v: bleibt ? V(R() * 6, 0, R() * 6) : V(dx * (10 + h * 1.4) + R() * 85, R() * 60, dz * (10 + h * 1.4) + R() * 85), w: bleibt ? V(0, 0, 0) : V(dz * 1.6 + R() * 5, R() * 4, -dx * 1.6 + R() * 5), r: bleibt && Math.random() < 0.8, t: 0 };
+        return { p: ps.clone(), q: q1.clone(), v: bleibt ? V() : V(dx * h * w0 + R() * 60, R() * 30, dz * h * w0 + R() * 60), w: bleibt ? V() : V(dz * w0 + R() * 2.5, R() * 4, -dx * w0 + R() * 2.5), ruht: bleibt };
       });
+      trum.lauf = DFDinge.einsturz(trum, [LG / 2, H / 2, BR / 2], (x, z) => (Math.abs(x) < 68 && Math.abs(z) < 136 ? 0 : -125), (v) => v > 90 && snd.wood(Math.min(1, v / 420)));
     }
     function brocken(dt) {
-      const d = Math.min(dt, 0.033);
-      trum.forEach((k, n) => {
-        if (!k.r) {
-          k.v.y -= 620 * d;
-          k.p.addScaledVector(k.v, d);
-          const w = k.w.length();
-          if (w > 0.01) k.q.premultiply(q2.setFromAxisAngle(ps.copy(k.w).divideScalar(w), w * d));
-          if (Math.abs(k.p.x) < 68 && Math.abs(k.p.z) < 136 && k.p.y > -12) {
-            let h = H / 2;
-            for (const o of trum) if (o.r && o != k && Math.hypot(o.p.x - k.p.x, o.p.z - k.p.z) < 15 && o.p.y < k.p.y + 3) h = Math.max(h, Math.min(o.p.y + H * 0.95, 60));
-            if (k.p.y < h) {
-              k.p.y = h;
-              if (k.v.y < -60) {
-                snd.wood(Math.min(1, -k.v.y / 260));
-                k.v.y *= -0.22;
-                k.v.x *= 0.62;
-                k.v.z *= 0.62;
-                k.w.multiplyScalar(0.5);
-              } else {
-                k.r = true;
-                eu.setFromQuaternion(k.q, "YXZ");
-                k.f = new T.Quaternion().setFromEuler(new T.Euler(0, eu.y, 0));
-              }
-            }
-          } else if (k.p.y < -118) {
-            k.p.y = -118;
-            k.r = true;
-            snd.wood(0.4);
-          }
-        } else if (k.f) k.q.slerp(k.f, 1 - Math.exp(-dt * 14));
-        steine.setMatrixAt(n, M.compose(k.p, k.q, EINS));
-      });
+      trum.lauf(dt);
+      trum.forEach((k, n) => steine.setMatrixAt(n, M.compose(k.p, k.q, EINS)));
     }
     return {
       start() {
@@ -605,7 +535,7 @@ DFGames.add({
         }
         for (let n = 0; n < blk.length; n++) {
           col.copy(TON[n % 7 % 4]);
-          if (n == s.b || blk[n].l < 0 || (drag && drag.n == n)) col.multiplyScalar(1.55);
+          if (n == s.b || blk[n].l < 0 || (drag && drag.n == n)) col.multiplyScalar(1.3);
           steine.setColorAt(n, col);
         }
         steine.instanceMatrix.needsUpdate = true;
@@ -629,13 +559,9 @@ DFGames.add({
             e2 = k * k;
           taube.position.set(c * 10 + sx * hy + c * 150 * e2, hy + 70 * e2 + (k ? 0 : Math.abs(Math.sin(mt * 2)) * 0.4), z * 10 + sz * hy + z * 150 * e2);
           taube.rotation.y = Math.atan2(-c, -z) + (st > 7.5 ? Math.PI : 0);
-          flug.forEach((g, i) => {
-            const y = i ? 1 : -1;
-            g.rotation.z = k ? y * Math.sin(mt * 32) * 0.95 : y * -1.35;
-            g.scale.setScalar(k ? 1 : 0.72);
-          });
+          taube.stellung(k ? 1 : 0, mt);
           kopf.rotation.y = k ? 0 : Math.round(Math.sin(mt * 1.7)) * 0.7;
-          kopf.position.z = 5.6 + (k ? 0 : Math.max(0, Math.sin(mt * 6)) * 0.9);
+          kopf.position.z = (k ? 0 : Math.max(0, Math.sin(mt * 6)) * 0.9);
         }
         wind.forEach((o, i) => {
           const an = !!s.sab && s.sab.a == 0 && st < 1.9;

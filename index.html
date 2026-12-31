@@ -1476,6 +1476,7 @@
     <script src="spiele.js?v=4"></script>
     <script src="flug.js?v=4"></script>
     <script src="leute.js?v=4"></script>
+    <script src="dinge.js?v=4"></script>
     <script src="spiele/runde.js?v=4"></script>
     <script src="spiele/curling.js?v=4"></script>
     <script src="spiele/turm.js?v=4"></script>
@@ -1503,6 +1504,7 @@
             if (!window.DFGames) await add("spiele.js");
             if (!window.DFFlug) await add("flug.js");
             if (!window.DFLeute) await add("leute.js");
+            if (!window.DFDinge) await add("dinge.js");
             if (!DFGames.figuren) await add("spiele/figuren.js");
             for (const n of ["runde", "curling", "turm", "golf", "kellner"]) if (!DFGames.get(n)) await add("spiele/" + n + ".js");
             await add("game.js");

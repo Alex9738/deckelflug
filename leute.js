@@ -13,13 +13,13 @@ window.DFLeute = (() => {
     CE = [0.02, 0.08, 0.04];
   const vorrat = {}; // einmal gebaute Gäste bleiben für die nächste Runde da
   function gast(a, i, o) {
+    let cw = Math.cos(o.w),
+      sw = Math.sin(o.w);
     const { T, V, clamp, ease, calm } = a,
       k = i % 2,
       j = i % 8,
       schl = [i, o.farbe, !!o.einfach].join(),
       m = (vorrat[schl] = vorrat[schl] || a.mensch(k, { farbe: o.farbe, haut: HAUT[j], haar: i > 1 || k ? HAAR[j] : null, bart: BART[j], gross: GROSS[j], einfach: o.einfach })),
-      cw = Math.cos(o.w),
-      sw = Math.sin(o.w),
       dz = o.r + 26 - 151, // die Haltungen sind für jemanden gerechnet, der bei z = 151 sitzt
       ort = (x, y, z) => V(x * cw + (z + dz) * sw, y, (z + dz) * cw - x * sw),
       dir = (x, y, z) => V(x * cw + z * sw, y, z * cw - x * sw),
@@ -29,8 +29,15 @@ window.DFLeute = (() => {
       st = m.st,
       mix = (p, q, x) => p.map((v, n) => v + (q[n] - v) * x),
       n0 = i * 2.7;
-    m.g.position.copy(ort(0, -125, 151));
-    m.g.rotation.y = o.w + Math.PI;
+    const drehe = (w) => {
+      cw = Math.cos(w);
+      sw = Math.sin(w);
+      vor.copy(dir(0, 0, -1));
+      re.copy(dir(1, 0, 0));
+      m.g.position.copy(ort(0, -125, 151));
+      m.g.rotation.y = w + Math.PI;
+    };
+    drehe(o.w);
     m.p0 = m.pinch(0, C0);
     m.p1 = m.pinch(0, C1);
     const F0 = m.fist(0),
@@ -102,6 +109,21 @@ window.DFLeute = (() => {
         lean = 0.32 + te * 0.06 + br;
         fc[2] = 0.12 + te * 0.4;
         fc[0] = 0;
+        links();
+      } else if (l.tut == "schiebt") {
+        // Umfasst das Glas von der Seite. l.los: Sekunden seit dem Loslassen, davor -1
+        const d = l.hin,
+          sd = V(-d.z, 0, d.x),
+          of = l.los < 0 ? 0 : clamp(l.los / 0.12, 0, 1),
+          weg = l.los < 0 ? 0 : ease(clamp((l.los - 0.2) / 0.5, 0, 1));
+        n = sd.clone().multiplyScalar(-1).addScaledVector(d, 0.55).normalize();
+        const h = m.bottleQ(0, n, up),
+          p = V(l.korken.x, l.hoehe, l.korken.z).addScaledVector(h.f, -13.6).addScaledVector(n, -7.4 - 3 * of);
+        p.y += 10 * weg;
+        p.addScaledVector(d, -26 * weg);
+        m.aim(0, p, h.q, of ? m.curls.relax : m.curls.grip, l.los >= 0 && l.los < 0.3 ? 1 - Math.exp(-dt * 40) : 1 - Math.exp(-dt * 18));
+        m.tense(l.zug);
+        lean = 0.3 + l.zug * 0.05 + br;
         links();
       } else if (l.tut == "jubelt") {
         const w = Math.sin(t * 6.5 + n0) * en,
@@ -223,6 +245,7 @@ window.DFLeute = (() => {
     }
     return {
       m,
+      drehe,
       // Ferne Gäste bewegen sich nur in jedem zweiten Bild
       bewege(dt, t, l) {
         lt += dt;
