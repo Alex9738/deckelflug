@@ -9,15 +9,15 @@ R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../')
 LEUTE={
  'rosi':dict(g='f',alter=.52,rasse=dict(caucasian=1),fett=.5,muskel=.5,gross=.5,haut='middleage_caucasian_female',haar='ponytail01',hf='#8a5228',auge='green',braue='eyebrow001',zeug='female_casualsuit01',
    form={'nose/nose-scale-horiz-decr':.4,'cheek/#-cheek-bones-incr':.5,'mouth/mouth-scale-horiz-incr':.4,'chin/chin-width-decr':.4,'eyes/#-eye-scale-incr':.35}),
- 'gerda':dict(g='f',alter=.95,rasse=dict(caucasian=1),fett=.62,muskel=.4,gross=.55,haut='old_caucasian_female',haar='afro01',kraus=3,hf='#b8b2a8',auge='lightblue',braue='eyebrow003',zeug='female_elegantsuit01',
+ 'gerda':dict(g='f',alter=.95,rasse=dict(caucasian=1),fett=.62,muskel=.4,gross=.55,haut='old_caucasian_female',haar='afro01',kraus=3,hf='#918b82',auge='lightblue',braue='eyebrow003',zeug='female_elegantsuit01',
    form={'nose/nose-scale-vert-incr':.4,'cheek/#-cheek-volume-incr':.6,'chin/chin-jaw-drop-incr':.3,'head/head-round':.6}),
  'inge':dict(g='f',alter=.72,rasse=dict(caucasian=1),fett=.6,muskel=.45,gross=.5,haut='middleage_caucasian_female',haar='short03',pony=(.026,.085,.02),hf='#8a3c20',auge='brown',braue='eyebrow005',zeug='female_elegantsuit01',
    form={'nose/nose-hump-incr':.5,'nose/nose-scale-depth-incr':.4,'head/head-oval':.6,'chin/chin-height-incr':.4,'mouth/mouth-upperlip-volume-decr':.4}),
  'moni':dict(g='f',alter=.5,rasse=dict(african=1),fett=.5,muskel=.5,gross=.55,haut='young_african_female',haar='afro01',kraus=3,hf='#1d1512',auge='brown',braue='eyebrow010',zeug='female_casualsuit01',
    form={'cheek/#-cheek-bones-incr':.6,'chin/chin-width-decr':.3,'eyes/#-eye-scale-incr':.3}),
- 'elke':dict(g='f',alter=.6,rasse=dict(asian=1),fett=.45,muskel=.45,gross=.62,haut='middleage_asian_female',haar='long01',hf='#2b1f1a',auge='brown',braue='eyebrow002',zeug='female_casualsuit01',
+ 'elke':dict(g='f',alter=.6,rasse=dict(asian=1),fett=.45,muskel=.45,gross=.62,haut='middleage_asian_female',haar='long01',vorn=.10,hf='#2b1f1a',auge='brown',braue='eyebrow002',zeug='female_casualsuit01',
    form={'head/head-round':.4,'nose/nose-scale-horiz-decr':.3}),
- 'schorsch':dict(g='m',alter=.97,rasse=dict(caucasian=1),fett=.72,muskel=.45,gross=.45,haut='old_caucasian_male',haar='short04',hf='#b4b0a8',auge='blue',braue='eyebrow012',zeug='male_worksuit01',stirn=.25,bart=.75,fur=4,
+ 'schorsch':dict(g='m',alter=.97,rasse=dict(caucasian=1),fett=.72,muskel=.45,gross=.45,haut='old_caucasian_male',haar='short04',hf='#96928a',auge='blue',braue='eyebrow012',zeug='male_worksuit01',stirn=.25,bart=.75,fur=4,
    form={'nose/nose-scale-horiz-incr':.7,'nose/nose-volume-incr':.5,'cheek/#-cheek-volume-incr':.6,'ears/#-ear-scale-incr':.5,'head/head-square':.4}),
  'kalle':dict(g='m',alter=.62,rasse=dict(african=1),fett=.58,muskel=.66,gross=.45,haut='middleage_african_male',haar='short02',hf='#17110f',auge='brown',braue='eyebrow012',zeug='male_casualsuit04',bart=.6,fur=2,
    form={'head/head-square':.5,'chin/chin-width-incr':.5,'neck/neck-scale-horiz-incr':.3}),
@@ -374,7 +374,7 @@ def baue(name):
             for f in F[:,:,1]:
                 if hemd[f[0]]:dr.polygon([tuple(T[j]*1024) for j in f],fill=255)
             mk=np.asarray(maske.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(1)))[...,None]/255.
-            Y,nb,nm,falt=falten(Y,T,F,g,hemd,np.array([m10(x) for x in N]).reshape(-1,3),(HX:=m10(stelle(V,W,D,t))[(k:=np.setdiff1d(np.unique(KB[:,:,0]),c['weg']))],normalen(m10(stelle(V,W,D,t)),KB[:,:,0])[k]));m,u=netz(G,Y,T,F,g)
+            Y,nb,nm,falt=falten(Y,T,F,g,hemd,np.array([m10(x) for x in N]).reshape(-1,3),(HX:=m10(stelle(V,W,D,t))[(k:=np.setdiff1d(np.unique(KB[:,:,0]),c['weg']))],normalen(m10(stelle(V,W,D,t)),KB[:,:,0])[k]));m,u=netz(G,Y,T,F,g);HU=(Y,normalen(Y,F[:,:,0]),F[:,:,0])
             # Hemd: Aufdrucke weg, übrig bleiben Schatten (AO) und die Tiefe der Falten. Farbe und Fäden kommen im Spiel dazu
             ao=bilddatei(o,'_ao');s=np.asarray(Image.open(ao).convert('L').resize((1024,1024),Image.LANCZOS)).astype(float)/255 if ao else np.ones((1024,1024));s=.35+.65*s/np.percentile(s[mk[...,0]>.5],90);gr=np.clip(s*falt*.72,0,1)[...,None]
             bild=Image.fromarray((np.clip(px*(1-mk)+gr*mk,0,1)*255).astype('u1'));tn=f'kleid_{name}';tex[tn]=webp(bild,82);nf=bilddatei(o,'normal')
@@ -385,18 +385,23 @@ def baue(name):
         else:m,u=netz(G,Y,T,F,g)
         m.update(dict(kind='clothes',rough=.8,col='#ffffff',tr=False,ds=z!='shoes03',nrm=None,tex='textures/clothes-shoes03.webp'),**{k:m[k] for k in('nrm','tex') if k in m});spaeter.append(m)
     F=KB[~weg[KB[:,:,0]].any(1)];X=m10(stelle(V,W,D,t));bd=BDV.copy()
+    # Haut unter dem Hemdrand tiefer legen, sonst sticht sie beim Vorbeugen durch den Stoff. Direkt am Rand bleibt sie, wo sie ist
+    e,z=np.unique(np.sort(np.concatenate([HU[2][:,[0,1]],HU[2][:,[1,2]],HU[2][:,[2,0]]]),axis=1),axis=0,return_counts=True);rd=HU[0][np.unique(e[z==1])];XN=normalen(X,KB[:,:,0]);X0=X.copy()
+    for i in np.unique(F[:,:,0]):
+        q=((HU[0]-X0[i])**2).sum(1);a=q.argmin()
+        if q[a]<.0012 and (X0[i]-HU[0][a])@HU[1][a]<.002:X[i]-=XN[i]*.009*np.clip(np.sqrt(((rd-X0[i])**2).sum(1).min())/.018,0,1)
     if not p.get('bart'):bd[:,0]=0
     bd[:,1]*=p.get('stirn',1)
     E=np.einsum('vij,mvj->mvi',RW,EV)/10;vt=np.unique(F[:,:,1]);fe=felder(np.column_stack([UNTEN(BT)[vt],vt]));m,u=netz(G,X,UNTEN(BT),F,W,E,bd,lambda uv,u:hautuv(uv,u,fe))
     hs=np.array([int(p['hf'][i:i+2],16)/255 for i in(1,3,5)]);tex['haut_'+name]=webp(hautbild(bilddatei(MH+'skins/'+p['haut'],'diffuse','.png'),fe),84)
-    m.update(kind='body',tex='haut_'+name,rough=.6,col='#e4dcd6' if 'african' in p['rasse'] else '#efded4',beard=[*(np.sqrt(hs**2.2)*.8).round(3).tolist(),p.get('bart',0)],fur=p.get('fur',0) if p.get('bart') else 0,hc=p['hf'],cz=float((N[ID['Head'],2])/10+.0533),us2=[.5,1]);netze.append(m)
+    m.update(kind='body',tex='haut_'+name,rough=.6,col='#fff6f0' if 'african' in p['rasse'] else '#efded4',beard=[*(np.sqrt(hs**2.2)*.8).round(3).tolist(),p.get('bart',0)],fur=p.get('fur',0) if p.get('bart') else 0,hc=p['hf'],cz=float((N[ID['Head'],2])/10+.0533),us2=[.5,1]);netze.append(m)
     # Augen: Blick als Drehung um den Augapfel
     c,Y,T,F,g,_=teil('eyes',MH+'eyes/high-poly',MH+'eyes/high-poly/high-poly.mhclo',0,0,0);E=np.zeros((2,len(Y),3))
     AU=[]
     for sx in(1,-1):
         k=Y[:,0]*sx>0;ct=(Y[k].min(0)+Y[k].max(0))/2;AU.append(ct);q=Y[k]-ct;a=.36
         E[0][k]=np.stack([q[:,0]*np.cos(a)+q[:,2]*np.sin(a),q[:,1],-q[:,0]*np.sin(a)+q[:,2]*np.cos(a)],1)-q;E[1][k]=np.stack([q[:,0],q[:,1]*np.cos(a)-q[:,2]*np.sin(a),q[:,1]*np.sin(a)+q[:,2]*np.cos(a)],1)-q
-    m,u=netz(G,Y,T,F,g,E);ab_=np.asarray(Image.open(MH+f"eyes/materials/{p['auge']}_eye.png").convert('RGBA').resize((512,512),Image.LANCZOS)).astype(float);gr_=ab_[...,:3].mean(-1,keepdims=True);ab_[...,:3]=gr_+(ab_[...,:3]-gr_)*(.75 if 'brown' in p['auge'] else .42);tex['auge_'+name]=webp(Image.fromarray(ab_.clip(0,255).astype('u1')),86);m.update(kind='eyes',tex='auge_'+name,rough=.12,col='#ffffff',tr=True,ds=True,nrm=None);netze.append(m)
+    m,u=netz(G,Y,T,F,g,E);ab_=np.asarray(Image.open(MH+f"eyes/materials/{p['auge']}_eye.png").convert('RGBA').resize((512,512),Image.LANCZOS)).astype(float);gr_=ab_[...,:3].mean(-1,keepdims=True);ab_[...,:3]=gr_+(ab_[...,:3]-gr_)*(.45 if 'brown' in p['auge'] else .42);tex['auge_'+name]=webp(Image.fromarray(ab_.clip(0,255).astype('u1')),86);m.update(kind='eyes',tex='auge_'+name,rough=.12,col='#ffffff',tr=True,ds=True,nrm=None);netze.append(m)
     for art,o,tn,col,k in(('teeth','teeth/teeth_base','textures/teeth-teeth_base.webp','#ffffff',{}),('tongue','tongue/tongue01','textures/tongue-tongue01.webp','#ffffff',{}),('eyelashes','eyelashes/eyelashes01','textures/eyelashes-eyelashes01.webp','#2a1f1a',dict(tr=True,ds=True)),('eyebrows','eyebrows/'+p['braue'],None,p['hf'],dict(tr=True,ds=True))):
         d=MH+o;c,Y,T,F,g,E=teil(art,d,glob.glob(d+'/*.mhclo')[0],0,0,0,True);m,u=netz(G,Y,T,F,g,E)
         if not tn:
@@ -404,8 +409,10 @@ def baue(name):
         m.update(dict(kind=art,tex=tn,rough=.8,col=col,tr=False,ds=False,nrm=None),**k);netze.append(m)
     d=MH+'hair/'+p['haar'];c,Y,T,F,g,_=teil('hair',d,glob.glob(d+'/*.mhclo')[0],0,0,0)
     if p.get('pony'):Y=ponyhoch(Y,X[:13380],normalen(X,KB[:,:,0]),AU,p['pony'])
-    # Lockenkopf aus vielen Karten: Licht wie auf einer Kugel, sonst sieht man jede Karte
-    ku=Y-Y.mean(0)+[0,.03,0] if p.get('kraus') else None;m,u=netz(G,Y,T,F,g,N=None if ku is None else ku/np.linalg.norm(ku,axis=1,keepdims=True));m['ku']=ku is not None
+    # Haar besteht aus vielen Karten. Licht zum Teil wie auf einer Kugel (Locken ganz), sonst sieht man jede Karte. Unter dem Kopf wird die Kugel zur Säule
+    if p.get('vorn'):kn=N[ID['Head']];k0=m10(kn);tief=(Y[F[:,:,0],1].max(1)<AU[0][1]-p['vorn'])&(Y[F[:,:,0],2].mean(1)>k0[2]-.045);innen=np.zeros(len(Y),bool);j=np.where(Y[:,1]<AU[0][1]-.13)[0];a=np.array([((HU[0]-Y[i])**2).sum(1).argmin() for i in j]);innen[j]=((Y[j]-HU[0][a])*HU[1][a]).sum(1)<.001;F=F[~(tief|innen[F[:,:,0]].any(1))] # nichts vor dem Hals, nichts im Hemd
+    mt=m10(N[ID['Head']])+[0,.07,0];ku=Y-mt;ku[:,1]=np.maximum(ku[:,1],0)*1.1;ku=einheit(ku);nh=normalen(Y,F[:,:,0]);nh*=np.where((nh*ku).sum(1,keepdims=True)<0,-1,1)
+    m,u=netz(G,Y,T,F,g,N=einheit(ku if p.get('kraus') else .45*nh+.55*ku));m['ku']=2 if p.get('kraus') else 1
     l,al,c2,s2=haarbild(bilddatei(d,'diffuse'),p.get('kraus',0));q=np.dstack([l,l,l,al]);m['st']=[G.leg(strich(Y,T,F,u,c2,s2)),len(u)*4]
     tex['haar_'+name]=webp(Image.fromarray((q.clip(0,1)*255).astype('u1')),HQ-24*(p.get('kraus',0)>0),alpha_quality=50);m.update(kind='hair',tex='haar_'+name,rough=.55,col=p['hf'],tr=True,ds=True,nrm=None);netze.append(m)
     netze+=spaeter;z=gzip.compress(bytes(G.b),9,mtime=0);kopf=dict(name=name,g=p['g'],bones=[dict(n=n,p=q,h=m10(N[i]).round(5).tolist(),t=m10(Tl[i]).round(5).tolist()) for i,(n,q) in enumerate(BONES)],meshes=netze,form=len(z),bilder={k:len(v) for k,v in tex.items()})
