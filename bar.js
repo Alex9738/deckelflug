@@ -6,7 +6,21 @@ function makeBar(T, W) {
   const cv = document.getElementById("c"),
     rd = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: "high-performance" });
   rd.outputEncoding = T.sRGBEncoding;
-  rd.toneMapping = T.ACESFilmicToneMapping;
+  // Tonwertkurve AgX (nach Troy Sobotka, Näherung von Benjamin Wrensch): Helles läuft weich aus, Farben kippen nicht ins Grelle
+  T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace(
+    /vec3 CustomToneMapping\([^}]*\}/,
+    `vec3 CustomToneMapping(vec3 v) {
+      v = mat3(.842479, .0423282, .0423757, .0784336, .8784686, .0784336, .0792237, .0791661, .879143) * v * toneMappingExposure;
+      v = (clamp(log2(max(v, 1e-6)), -12.47393, 4.026069) + 12.47393) / 16.5;
+      vec3 a = v * v, b = a * a;
+      v = 15.5 * b * a - 40.14 * b * v + 31.96 * b - 6.868 * a * v + .4298 * a + .1191 * v - .00232;
+      v = pow(max(v, 0.), vec3(1.22)); // etwas mehr Tiefe und Farbe
+      float l = dot(v, vec3(.2126, .7152, .0722)); v = l + 1.28 * (v - l);
+      v = mat3(1.196879, -.0528969, -.0529716, -.0980209, 1.151903, -.0980435, -.0990297, -.0989612, 1.151074) * v;
+      return pow(clamp(v, 0., 1.), vec3(2.2));
+    }`,
+  );
+  rd.toneMapping = T.CustomToneMapping;
   rd.toneMappingExposure = 1.0;
   rd.shadowMap.enabled = true;
   rd.shadowMap.type = T.PCFSoftShadowMap;
@@ -191,244 +205,16 @@ function makeBar(T, W) {
       delete grp[key];
       return o;
     };
-  // Raumlicht zum Einbacken: Lampen als [Farbe, Stärke, Reichweite, x, y, z]
+  // Der Raum steht fertig ausgeleuchtet in raum/<name>.bin + .webp: in Blender gebaut und dort das Licht mit Strahlverfolgung
+  // in die Texturen gerechnet (tools/blender). Hier kostet er deshalb nur zwei Netze ohne Lichtrechnung.
   const FL = -125,
-    LT = [
-      ["#ffb873", 1.0, 250, -120, 160, -480],
-      ["#ffb873", 1.0, 250, 120, 160, -480],
-      ["#ff6a44", 0.7, 230, -210, 125, 505],
-      ["#ff6a44", 0.5, 210, 0, 250, -500],
-      ["#ffdcae", 1.0, 190, 90, 190, 500],
-      ["#7f9ce0", 0.7, 230, -330, 115, -160],
-      ["#7f9ce0", 0.7, 230, -330, 115, 60],
-      ...[
-        [-170, -380],
-        [0, -380],
-        [170, -380],
-        [-150, 300],
-        [170, 300],
-      ].map(([x, z]) => ["#ffc487", 1.05, 300, x, 138, z]),
-      ["#ffe2c0", 0.55, 420, 0, 150, 0],
-    ].map(([c, i, r, x, y, z]) => [lin(c).multiplyScalar(i).toArray(), r, x, y, z]),
-    smooth = (a, b, x) => ((x = Math.max(0, Math.min(1, (x - a) / (b - a)))), x * x * (3 - 2 * x)),
-    backe = (P, N, i) => {
-      const x = P[i],
-        y = P[i + 1],
-        z = P[i + 2],
-        o = [0.19, 0.145, 0.125];
-      LT.forEach(([c, r, a, b, d]) => {
-        const u = a - x,
-          v = b - y,
-          w = d - z,
-          l = Math.hypot(u, v, w) + 1e-3;
-        if (l > r) return;
-        const k = Math.pow(1 - l / r, 1.6) * (0.12 + 0.88 * Math.max(0, (u * N[i] + v * N[i + 1] + w * N[i + 2]) / l));
-        for (let j = 0; j < 3; j++) o[j] += c[j] * k;
-      });
-      let s = 0.6 + 0.4 * smooth(FL, FL + 70, y); // Ecken am Boden dunkler
-      if (y < FL + 1) {
-        const q = Math.max(Math.abs(x) - W.TX, Math.abs(z) - W.TZ - 40);
-        s = 0.25 + 0.75 * smooth(-30, 90, q);
-      }
-      return o.map((c) => c * s * 1.7);
-    };
-  // Hintergrundmaterial: ohne Lichtrechnung, Textur über den Mip-Versatz leicht unscharf
-  const bgs = [],
-    weich = (s) => {
-      s.fragmentShader = s.fragmentShader.replace(
-        "#include <map_fragment>",
-        "#ifdef USE_MAP\ndiffuseColor *= mapTexelToLinear(texture2D(map, vUv, 1.3));\n#endif",
-      );
-    },
-    bg = (q) => {
-      const m = new T.MeshBasicMaterial({ vertexColors: true, ...q });
-      m.onBeforeCompile = weich;
-      bgs.push(m);
-      return m;
-    };
-  // Raum
-  const fg = new T.PlaneGeometry(1100, 1300, 40, 48);
-  add("floor", fg, "#fff", 0, FL, 0, -PI / 2);
-  flush("floor", bg({ map: tex(1024, 1024, (g, w, h) => planks(g, w, h, 6, "#5b3a24", 11), 5, 5) }), backe);
-  const bricks = (g, w, h, bump) => {
-    sd = 5;
-    g.fillStyle = bump ? "#222" : "#37221a";
-    g.fillRect(0, 0, w, h);
-    const bw = w / 8,
-      bh = h / 16;
-    for (let y = 0; y < 16; y++)
-      for (let x = -1; x < 8; x++) {
-        const q = rnd();
-        g.fillStyle = bump
-          ? `rgb(${(150 + q * 70) | 0},${(150 + q * 70) | 0},${(150 + q * 70) | 0})`
-          : `rgb(${(98 + q * 48) | 0},${(46 + q * 24) | 0},${(32 + q * 16) | 0})`;
-        g.fillRect(x * bw + ((y % 2) * bw) / 2 + 4, y * bh + 4, bw - 8, bh - 8);
-        for (let j = 0; j < 5; j++) {
-          g.fillStyle = `rgba(0,0,0,${rnd() * 0.16})`;
-          g.fillRect(x * bw + ((y % 2) * bw) / 2 + 4 + rnd() * bw * 0.8, y * bh + 4 + rnd() * bh * 0.7, bw * 0.16, bh * 0.2);
-        }
-      }
-  };
-  const PAN = "#fff",
     TRIM = "#52301c",
     BRASS = "#d9a441",
     STEEL = "#cfc6ba",
-    BLACK = "#15100d";
-  [
-    [0, -560, 0, 1100],
-    [0, 560, PI, 1100],
-    [-400, 0, PI / 2, 1300],
-    [400, 0, -PI / 2, 1300],
-  ].forEach(([x, z, r, w]) => {
-    add("wall", new T.PlaneGeometry(w, 520, 30, 14), "#fff", x, FL + 260, z, 0, r);
-    add("pan", box(w, 120, 5, 30, 4, 1), PAN, x * 0.994, FL + 60, z * 0.994, 0, r);
-    add("flat", box(w, 6, 10, 30, 1, 1), TRIM, x * 0.992, FL + 121, z * 0.992, 0, r);
-  });
-  // Tresen und Regal hinter Rot
-  add("pan", box(560, 178, 60, 24, 6, 2), PAN, 0, FL + 89, -400);
-  add("flat", box(580, 8, 78, 24, 1, 3), TRIM, 0, FL + 181, -396);
-  add("metal", cyl(2.4, 2.4, 560, 10), BRASS, 0, FL + 26, -362, 0, 0, PI / 2);
-  for (let i = 0; i < 8; i++) add("flat", box(56, 120, 3, 2, 3, 1), TRIM, -245 + i * 70, FL + 92, -369);
-  add("flat", box(500, 230, 4, 16, 8, 1), "#24130c", 0, 170, -552);
-  const gb = [],
-    hue = ["#2d5a33", "#6b3413", "#9c7026", "#5c1c22", "#27505f", "#a89f8b", "#33190a"],
-    hell = (c, k) => lin(c).multiplyScalar(k).toArray();
-  [84, 138, 192].forEach((y, k) => {
-    add("flat", box(500, 4, 30, 16, 1, 2), TRIM, 0, y, -536);
-    add("glow", box(490, 1.2, 1.2), hell("#ffca7a", 1.1), 0, y - 3, -522);
-    for (let i = 0; i < 32; i++)
-      gb.push([
-        -238 + i * 15.3 + (((i * 7) % 5) - 2),
-        y + 2,
-        -538 + (((i * 3) % 5) - 2) * 2,
-        0.66 + ((i * 13 + k * 7) % 6) * 0.05,
-        hue[(i * 5 + k * 3 + (i >> 2)) % 7],
-      ]);
-  });
-  // Regalflaschen: Glanz und dunkle Ränder als Eckpunktfarbe
-  const bgeo = lathe(
-      [
-        [5.6, 0],
-        [6, 2],
-        [6, 24],
-        [2.4, 33],
-        [2.2, 42],
-        [0, 42],
-      ],
-      14,
-    ),
-    bm = new T.Matrix4();
-  {
-    const p = bgeo.attributes.position,
-      c = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) {
-      const a = Math.atan2(p.getX(i), p.getZ(i)),
-        k = 0.22 + 0.5 * Math.max(0, Math.cos(a)) ** 2 + 1.5 * Math.max(0, Math.cos(a + 0.7)) ** 24 + (0.3 * p.getY(i)) / 42;
-      c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = k;
-    }
-    bgeo.setAttribute("color", new T.BufferAttribute(c, 3));
-  }
-  const bi = new T.InstancedMesh(bgeo, bg({}), gb.length);
-  gb.forEach(([x, y, z, k, c], i) => {
-    bm.makeScale(k, k, k);
-    bm.setPosition(x, y, z);
-    bi.setMatrixAt(i, bm);
-    bi.setColorAt(i, lin(c));
-  });
-  bi.frustumCulled = false;
-  sn.add(bi);
-  [-150, 150].forEach((x) => {
-    add("metal", cyl(4, 5, 36, 16), BRASS, x, 75, -396);
-    add("metal", cyl(3, 3, 36, 12), BRASS, x, 92, -396, 0, 0, PI / 2);
-    [-12, 0, 12].forEach((d) => {
-      add("flat", cyl(1.6, 1.1, 15, 8), BLACK, x + d, 103, -388);
-      add("metal", cyl(1, 1, 10, 8), BRASS, x + d, 87, -388);
-    });
-  });
-  // Neonschild
-  const neon = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false });
-  neon.map = tex(1024, 384, (g, w, h) => {
-    const go = () => {
-      g.clearRect(0, 0, w, h);
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.lineJoin = "round";
-      g.font = '150px "Lilita One",Impact,sans-serif';
-      [
-        [46, "#ff3b1f", 5],
-        [20, "#ff6a3a", 7],
-        [0, "#ffe9dc", 3.5],
-      ].forEach(([b, c, l]) => {
-        g.shadowBlur = b;
-        g.shadowColor = c;
-        g.strokeStyle = c;
-        g.lineWidth = l;
-        g.strokeText("Deckelflug", w / 2, h / 2 - 20);
-        g.beginPath();
-        g.moveTo(180, 300);
-        g.quadraticCurveTo(512, 345, 844, 300);
-        g.stroke();
-      });
-    };
-    go();
-    if (document.fonts)
-      document.fonts
-        .load('150px "Lilita One"')
-        .then(() => {
-          go();
-          neon.map.needsUpdate = true;
-        })
-        .catch(() => {});
-  });
-  add("neon", new T.PlaneGeometry(190, 71), "#fff", -210, 125, 553, 0, PI);
-  add("neon", new T.PlaneGeometry(190, 71), "#fff", 0, 255, -546);
-  flush("neon", neon);
-  // Rückwand: Dartscheibe, Bilder, Fenster
-  const dart = tex(256, 256, (g) => {
-    const c = 128;
-    g.fillStyle = "#14100e";
-    g.fillRect(0, 0, 256, 256);
-    const ring = (r, a, b) => {
-      for (let i = 0; i < 20; i++) {
-        g.fillStyle = i % 2 ? a : b;
-        g.beginPath();
-        g.moveTo(c, c);
-        g.arc(c, c, r, ((i - 0.5) * PI) / 10, ((i + 0.5) * PI) / 10);
-        g.fill();
-      }
-    };
-    ring(100, "#8d1f22", "#1f5a34");
-    ring(94, "#e3d3ad", "#191412");
-    ring(62, "#8d1f22", "#1f5a34");
-    ring(56, "#e3d3ad", "#191412");
-    g.fillStyle = "#1f5a34";
-    g.beginPath();
-    g.arc(c, c, 9, 0, 7);
-    g.fill();
-    g.fillStyle = "#8d1f22";
-    g.beginPath();
-    g.arc(c, c, 4, 0, 7);
-    g.fill();
-  });
-  add("dart", new T.CircleGeometry(38, 40), "#fff", 90, 120, 548.6, 0, PI);
-  flush("dart", bg({ map: dart }), backe);
-  add("flat", cyl(39.5, 39.5, 6, 40), BLACK, 90, 120, 552, -PI / 2);
-  [
-    [210, 130, 60, 84, "#28414a"],
-    [285, 125, 50, 66, "#6b3f1f"],
-    [0, 140, 46, 60, "#51342b"],
-  ].forEach(([x, y, w, h, c]) => {
-    add("flat", box(w + 7, h + 7, 4), TRIM, x, y, 555);
-    add("flat", box(w, h, 5), c, x, y, 554);
-  });
-  [-160, 60].forEach((z) => {
-    add("flat", box(6, 150, 110), TRIM, -396, 110, z);
-    add("moon", box(7, 138, 98), hell("#1b2f58", 1), -396, 110, z);
-    add("flat", box(8, 138, 3), TRIM, -395, 110, z);
-    add("flat", box(8, 3, 98), TRIM, -395, 110, z);
-  });
-  flush("moon", new T.MeshBasicMaterial({ vertexColors: true, fog: false }));
-  // Hängelampen, Lichterkette. Lichthöfe und Partikel teilen sich einen Billboard-Shader.
+    bm = new T.Matrix4(),
+    hell = (c, k) => lin(c).multiplyScalar(k).toArray(),
+    uR = { value: new T.Color(1, 1, 1) }, // Helligkeit des Raums, für das Ereignis Licht aus
+    klein = navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 1000; // Handys bekommen die halbe Kantenlänge
   const quads = (n, additive) => {
     const g = new T.InstancedBufferGeometry(),
       p = new T.PlaneGeometry(1, 1);
@@ -466,47 +252,114 @@ function makeBar(T, W) {
     sn.add(o);
     return { o, m, ...a };
   };
-  const hof = [],
-    fairy = []; // früher einzelne Sprites; das Funkeln rechnet jetzt der Shader
-  [
-    [-170, -380],
-    [0, -380],
-    [170, -380],
-    [-150, 300],
-    [170, 300],
-  ].forEach(([x, z]) => {
-    const p = [
-      [18, 0],
-      [5, 14],
-      [3, 16],
-    ];
-    add("flat", lathe(p, 24), "#23382f", x, 150, z);
-    add("glow", lathe([[17.4, 0], [4.4, 13]], 24), hell("#ffc98a", 0.5), x, 150, z); // prettier-ignore
-    add("flat", cyl(0.5, 0.5, 240, 5), BLACK, x, 285, z);
-    add("glow", new T.SphereGeometry(5, 12, 8), hell("#fff0c8", 1.7), x, 152, z);
-    hof.push([x, 149, z, 84, 0]);
-  });
-  for (let i = 0; i <= 30; i++) {
-    const u = i / 30,
-      x = -280 + 560 * u,
-      y = 52 - Math.abs(Math.sin(u * PI * 5)) * 12;
-    add("glow", new T.SphereGeometry(1.2, 6, 4), hell("#ffe2b0", 1.5), x, y, -357);
-    hof.push([x, y, -356, 15, 1 + i * 1.7]);
+  const raeume = {};
+  let hofe = null,
+    imRaum = "";
+  // Lädt einen Raum (einmal) und zeigt ihn. on(geladen, gesamt) für den Ladebalken
+  async function raum(name, on) {
+    imRaum = name;
+    if (!raeume[name]) raeume[name] = holeRaum(name, on);
+    const r = await raeume[name].catch((e) => {
+      delete raeume[name];
+      throw e;
+    });
+    for (const k in raeume) raeume[k].then((q) => (q.visible = k == imRaum), () => {}); // prettier-ignore
+    if (r.env && imRaum == name) sn.environment = r.env;
+    hofe = r.hofe;
+    return r;
   }
-  const hofe = quads(hof.length, 1);
-  hof.forEach(([x, y, z, k, f], i) => {
-    hofe.ip.setXYZ(i, x, y, z);
-    hofe.ic.setXYZW(i, 1, 0.72, 0.4, 0.8);
-    hofe.is.setXY(i, k, f);
-  });
-  const glow = new T.MeshBasicMaterial({ vertexColors: true });
-  flush("glow", glow);
-  flush("wall", bg({ map: tex(1024, 1024, (g, w, h) => bricks(g, w, h), 5, 2.4) }), backe);
-  flush("pan", bg({ map: tex(512, 512, (g, w, h) => planks(g, w, h, 5, "#4a2c1b", 23), 7, 1) }), backe);
+  async function holeRaum(name, on) {
+    const u = "raum/" + name,
+      bild = (d) =>
+        new Promise((ja, nein) => {
+          const im = new Image(),
+            q = new T.Texture(im);
+          im.onload = () => ((q.needsUpdate = true), ja(q));
+          im.onerror = () => nein(new Error(d));
+          im.src = d;
+        }),
+      r = await fetch(u + ".bin");
+    if (!r.ok) throw new Error(u);
+    const ab = await r.arrayBuffer(),
+      n = new DataView(ab).getUint32(0, true),
+      H = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 4, n))),
+      o0 = 4 + n,
+      g = new T.Group();
+    const fertig = await Promise.all([
+      ...H.teile.map((t) => bild(`${u}_${t.name}${klein ? "_k" : ""}.webp`).then((q) => (on && on(1), q))),
+      bild(u + "_licht.png").catch(() => null),
+    ]);
+    H.teile.forEach((t, i) => {
+      const G = new T.BufferGeometry(),
+        q = new Uint16Array(ab, o0 + t.pos, t.n * 3),
+        P = new Float32Array(t.n * 3);
+      for (let j = 0; j < P.length; j++) P[j] = t.lo[j % 3] + q[j] * t.s[j % 3];
+      G.setAttribute("position", new T.BufferAttribute(P, 3));
+      G.setAttribute("uv", new T.BufferAttribute(new Uint16Array(ab, o0 + t.uv, t.n * 2), 2, true));
+      G.setIndex(new T.BufferAttribute(new (t.gross ? Uint32Array : Uint16Array)(ab, o0 + t.idx, t.i), 1));
+      fertig[i].anisotropy = Math.min(4, aniso);
+      const m = new T.MeshBasicMaterial({ map: fertig[i], fog: false });
+      m.fest = fertig[i].fest = G.fest = true;
+      m.onBeforeCompile = (s) => {
+        s.uniforms.uR = uR;
+        s.fragmentShader = s.fragmentShader
+          .replace("#include <common>", "#include <common>\nuniform vec3 uR;")
+          .replace("#include <map_fragment>", `diffuseColor.rgb = pow(texture2D(map, vUv).rgb, vec3(3.2)) * ${H.max.toFixed(2)} * uR;`);
+      };
+      m.customProgramCacheKey = () => "raum" + H.max;
+      const o = new T.Mesh(G, m);
+      o.matrixAutoUpdate = false;
+      o.renderOrder = -2;
+      g.add(o);
+    });
+    g.hofe = quads(H.hof.length, 1);
+    sn.remove(g.hofe.o);
+    H.hof.forEach(([x, y, z, k, f], i) => {
+      g.hofe.ip.setXYZ(i, x, y, z);
+      g.hofe.ic.setXYZW(i, 1, 0.66, 0.34, k > 30 ? 0.32 : 0.5);
+      g.hofe.is.setXY(i, k, f);
+    });
+    g.add(g.hofe.o);
+    // Rundumbild für Spiegelungen: Farbe mal gemeinsamer Zweierpotenz im Alphakanal
+    const im = fertig[H.teile.length] && fertig[H.teile.length].image;
+    if (im) {
+      const c = document.createElement("canvas"),
+        w = (c.width = im.width),
+        h = (c.height = im.height / 2); // obere Hälfte Farbe, untere Hälfte Exponent
+      const x = c.getContext("2d", { willReadFrequently: true }),
+        lies = (o) => (x.drawImage(im, 0, -o), x.getImageData(0, 0, w, h).data),
+        a = lies(0),
+        b = lies(h),
+        F = new Float32Array(w * h * 4);
+      for (let i = 0; i < w * h; i++) {
+        const y = h - 1 - ((i / w) | 0),
+          j = (y * w + (i % w)) * 4,
+          k = 2 ** (b[i * 4] - 128) / 255;
+        for (let v = 0; v < 3; v++) F[j + v] = a[i * 4 + v] * k;
+        F[j + 3] = 1;
+      }
+      g.quelle = [F, w, h];
+      spiegel(g);
+    }
+    g.visible = false;
+    sn.add(g);
+    return g;
+  }
+  function spiegel(g) {
+    const [F, w, h] = g.quelle,
+      q = new T.DataTexture(F, w, h, T.RGBAFormat, T.FloatType),
+      p = new T.PMREMGenerator(rd);
+    q.mapping = T.EquirectangularReflectionMapping;
+    q.minFilter = q.magFilter = T.NearestFilter;
+    q.needsUpdate = true;
+    g.env = p.fromEquirectangular(q).texture;
+    p.dispose();
+    q.dispose();
+  }
   // Hocker
   const stool = (x, z, y, fern) => {
     add(
-      fern ? "flat" : "matt",
+      "matt",
       lathe(
         [
           [20, -2],
@@ -540,15 +393,7 @@ function makeBar(T, W) {
       z,
     );
   };
-  [
-    [-220, -330],
-    [-125, -322],
-    [125, -322],
-    [220, -330],
-  ].forEach((q) => stool(...q, FL + 118, 1));
-  flush("flat", bg({}), backe);
   const metal = mat("#fff", { vertexColors: true, metalness: 1, roughness: 0.3, envMapIntensity: 0.75 });
-  flush("metal", metal, (P, N, i) => Array(3).fill(P[i + 1] < -60 ? 0.35 : 0.8));
   // Tisch
   const sh = (w, h, r) => {
     const q = new T.Shape(),
@@ -1325,7 +1170,7 @@ function makeBar(T, W) {
     neuEnv = false;
   function mood(ev, t, dt, calm) {
     ruhig = !!calm;
-    if (neuEnv) envGo();
+    if (neuEnv) envGo(), Object.values(raeume).forEach((q) => q.then((g) => (g.quelle && spiegel(g), g.visible && g.env && (sn.environment = g.env))));
     neuEnv = false;
     const an = (v, z, k) => {
       v += (z - v) * Math.min(1, dt * k);
@@ -1345,9 +1190,8 @@ function makeBar(T, W) {
         l.color.copy(c).lerp(ZD[j][1], d * 0.8);
       });
       uA.value = 1 - d * 0.65;
-      bgs.forEach((m) => m.color.setRGB(1 - d * 0.82, 1 - d * 0.76, 1 - d * 0.62));
-      glow.color.setScalar(1 - d * 0.9);
-      hofe.m.uniforms.uK.value = 1 - d * 0.94;
+      uR.value.setRGB(1 - d * 0.86, 1 - d * 0.8, 1 - d * 0.66);
+      if (hofe) hofe.m.uniforms.uK.value = 1 - d * 0.94;
       sn.traverse((o) => {
         const m = o.material;
         if (!m || m.envMapIntensity === undefined) return;
@@ -1355,13 +1199,12 @@ function makeBar(T, W) {
         m.envMapIntensity = m.userData.e0 * (1 - d * 0.62);
       });
     }
-    neon.opacity = dk && !calm && Math.sin(t * 9) + Math.sin(t * 23.7) > 1.55 ? 0.35 : 1;
-    if (!calm) hofe.m.uniforms.uT.value = t;
+    if (!calm && hofe) hofe.m.uniforms.uT.value = t;
     const w = ev == "wackel" && !calm;
     cam.up.set(w ? Math.sin(t * 2.6) * 0.035 : 0, 1, 0).normalize();
     // Wackeltisch: Lampe pendelt, die Schatten wandern mit
     sun.position.x = an(sun.position.x, w ? -70 + Math.sin(t * 2.6 + 0.6) * 38 : -70, 6);
     partikel(dt);
   }
-  return { matte, tisch, mat, put, tex, lathe, planks, trink, lin, mood, T, rd, sn, cam, V, bottle, cap, og, dots, fairy, texImg, FL, puff, setQ, blobs };
+  return { raum, matte, tisch, mat, put, tex, lathe, planks, trink, lin, mood, T, rd, sn, cam, V, bottle, cap, og, dots, texImg, FL, puff, setQ, blobs };
 }

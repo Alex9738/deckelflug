@@ -1879,7 +1879,6 @@
         m.material.opacity = 0.85 * (1 - j / (nd + 1));
       }
     });
-    if (!calm) bar.fairy.forEach((q, i) => (q.material.opacity = 0.75 + 0.25 * Math.sin(t * 2.2 + i * 1.7)));
     people(dt);
     fade(dt);
     camera(dt);
@@ -3040,7 +3039,11 @@
           }
         };
       on(0)(0);
-      const ds = await Promise.all(["p0.json", "p1.json"].map((u, k) => get(u, on(k))));
+      // Der Raum darf fehlen: Dann spielt man vor dunklem Hintergrund, statt gar nicht
+      const [ds] = await Promise.all([
+        Promise.all(["p0.json", "p1.json"].map((u, k) => get(u, on(k)))),
+        bar.raum("kneipe").catch((e) => console.error("Raum fehlt", e)),
+      ]);
       ds.forEach((d, k) => {
         const m = makePerson(T, d, k, bar.texImg);
         m.handN = (i, n, u) => m.bottleQ(i, n, u);

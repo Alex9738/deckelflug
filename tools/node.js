@@ -13,7 +13,7 @@ const box = {
   requestAnimationFrame() {}, addEventListener() {}, setTimeout, clearTimeout, setInterval, clearInterval,
   location: { hostname: "localhost", hash: "", pathname: "/" }, history: { replaceState() {} }, DFNet: { id: () => "test", parse: () => null },
   document: { getElementById: (i) => (els[i] = els[i] || el()), querySelectorAll: () => [], createElement: el, addEventListener() {} },
-  makeBar: () => ({ FL: -125, setQ() {}, puff() {}, mood() {}, blobs: [], sn: { add() {}, remove() {} }, cam: new T.PerspectiveCamera(), rd: { setPixelRatio() {}, setSize() {}, render() {} }, bottle: obj, cap: obj, og: {}, dots: [], fairy: [] }),
+  makeBar: () => ({ FL: -125, setQ() {}, puff() {}, mood() {}, blobs: [], sn: { add() {}, remove() {} }, cam: new T.PerspectiveCamera(), rd: { setPixelRatio() {}, setSize() {}, render() {} }, bottle: obj, cap: obj, og: {}, dots: [], raum: async () => ({}) }),
   makePerson: () => ({ st: {}, g: {} }), fetch: async () => ({ ok: true, json: async () => ({}) }),
 };
 box.window = box;

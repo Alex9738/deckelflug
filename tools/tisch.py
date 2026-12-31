@@ -23,7 +23,7 @@ class Tisch:
         s.br=subprocess.Popen(['node',ROOT+'/tools/broker.js',str(s.port),str(s.lag),str(s.jit)],stdout=subprocess.PIPE,text=True);s.br.stdout.readline()
         s.srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=ROOT));threading.Thread(target=s.srv.serve_forever,daemon=True).start()
         src=open(ROOT+'/game.js').read()
-        if not s.echt:src=src.replace('bar.rd.render(bar.sn, bar.cam)','(window.__r&&bar.rd.render(bar.sn,bar.cam))')
+        if not s.echt:src=src.replace('bar.rd.render(bar.sn, bar.cam)','(window.__cam&&(bar.cam.clearViewOffset(),bar.cam.fov=window.__cam[2]||46,bar.cam.updateProjectionMatrix(),bar.cam.up.set(0,1,0),bar.cam.position.set(...window.__cam[0]),bar.cam.lookAt(...window.__cam[1])),window.__r&&bar.rd.render(bar.sn,bar.cam))')
         i=src.rindex('}');s.src=src[:i]+'\nwindow.__ev=c=>eval(c);\n}'
         s.pw=sync_playwright().start();s.b=s.pw.chromium.launch(executable_path=os.environ.get('DF_CHROME') or None,args=GPU)
         s.err=[];s.P=[];s.url=f'http://127.0.0.1:{s.srv.server_port}/index.html';s.link=s.url
