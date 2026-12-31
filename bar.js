@@ -584,19 +584,20 @@ function makeBar(T, W) {
   };
   // Gerundeter Balken a×b×c, Fasern längs der Achse l (0 x, 1 y, 2 z); u, v verschieben den Bildausschnitt
   const balken = (a, b, c, r, l, u, v, duenn) => {
-    const g = new T.BoxGeometry(2, 2, 2, 6, 6, 6),
+    const s = r > 1.2 ? 6 : 4, // kleine Rundungen kommen mit weniger Stufen aus
+      g = new T.BoxGeometry(2, 2, 2, s, s, s),
       p = g.attributes.position,
       no = g.attributes.normal,
       uv = g.attributes.uv,
       H = [a / 2, b / 2, c / 2],
       P = [0, 0, 0];
     for (let i = 0; i < p.count; i++) {
-      const f = ((i / 49) | 0) >> 1; // Achse der Fläche
+      const f = ((i / (s + 1) ** 2) | 0) >> 1; // Achse der Fläche
       let e = 0;
       for (let k = 0; k < 3; k++) {
         const w = p.array[i * 3 + k],
-          n = Math.round(Math.abs(w) * 3), // 0 Mitte, 1..3 Rundung
-          h = Math.sign(w) * (n ? H[k] - r * (1 - [0, 0, 0.42, 1][n]) : 0),
+          n = (Math.round((Math.abs(w) * s) / 2) * 6) / s, // 0 Mitte, 1..3 Rundung
+          h = Math.sign(w) * (n ? H[k] - r * (1 - (s == 6 ? [0, 0, 0.42, 1][n] : n > 2 ? 1 : 0)) : 0),
           q = Math.max(r - H[k], Math.min(H[k] - r, h));
         P[k] = q;
         no.array[i * 3 + k] = h - q;
@@ -958,7 +959,7 @@ function makeBar(T, W) {
         ],
         geo = lathe(
           p.map((q) => [q[0] * R, q[1]]),
-          126,
+          84, // vier Abschnitte je Zacke
         ),
         a = geo.attributes.position,
         u = geo.attributes.uv;
@@ -1035,7 +1036,7 @@ function makeBar(T, W) {
         n = p.length,
         geo = lathe(
           p.map((q) => [q[0] * R, q[1]]),
-          126,
+          84, // vier Abschnitte je Zacke
         ),
         a = geo.attributes.position,
         u = geo.attributes.uv;
