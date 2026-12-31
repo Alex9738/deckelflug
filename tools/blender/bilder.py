@@ -59,15 +59,20 @@ for i,z in enumerate([20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5]):
     a+=math.radians(9);d.line((512+math.cos(a)*38,512+math.sin(a)*38,512+math.cos(a)*400,512+math.sin(a)*400),fill='#b9b4a8',width=3)
 for r in(400,376,250,226,38,18):d.ellipse((512-r,512-r,512+r,512+r),outline='#b9b4a8',width=3)
 im.save(f'{O}/dart.png')
-# Straße bei Nacht vor dem Fenster, unscharf
-im=Image.new('RGB',(1024,1024),'#070b18');d=ImageDraw.Draw(im)
-for y in range(620):d.line((0,y,1024,y),fill=(8+y//40,12+y//30,30+y//16))
-for i in range(9):
-    x=i*120-20;h=260+random.randrange(260);d.rectangle((x,760-h,x+112,780),fill='#0b0f1a')
-    for a in range(5):
-        for b in range(3):
-            if random.random()<.38:d.rectangle((x+14+b*32,780-h+a*60,x+32+b*32,810-h+a*60),fill=random.choice(['#ffc56b','#ffdf9f','#8fb4d8']))
-d.rectangle((0,770,1024,1024),fill='#0c0d12')
-for i in range(26):
-    x=random.randrange(1024);y=random.randrange(690,960);r=random.randrange(8,30);d.ellipse((x-r,y-r*.8,x+r,y+r*.8),fill=random.choice(['#ff9a3c','#ffd48a','#ff4a34','#ffe9c8','#5b8bd0']))
-im.filter(ImageFilter.GaussianBlur(9)).save(f'{O}/nacht.png')
+# Straße bei Nacht vor dem Fenster: dunkle Häuser, davor große unscharfe Lichtscheiben wie bei offener Blende
+im=Image.new('RGB',(1024,1024));d=ImageDraw.Draw(im)
+for y in range(1024):
+    t=min(1,y/760);d.line((0,y,1024,y),fill=(int(9+20*t*t),int(12+17*t*t),int(22+14*t)))
+x=-30
+while x<1024:
+    b=random.randrange(110,230);h=random.randrange(250,560);d.rectangle((x,780-h,x+b,790),fill=random.choice(['#0c0e13','#101116','#0a0b10']))
+    for a in range(h//74):
+        for q in range(b//46):
+            if random.random()<.16:d.rectangle((x+16+q*46,800-h+a*74,x+36+q*46,836-h+a*74),fill=random.choice(['#8a6638','#a88250','#5c6470','#6e4a28']))
+    x+=b
+d.rectangle((0,780,1024,1024),fill='#0d0d10');im=im.filter(ImageFilter.GaussianBlur(11))
+for i in range(34):
+    x=random.randrange(1024);y=int(random.gauss(790,60));r=random.choice([12,18,24,34,44]);c=random.choice(['#ffb566','#ffd9a0','#e8553a','#fff0d8','#ffa04a','#ffb566'])
+    m=Image.new('L',im.size,0);ImageDraw.Draw(m).ellipse((x-r,y-r,x+r,y+r),fill=int(random.uniform(90,220)*(1 if r<30 else .6)),outline=int(random.uniform(90,190)*(1 if r<30 else .6)),width=2)
+    im=Image.composite(Image.new('RGB',im.size,c),im,m.filter(ImageFilter.GaussianBlur(1.6)))
+im.filter(ImageFilter.GaussianBlur(3)).save(f'{O}/nacht.png')
