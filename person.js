@@ -141,7 +141,7 @@ function makePerson(T, d, k, tex, o = {}) {
       color: LIN((hair || m.kind == "eyebrows") && o.haar ? o.haar : m.col || "#fff"),
       roughness: hair ? 0.62 : m.rough,
       side: m.ds ? T.DoubleSide : T.FrontSide,
-      envMapIntensity: m.kind == "eyes" ? 1.5 : hair ? 0.35 : m.kind == "body" ? 0.85 : 0.5,
+      envMapIntensity: m.kind == "eyes" ? 1.2 : hair ? 0.14 : m.kind == "body" ? 0.62 : 0.34,
     });
     mat.defines.STUFE = stufe;
     stoffe.push(mat);
@@ -350,7 +350,7 @@ const j = (i / 3) * 4;
             vec3 haarGlanz(vec3 l, vec3 v, vec3 n) {
               vec3 h = normalize(l + v), a = normalize(haT + n * (.1 + .16 * (haS - .5))), b = normalize(haT - n * (.16 + .3 * (haS - .5)));
               float x = dot(a, h), y = dot(b, h);
-              return (vec3(.03) * pow(max(1. - x * x, 0.), 60.) + (haF * .55 + .012) * pow(max(1. - y * y, 0.), 14.) * .55) * haK * (.1 + 2.2 * haS * haS);
+              return (vec3(.018) * pow(max(1. - x * x, 0.), 60.) + (haF * .5 + .006) * pow(max(1. - y * y, 0.), 14.) * .55) * haK * (.1 + 2.2 * haS * haS);
             }
             ${T.ShaderChunk.lights_physical_pars_fragment.replace(/BRDF_Specular_GGX\(\s*directLight, geometry\.viewDir, geometry\.normal, material\.specularColor, material\.specularRoughness\s*\)/, "haarGlanz(directLight.direction, geometry.viewDir, geometry.normal)")}`,
           )
@@ -902,6 +902,7 @@ const j = (i / 3) * 4;
     follow(b.ze);
   }
   let fpv = null,
+    sohlen = [],
     offen = true;
   // Eigenes Leben: Atem ohne festen Takt, winzige Kopfbewegungen, unruhiger Blick, Lider öffnen langsamer als sie schließen
   const n0 = Math.random() * 99,
@@ -993,6 +994,18 @@ const j = (i / 3) * 4;
       e.y -= 0.09;
       const r = e.clone().applyQuaternion(D[id.Head].clone().invert());
       return { yaw: Math.atan2(e.x, e.z), pitch: Math.atan2(-e.y, Math.hypot(e.x, e.z)), ex: Math.atan2(r.x, r.z), ey: Math.atan2(-r.y, Math.hypot(r.x, r.z)) };
+    },
+    // Weiche Schatten unter den Schuhen: schuhSchatten(bar) beim Hinsetzen, schuhSchatten() beim Entfernen
+    schuhSchatten(bar) {
+      sohlen.forEach((q) => q.parent && q.parent.remove(q)); // Flecken ohne Elternteil räumt bar.js selbst ab
+      if (!bar) return;
+      sohlen = ["Left", "Right"].map((n) => {
+        const q = new T.Object3D(),
+          f = B[id[n + "Foot"]].h;
+        q.position.set(0, fuss.sohle - f[1], 0.055 * gk);
+        bones[id[n + "Foot"]].add(q);
+        return bar.bodenschatten(q, 7, 0.7, 2);
+      });
     },
     gaze(x, y) {
       if (eyes) {
