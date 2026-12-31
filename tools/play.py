@@ -2,7 +2,7 @@
 import sys; sys.path.insert(0,'tools')
 from play import Game
 with Game() as g:            # optional Game(w=390,h=800,tips=True,reduce=True): Anleitung zeigen, weniger Bewegung
-    g.start(mode=1,lvl=1)    # Menü ausfüllen und starten (mode 1|2|0, num, lvl)
+    g.start(mode=1,lvl=1)    # Menü ausfüllen und starten (mode 1|2|3|0, lvl, extras)
     g.wait_turn()            # Spielzeit vorspulen: 'a' = jemand ist dran, 'n' = Ergebnisfenster
     g.pull(0,98)             # am Korken ziehen (Pixel) und loslassen; hold=True hält fest
     g.step(1.5); g.shot(OUT+'/x.png'); g.cam([x,y,z],[x,y,z]); g.cam(None)
@@ -40,18 +40,26 @@ class Game:
     def js(s,c):return s.p.evaluate('c=>__ev(c)',c)
     def shot(s,path):s.p.evaluate('__tick(1/60,true)');s.p.screenshot(path=path)
     def cam(s,pos,look=None):s.p.evaluate('v=>{window.__cam=v}',[pos,look] if pos else None)
-    def start(s,mode=1,lvl=1,num=2):
+    def start(s,mode=1,lvl=1,extras=0):
         if s.p.is_visible('#local'):s.p.click('#local')
         s.p.click(f'#mode [data-v="{mode}"]');s.p.click('#optb')
-        for k,v in(('lvl',lvl),('num',num)):s.p.click(f'#{k} [data-v="{v}"]')
+        for k,v in(('lvl',lvl),('extras',extras)):s.p.click(f'#{k} [data-v="{v}"]')
         s.p.click('#pgopt .head button')
         s.p.click('#start');s.step(.1)
-    def wait_turn(s,maxs=30):
+    def wait_turn(s,maxs=60,halt=()):
+        """Spult bis zum nächsten eigenen Schuss ('a') oder zum Spielende ('n'). Karten, Wertung und Verteilen bestätigt es selbst,
+        außer der Abschnitt steht in halt: dann kommt sein Name zurück."""
         for _ in range(int(maxs*4)):
             s.step(.25)
             if s.p.is_visible('#note'):return 'n'
             if s.js('ready()'):return 'a'
-        raise TimeoutError(s.js('phase'))
+            k=s.js('G.akt')
+            if k in halt:return k
+            s.tippe()
+        raise TimeoutError(s.js('G.akt+phase'))
+    def tippe(s):
+        for q in('.karte:not(:disabled)','#akok:not(:disabled)'):
+            if s.p.is_visible(q):s.p.locator(q).first.dispatch_event('click');return True
     def pull(s,dx,dy,hold=False):
         c=s.js('spot()');m=s.p.mouse;m.move(c['x'],c['y']);m.down();m.move(c['x']+dx/2,c['y']+dy/2);m.move(c['x']+dx,c['y']+dy)
         if not hold:s.step(.3);m.up();s.step(.05)

@@ -3,10 +3,7 @@ window.SIM = (() => {
   const DT = 1 / 480,
     rnd = Math.random,
     ga = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(6.2832 * rnd());
-  const land = () =>
-    caps.forEach((c) => {
-      if (c.st == "fly") (c.st = c == cur ? "spot" : "tray"), (c.y = c.fly.Y);
-    });
+  const land = () => (lande(), (trans = null));
   // spult bis zum Ende des Schusses; chk prüft jeden Teilschritt
   function fly(chk) {
     let n = 0;
@@ -32,7 +29,7 @@ window.SIM = (() => {
       if (c.st != "go" || c.cup) return;
       [0, 1].forEach((k) =>
         [0, 1].forEach((j) => {
-          const d = Math.hypot(c.x - bxOf(k, j), c.z - (k ? -1 : 1) * W.GZ) - W.BR - W.R;
+          const d = Math.hypot(c.x - DFFeld.flasche(k, j).x, c.z - DFFeld.flasche(k, j).z) - W.BR - W.R;
           if (d < -r) e.push("Flasche " + d.toFixed(2));
         }),
       );
@@ -57,20 +54,23 @@ window.SIM = (() => {
     for (let i = 0; i < n; ) {
       S.mode = 1;
       S.lvl = 1 + (i % 2);
-      S.num = 3;
+      S.extras = true;
       newGame();
+      ziehen(rnd() < 0.5 ? 0 : 1);
+      neueRunde();
+      land();
       G.ev = ev[((i / 4) | 0) % ev.length];
       G.obs = table(G.ev);
       G.wind = rnd() < 0.5 ? 1 : -1;
-      for (let j = 0; j < 4; j++, i++) {
-        G.shot = j;
-        turn();
+      // bis zu vier Schüsse; wer leergeräumt ist, setzt aus
+      for (let j = 0; j < 4 && G.akt == "ziel"; j++, i++) {
         land();
-        cur.x = (rnd() < 0.5 ? -1 : 1) * (28 + rnd() * 12);
-        cur.z = (cur.k ? -1 : 1) * (90 + rnd() * 10);
-        const foe = caps.filter((c) => c.k != cur.k && c.st == "go")[0],
-          m = cur.k ? Math.PI / 2 : -Math.PI / 2,
-          aim = foe && rnd() < 0.4 ? Math.atan2(foe.z - cur.z, foe.x - cur.x) : rnd() < 0.5 ? m + (rnd() * 2 - 1) : Math.atan2((cur.k ? 1 : -1) * W.GZ - cur.z, (rnd() * 2 - 1) * 25 - cur.x);
+        cur = caps[G.dran.korken[(rnd() * G.dran.korken.length) | 0]];
+        const ort = inEcke((G.dran.ecke ? 1 : -1) * (12 + rnd() * 22), (team() ? -1 : 1) * (82 + rnd() * 22));
+        if (frei(ort, cur)) Object.assign(cur, ort, { y: 0, rx: 0 });
+        const foe = caps.filter((c) => c != cur && c.st == "go" && c.z * cur.z < 0)[0],
+          m = team() ? Math.PI / 2 : -Math.PI / 2,
+          aim = foe && rnd() < 0.4 ? Math.atan2(foe.z - cur.z, foe.x - cur.x) : rnd() < 0.5 ? m + (rnd() * 2 - 1) : Math.atan2((team() ? 1 : -1) * W.GZ - cur.z, (rnd() * 2 - 1) * 25 - cur.x);
         for (let w = 0.3 + rnd() * 3; w > 0; w -= 1 / 60) (t += 1 / 60), drift(1 / 60);
         const q0 = over();
         if (q0.length) bad("beim Zielen: " + q0[0].split(" ")[0], i);
@@ -92,7 +92,7 @@ window.SIM = (() => {
         over().forEach((m) => bad("am Ende: " + m.split(" ")[0], i));
         if (caps.length != 4 || new Set(caps.map((c) => c.m)).size != 4) bad("Korkenzahl", i);
         caps.forEach((c) => {
-          if (!["go", "fall", "tray"].includes(c.st)) bad("Zustand " + c.st, i);
+          if (!["go", "fall"].includes(c.st)) bad("Zustand " + c.st, i);
           if (Math.abs(c.x) > 381 || Math.abs(c.z) > 331 || c.y < bar.FL - 0.1) bad("weg", i);
           if (c.st == "fall" && c.y > bar.FL + 0.1) bad("schwebt", i);
           if (c.st == "go" && !c.cup && Math.abs(c.y - ground(c)) > 0.05) bad("Höhe", i);
@@ -100,71 +100,66 @@ window.SIM = (() => {
           st.fall += c == shot.c && c.st == "fall";
           st.edge += c == shot.c && c.st == "go" && !!c.rx;
         });
-        caps.forEach((c) => (c.gate = false));
+        try {
+          DFRegeln.werte(G.r, korken(), DFFeld.wert).korken.forEach((q, n) => q && caps[n].cup && bad("Korken im Glas zählt", i));
+        } catch (e) {
+          bad("Regeln: " + e.message, i);
+        }
+        weiter1();
       }
     }
     st.avg = +(st.sum / st.shots).toFixed(2);
     return { st, er };
   }
-  // Spielermodelle: Streuung Winkel (rad) und Kraft (Anteil); brain = 0..1 Anteil gut überlegter Schüsse
+  // Spielermodelle: Streuung Winkel (rad) und Kraft (Anteil), Ziel z, raeumt = wie oft er einen Korken von der eigenen Seite schießt
   const P = {
-    anf: { a: 0.09, p: 0.17, kick: 0 },
-    mit: { a: 0.045, p: 0.09, kick: 0.35 },
-    gut: { a: 0.027, p: 0.055, kick: 0.6 },
-    sehr: { a: 0.014, p: 0.03, kick: 0.8 },
+    anf: { a: 0.09, p: 0.17, z: 55, raeumt: 0 },
+    mit: { a: 0.045, p: 0.09, z: 64, raeumt: 0.35 },
+    gut: { a: 0.027, p: 0.055, z: 71, raeumt: 0.6 },
+    sehr: { a: 0.014, p: 0.03, z: 73, raeumt: 0.8 },
   };
   function aimHuman(m) {
-    const k = cur.k,
+    const k = team(),
       s = k ? -1 : 1,
-foes = caps.filter((c) => c.k != k && zone(c)).sort((a, b) => zone(b) - zone(a)),
-      way = foes.length ? lanes(k, foes[0])[0] : 0,
-      f = G.ev == "nass" ? 0.65 : 1;
-    let x = (rnd() < 0.5 ? -1 : 1) * 34,
-      z = s * 94,
-      X = 0,
-      Z = -s * 75,
+      e = caps.filter((c) => c != cur && liegt(c)?.seite == k).sort((a, b) => liegt(b).wert - liegt(a).wert)[0],
+      way = e && rnd() < m.raeumt ? lanes(e, cur)[0] : null;
+    let X = 0,
+      Z = -s * m.z,
       p,
       sy = 0;
-    if (way && rnd() < m.kick) {
-      x = way.x;
-      z = way.z;
-      X = foes[0].x;
-      Z = foes[0].z;
-      p = 0.8;
+    if (way) {
+      cur.x = way.x;
+      cur.z = way.z;
+      X = e.x;
+      Z = e.z;
+      p = 0.75;
       sy = -0.8;
     } else {
-      if (m.p < 0.06 && bonus(k) && rnd() < 0.5) Z = -s * 87;
-      p = (Math.hypot(X - x, Z - z) / MAXD) * f;
+      // Gute Spieler zielen auf die Theke, wenn beim Gegner schon viel getrunken ist
+      if (m.p < 0.06 && DFRegeln.rest(G.r, 1 - k) < 7 && rnd() < 0.5) Z = -s * W.GZ;
+      p = (Math.hypot(X - cur.x, Z - cur.z) / MAXD) * (G.ev == "nass" ? 0.65 : 1);
     }
-    let dr = 0;
-    if (G.ev == "zug") dr = -G.wind * s * 0.12;
-    const g = G.obs.find((o) => o.k == "glas");
-    // Glas im Weg: andere Ecke
-    if (g && Math.abs((g.x - x) * (Z - z) - (g.z - z) * (X - x)) / Math.hypot(X - x, Z - z) < g.r + W.R + 1 && !sy) x = -x;
-    cur.x = x;
-    cur.z = z;
-    const mm = (-s * Math.PI) / 2,
-      a = clamp(Math.atan2(Math.sin(Math.atan2(Z - z, X - x) - mm), Math.cos(Math.atan2(Z - z, X - x) - mm)), -1, 1) + mm;
-    return [a + dr * (m.a < 0.06 ? 0.8 : 0) + ga() * m.a * (G.ev == "dreh" ? 1.3 : 1) + sway() * 0.5, clamp(p * (1 + ga() * m.p), 0.05, 1), 0, sy];
+    const a = front(Math.atan2(Z - cur.z, X - cur.x) + (G.ev == "zug" && m.a < 0.06 ? -G.wind * s * 0.1 : 0));
+    return [front(a + ga() * m.a * (G.ev == "dreh" ? 1.3 : 1) + sway() * 0.5), clamp(p * (1 + ga() * m.p), 0.05, 1), 0, sy];
   }
-  function match(A0, B0, num, lvl, mode = 1) {
+  // Ganze Partie. A0, B0 = Spielermodell oder "ki"; lvl = Stärke des Computers
+  function match(A0, B0, lvl = 1, mode = 1, extras = false) {
     S.mode = mode;
-    S.num = num;
     S.lvl = lvl;
+    S.extras = extras;
+    const A = [A0, B0],
+      o = { r: 0, w: 0, schuss: 0, theke: 0, joker: 0, zusatz: 0, raus: 0, aus: 0, wende: 0, T: 0, ok: 0, f: [0, 0, 0, 0, 0] };
+    let vorn = 0;
     newGame();
-    let shots = 0,
-      gates = 0,
-      kick = 0,
-      flips = 0,
-      lead = 0,
-      T = 0;
-    while (!G.over && shots < 400) {
-      if (phase == "aim") {
+    ziehen(rnd() < 0.5 ? 0 : 1);
+    neueRunde();
+    o.T = 8;
+    for (let n = 0; G.akt != "ende" && n < 2000; n++) {
+      if (G.akt == "ziel") {
         land();
-        trans = null;
-        const g0 = [...G.left];
-        if (isAI()) {
-          for (let i = 0; i < 2000 && phase == "aim"; i++) {
+        if (A[team()] == "ki") {
+          aiT = 0;
+          for (let i = 0; i < 4000 && phase == "aim"; i++) {
             t += 1 / 60;
             acc = 0;
             land();
@@ -173,41 +168,57 @@ foes = caps.filter((c) => c.k != k && zone(c)).sort((a, b) => zone(b) - zone(a))
           }
           if (phase == "aim") throw new Error("KI hängt");
           launch();
-        } else fire(...aimHuman([P[A0], P[B0]][cur.k]));
-        shots++;
-        T += fly().s + 0.9 + 1.5 + 7; // Nachlauf, Kamerafahrt, Zielen
-        if (shot.was.some((c) => !onMat(c) || c.st == "fall")) kick++;
+        } else fire(...aimHuman(P[A[team()]]));
+        const c = shot.c;
+        o.schuss++;
+        o.T += fly().s + 0.9 + 1.5 + 7; // Nachlauf, Kamerafahrt, Zielen
+        if (shot.was.some((c) => !onMat(c) || c.st == "fall")) o.raus++;
+        const l = liegt(c);
+        o.f[l && l.seite != shot.k ? l.wert : 0]++;
         settle();
-        if (G.left[0] > g0[0] || G.left[1] > g0[1]) gates++;
-      }
-      if (!$("note").hidden && !G.over) {
-        const d = Math.sign(G.left[0] - G.left[1]);
-        if (d && lead && d != lead) flips++;
-        if (d) lead = d;
-        $("note").hidden = true;
-        const f = after;
-        after = null;
-        f();
-        T += 5;
-      }
+        if (G.akt != "ziel" && G.akt == "wertung") o.aus += 4 - G.r.schuss;
+      } else if (G.akt == "wertung") {
+        const w = G.w;
+        if (!w.zusatz && (w.theke[0] || w.theke[1])) o.theke++;
+        o.T += 5;
+        const will = [0, 1].map((k) => DFRegeln.kiJoker(G.r, w, k));
+        for (const k of [0, 1])
+          if (will[k]) ({ G: G.r, wertung: G.w } = DFRegeln.joker(G.r, G.w, k)), o.joker++, (o.T += 3.2);
+        const e = DFRegeln.trinke(G.r, G.w);
+        e.ablauf.forEach((a) => (o.T += DAUER(a)));
+        if (e.ablauf.length) o.T += 3; // Verteilen
+        o.zusatz += e.zusatz;
+        G.r = e.G;
+        const d = Math.sign(DFRegeln.rest(G.r, 0) - DFRegeln.rest(G.r, 1));
+        if (d && vorn && d != vorn) o.wende++;
+        if (d) vorn = d;
+        danach();
+      } else throw new Error("unerwartet: " + G.akt);
     }
-    const h = $("nt").textContent;
-    const w = h.startsWith("Unent") ? 0.5 : h.startsWith(tn(0)) ? 1 : 0;
-    return { r: G.round, w, gates, kick, flips, T, end: G.round >= G.max && Math.min(...G.left) > 0 ? 1 : 0, ok: !!G.over };
+    o.ok = +(G.akt == "ende");
+    o.r = G.r.runde + 1;
+    o.w = G.r.sieger == 0 ? 1 : 0;
+    return o;
   }
-  function series(A, B, num, lvl, n, mode) {
-    const o = { r: 0, w: 0, gates: 0, kick: 0, flips: 0, T: 0, end: 0, ok: 0 },
-      rs = [];
+  // Mittelwerte vieler Partien; f = Anteil der Schüsse, die nach dem Schuss in Feld 1, 2, 3 und Theke liegen
+  function series(A, B, lvl, n, mode, extras) {
+    const o = {},
+      rs = [],
+      f = [0, 0, 0, 0, 0];
     for (let i = 0; i < n; i++) {
-      const m = match(A, B, num, lvl, mode);
-      for (const k in o) o[k] += m[k] / n;
-      rs.push(m.r);
+      const m = match(A, B, lvl, mode, extras);
+      m.f.forEach((v, j) => (f[j] += v));
+      delete m.f;
+      for (const k in m) o[k] = (o[k] || 0) + m[k] / n;
+      rs.push(m.T / 60);
     }
     rs.sort((a, b) => a - b);
     for (const k in o) o[k] = +o[k].toFixed(2);
-    o.r10 = rs[(n * 0.1) | 0];
-    o.r90 = rs[(n * 0.9) | 0];
+    const S1 = f.reduce((a, b) => a + b);
+    o.f = f.slice(1).map((v) => +(v / S1).toFixed(3));
     o.min = +(o.T / 60).toFixed(1);
+    o.min10 = +rs[(n * 0.1) | 0].toFixed(1);
+    o.min90 = +rs[(n * 0.9) | 0].toFixed(1);
     delete o.T;
     return o;
   }

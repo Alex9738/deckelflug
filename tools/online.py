@@ -1,91 +1,69 @@
-"""Online-Test: 3 getrennte Browser am lokalen Vermittler. python3 tools/online.py"""
-import sys,subprocess,time,random,json;sys.path.insert(0,'tools')
-from play import Game,OUT
-# python3 tools/online.py [Zufallszahl=3] [Flaschen=2] [Port=18099]
-arg=lambda i,d:int(sys.argv[i]) if len(sys.argv)>i else d
-random.seed(arg(1,3));PORT=arg(3,18099)
-br=subprocess.Popen(['node','tools/broker.js',str(PORT)],stdout=subprocess.PIPE,text=True);print('Vermittler',br.stdout.readline().strip())
-INIT=f"window.DF_BROKER=['ws://127.0.0.1:{PORT}/mqtt'];"
-try:
-  with Game() as g:
-    base=f'http://127.0.0.1:{g.srv.server_port}/index.html';src=None
-    def mk(url,name):
-        p=g.b.new_context(viewport={'width':390,'height':800},has_touch=True).new_page();p.set_default_timeout(30000)
-        p.on('pageerror',lambda e:g.errors.append(name+': '+str(e)+(e.stack or '')[:500]));p.on('console',lambda m:g.errors.append(name+': '+m.text[:300]) if m.type=='error' and 'GL Driver' not in m.text else 0)
-        p.add_init_script(INIT+RAF);p.route('**/game.js*',lambda r:r.fulfill(body=SRC,content_type='text/javascript'))
-        p.goto(url);p.wait_for_function("window.__ev&&!document.getElementById('start').disabled",polling=200);return p
-    import re
-    SRC=open('game.js').read();SRC=re.sub(r'bar\.rd\.render\(bar\.sn, bar\.cam\)','(window.__r&&bar.rd.render(bar.sn,bar.cam))',SRC);i=SRC.rindex('}');SRC=SRC[:i]+'\nwindow.__ev=c=>eval(c);\n}'
-    RAF="let q=[],now=0,id=0;window.requestAnimationFrame=f=>{q.push(f);return ++id};window.__tick=(sec,r)=>{const n=Math.max(1,Math.round(sec*60));for(let i=0;i<n;i++){now+=1000/60;window.__r=r&&i==n-1;const a=q;q=[];a.forEach(f=>f(now))}};try{localStorage.setItem('deckelflug-tipp','1')}catch(e){}"
-    ev=lambda p,c:p.evaluate('c=>__ev(c)',c)
-    def snap(p,f):p.evaluate('__tick(1/60,true)');p.screenshot(path=f)
-    A=mk(base,'A');A.fill('#onn','Alex');snap(A,OUT+'/o0.png');A.click('#ongo');A.wait_for_selector('#onroom:not([hidden])')
-    link=ev(A,"location.href");print('Link',link)
-    P=[A]
-    for n in ('Ben','Cem'):
-        p=mk(link,n);assert p.is_visible('#pgnet'),'Einladung öffnet Lobby nicht';p.fill('#onn',n)
-        if n=='Ben':snap(p,OUT+'/o1.png')
-        p.click('#ongo');p.wait_for_selector('#onroom:not([hidden])');P.append(p)
-    time.sleep(1);snap(A,OUT+'/o2.png');snap(P[2],OUT+'/o3.png')
-    # Cem wechselt ins andere Team und zurück
-    print('Teams',ev(A,"JSON.stringify(net.players.map(p=>[p.name,p.k]))"))
-    ev(A,f'S.num={arg(2,2)}');A.click('#onstart')
-    def tick(s):
-        for p in P:p.evaluate('v=>__tick(v,false)',s)
-        time.sleep(.02)
-    st=lambda p:ev(p,"JSON.stringify({l:G&&G.left,s:G&&G.shot,f:G&&G.first,r:G&&G.round,o:G&&G.over,c:caps.map(c=>[c.st,Math.round(c.x),Math.round(c.z)])})")
-    # Vergleicht erst, wenn alle Nachrichten angekommen sein können: höchstens 3 s, danach ist es eine echte Abweichung
-    def gleich():
-        end=time.time()+3
+"""Online-Test des klassischen Spiels: mehrere getrennte Browser am lokalen Vermittler.
+python3 tools/online.py [Handys=2] [Zufallszahl=1]
+Spielt eine ganze Partie über die echten Knöpfe, vergleicht vor jeder Entscheidung den Stand aller Handys und lädt je einmal
+beim Zielen, in der Wertung, beim Freibier und beim Verteilen eine Seite neu. Ab 3 Handys geht mittendrin jemand ganz."""
+import random,json
+from tisch import *
+N=int(sys.argv[1]) if len(sys.argv)>1 else 2;random.seed(int(sys.argv[2]) if len(sys.argv)>2 else 1)
+STAND="JSON.stringify(G&&{nr:G.nr,akt:G.akt,r:G.r,w:G.w,ok:G.ok,jok:G.jok,teil:G.teil,dran:G.akt=='ziel'&&[G.dran.team,G.dran.spieler,G.dran.korken],c:caps.map(c=>[c.st,Math.round(c.x),Math.round(c.z)])})"
+with Tisch(N) as t:
+    P=t.P;alle=lambda:range(len(P))
+    def gleich(wo):
+        # höchstens 3 s auf Nachrichten warten, danach ist es eine echte Abweichung
+        e=time.time()+3
         while 1:
-            tick(.1);s=[st(q) for q in P]
-            if len(set(s))==1 or time.time()>end:return s
+            t.tick(.1);s=[t.js(i,STAND) for i in alle()]
+            if len(set(s))==1:return
+            if time.time()>e:print('ABWEICHUNG',wo,*s,sep='\n ');t.err.append('Abweichung '+wo);return
             time.sleep(.03)
-    shots=0;who={}
-    dead=rel=False
-    idle=0
-    for _ in range(4000):
-        tick(.1);idle+=1
-        if idle>500:
-            print('HÄNGT nach Schuss',shots,*[ev(q,"JSON.stringify({me:myName(),phase,seqn,s:G.shot,r:G.round,far:far(),boss:boss()==myId,host:amHost(),own:seat(),ai:isAI(),trans:!!trans,q:net.q.length,note:!$('note').hidden,ok:$('ok').disabled,setup:!$('setup').hidden,cur:cur&&cur.st,live:net.players.map(p=>[p.name,live(p.id)])})") for q in P],sep='\n ');g.errors.append('hängt');break
-        act=None
-        if shots>=5 and not rel:
-            for q in P:
-                if ev(q,"ready()"):
-                    rel=True;nm=ev(q,"myName()");vor=st(P[0] if P[0]!=q else P[1]);q.reload();q.wait_for_function("window.__ev&&!document.getElementById('start').disabled",polling=200)
-                    assert q.is_visible('#pgnet');q.click('#ongo')
-                    for _ in range(60):
-                        tick(.1);time.sleep(.05)
-                    print('Neu geladen:',nm,'gleicher Stand',len({st(x) for x in P})==1,'am Zug',[ev(x,"ready()") for x in P])
-        for p in P:
-            if ev(p,"!$('note').hidden&&!$('ok').disabled"):
-                s=gleich()
-                if len(set(s))!=1:print('ABWEICHUNG Fenster',s);g.errors.append('Abweichung')
-                if shots<4 or ev(p,"!!G.over"):
-                    [snap(q,OUT+f'/n{i}.png') for i,q in enumerate(P)]
-                if ev(p,"!!G.over"):act='over';break
-                p.click('#ok');act='x';break
-            if ev(p,"ready()"):
-                s=gleich()
-                if len(set(s))!=1:print('ABWEICHUNG',shots,*s,sep='\n ');g.errors.append('Abweichung')
-                n=ev(p,"who()");who[n]=who.get(n,0)+1
-                assert n==ev(p,"myName()"),(n,ev(p,"myName()"))
-                c=ev(p,"spot()");m=p.mouse;m.move(c['x'],c['y']);m.down();dy=random.randint(75,115);dx=random.randint(-9,9);m.move(c['x']+dx/2,c['y']+dy/2);m.move(c['x']+dx,c['y']+dy);p.evaluate('__tick(.3,false)');time.sleep(.3);tick(.1)
-                if shots==1:[snap(q,OUT+f'/a{i}.png') for i,q in enumerate(P)]
-                m.up();shots+=1;act='x';tick(.05);break
-        if act:idle=0
-        if act=='over':break
-        if shots==9 and not dead:
-            dead=True;P.pop(2).close();print('Cem ist weg')
-    print('Schüsse',shots,who,'Ende',st(A),'Modus',ev(A,'S.mode'));print('Fehler',g.errors)
+    def drin(i,sel):return P[i].is_visible(sel)
+    t.spiel(t.js(0,'DFGames.list[0].id'));t.tick(.5)
+    # kürzere Partie: überall 4 statt 7 Schlücke je Flasche
+    for i in alle():t.js(i,"(G.r.schluck=4,G.r.flaschen=[[4,4],[4,4]],hud())")
+    neu={};schuss=ruhe=0;wer={};weg=False;gesehen={};zeit=False;act=None;letzte=None
+    def lade_neu(akt,i):
+        neu[akt]=P[i].name;vor=t.js(i,STAND);t.neu(i);t.warte(lambda:t.js(i,'!!G&&!!net.run'),'nach dem Neuladen im Spiel');t.tick(.6);gleich('nach Neuladen in '+akt)
+        print('neu geladen in',akt,':',neu[akt],'gleicher Abschnitt',json.loads(vor)['akt'],'->',t.js(i,'G.akt'))
+        assert t.js(i,'G.nr')>=json.loads(vor)['nr']
+    for _ in range(6000):
+        t.tick(.1);ruhe+=1;akt=t.js(0,'G.akt');gesehen[akt]=gesehen.get(akt,0)+1
+        if akt!=letzte:letzte=akt;[t.bild(i,f'n{N}_{akt}{i}') for i in (0,1)] if gesehen[akt]==1 else 0
+        if ruhe>600:print('HÄNGT',[t.js(i,"JSON.stringify({akt:G.akt,phase,seqn,nr:G.nr,boss:boss()==myId,host:amHost(),dran:G.dran,trans:!!trans,q:net.q.length,ok:G.ok})") for i in alle()],sep='\n ');t.err.append('hängt');break
+        if akt=='ende' and all(drin(i,'#note') for i in alle()):gleich('Ende');act='over';break
+        if akt in('wertung','joker','verteilen') and akt not in neu and t.js(0,'G.akt')==akt:
+            lade_neu(akt,(len(neu)+1)%len(P));ruhe=0;continue
+        if N>2 and schuss>=9 and not weg and akt=='ziel':
+            weg=True;x=P.pop(2);x.close();print(x.name,'ist weg');continue
+        for i in alle():
+            if t.js(i,'ready()'):
+                gleich('vor Schuss %d'%schuss)
+                if not t.js(i,'ready()'):break
+                n=t.js(i,'who()');wer[n]=wer.get(n,0)+1;assert n==t.js(i,'myName()'),(n,t.js(i,'myName()'))
+                if schuss>=3 and 'ziel' not in neu:lade_neu('ziel',i);break
+                p=P[i];c=t.js(i,'spot()');m=p.mouse;m.move(c['x'],c['y']);m.down();dx,dy=random.randint(-7,7),random.randint(84,100)
+                m.move(c['x']+dx/2,c['y']+dy/2);m.move(c['x']+dx,c['y']+dy);t.tick(.3)
+                if schuss==1:[t.bild(j,f'n{N}_zug{j}') for j in (0,1)]
+                m.up();schuss+=1;ruhe=0;t.tick(.05);break
+            k=None
+            if drin(i,'.karte:not(:disabled)'):k='.karte:not(:disabled)'
+            elif akt=='wertung' and drin(i,'.jok:not(:disabled)') and ('joker' not in neu or random.random()<.3):k='.jok:not(:disabled)'
+            elif akt=='verteilen' and drin(i,'.fla:not(:disabled)') and random.random()<.4:k='.fla:not(:disabled)'
+            elif drin(i,'#akok:not(:disabled)'):
+                if akt=='wertung' and schuss>4 and not zeit:zeit=t.js(0,'G.nr') # einmal drückt niemand: Die Zeit muss reichen
+                if zeit==t.js(0,'G.nr') and akt=='wertung':continue
+                k='#akok:not(:disabled)'
+            if k:
+                gleich('vor '+akt) if akt!='wertung' else 0
+                if drin(i,k):P[i].locator(k).first.dispatch_event('click');ruhe=0;t.tick(.05)
+                break
+    print('Handys',N,'Schüsse',schuss,wer,'Runden',t.js(0,'G.r.runde+1'),'Abschnitte',gesehen,'neu geladen',neu,'ohne Tippen',bool(zeit))
+    if act!='over' or set(neu)<{'ziel','wertung','verteilen'}:t.err.append('Partie nicht zu Ende oder nicht überall neu geladen')
+    if 'joker' not in neu:t.err.append('kein Freibier gespielt')
     if act=='over':
-        Q=P
-        D=mk(link,'Dora');D.fill('#onn','Dora');D.click('#ongo');D.wait_for_selector('#onroom:not([hidden])');P.append(D)
-        A.click('#note button:last-child')
-        time.sleep(3.5);snap(A,OUT+'/o4.png');print('Lobby danach',ev(A,"JSON.stringify(net.players.map(p=>[p.name,p.k,live(p.id)]))"))
-        A.click('#onstart');time.sleep(.6);tick(2);time.sleep(.4);tick(2)
-        print('Neue Partie gleich',len({st(q) for q in P})==1,st(D),ev(D,'S.names+""'),'Menü zu',[not q.is_visible('#setup') for q in P])
-        [snap(q,OUT+f'/a{i}.png') for i,q in enumerate(P)]
-    print('Fehler',g.errors)
-    sys.exit(1 if g.errors or act!='over' else 0)
-finally:br.kill()
+        [t.bild(i,f'n{N}_sieg{i}') for i in (0,1)]
+        P[0].click('#nm');t.warte(lambda:all(t.js(i,'!net.run') for i in alle()),'zurück in der Lobby')
+        t.dazu('Dora');t.tick(1);t.P[0].click('#ongames .card:nth-child(1)');t.warte(lambda:t.js(len(P)-1,'net.g')=='deckel','Wahl');P[0].click('#onstart') # zu fünft schlägt die Lobby die Große Runde vor
+        try:t.warte(lambda:all(t.js(i,'!!G&&!!net.run') for i in alle()),'neue Partie')
+        except AssertionError:print([t.js(i,"JSON.stringify({me:myName(),g:!!G,run:net.run,seats:net.seats,p:net.players,host:amHost(),setup:!$('setup').hidden,s:$('onstart').disabled})") for i in alle()]);t.bild(0,'n_fehl');raise
+        t.tick(2);gleich('neue Partie');print('neue Partie mit Dora',t.js(len(P)-1,'S.names+""'))
+    print('Fehler',t.err);sys.exit(1 if t.err else 0)

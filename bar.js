@@ -536,17 +536,22 @@ function makeBar(T, W) {
     return q;
   })();
   const uN = { value: 0 }, // Nässe 0..1
+    uS = { value: 0 }, // wer die Matte liest: 0 Blau, 1 Rot
     uA = { value: 1 }, // Raumhelligkeit für durchscheinendes Glas
     mm = mat("#fff", { map: mt, roughness: 0.86, envMapIntensity: 0.35 });
   mm.onBeforeCompile = (s) => {
     s.uniforms.uN = uN;
+    s.uniforms.uS = uS;
     s.uniforms.uW = { value: webe };
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uN; uniform sampler2D uW;")
+      .replace("#include <common>", "#include <common>\nuniform float uN, uS; uniform sampler2D uW;")
       .replace(
         "#include <map_fragment>",
-        `#include <map_fragment>
-        vec2 mp = vUv * vec2(${(W.HX * 2).toFixed(1)}, ${(W.HZ * 2).toFixed(1)});
+        // Für Rot dasselbe Bild um 180 Grad gedreht: Die Felder decken sich, nur die Schrift dreht sich. Kostet keinen weiteren Bildspeicher.
+        `vec2 mp = vUv * vec2(${(W.HX * 2).toFixed(1)}, ${(W.HZ * 2).toFixed(1)});
+        vec2 mq = abs(mp - vec2(${W.HX.toFixed(1)}, ${W.HZ.toFixed(1)}));
+        float dreh = mq.x + mq.y > ${(W.HX + W.HZ - ((window.DFFeld && window.DFFeld.MASS.ECKE) || 28.5) - 0.3).toFixed(1)} ? 0. : uS; // Eckfelder behalten ihre Farbe
+        diffuseColor *= mapTexelToLinear(mix(texture2D(map, vUv), texture2D(map, 1. - vUv), dreh));
         vec4 gw = texture2D(uW, mp / 16.);
         float pf = uN * smoothstep(.4, .74, texture2D(uW, mp / 74.).a * .8 + texture2D(uW, mp / 23.).a * .2);
         diffuseColor.rgb *= (.86 + .24 * gw.b) * (1. - .3 * uN - .08 * pf);`,
@@ -1195,5 +1200,5 @@ function makeBar(T, W) {
     sun.position.x = an(sun.position.x, w ? -70 + Math.sin(t * 2.6 + 0.6) * 38 : -70, 6);
     partikel(dt);
   }
-  return { raum, matte, tisch, mat, put, tex, lathe, planks, lin, mood, T, rd, sn, cam, V, bottle, cap, og, dots, texImg, FL, puff, setQ, blobs };
+  return { raum, matte, leser: (v) => (uS.value = v), tisch, mat, put, tex, lathe, planks, lin, mood, T, rd, sn, cam, V, bottle, cap, og, dots, texImg, FL, puff, setQ, blobs };
 }

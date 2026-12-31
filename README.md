@@ -15,6 +15,32 @@ Fehlende Mitspieler übernimmt der Computer. Fällt jemand aus, geht es weiter, 
 
 Sind mehr Leute da, als eine Spielart Plätze hat, schauen die Übrigen zu. Nach jeder Partie wird durchgewechselt: Wer am seltensten dran war, spielt als Nächstes.
 
+## Klassisch
+
+Jedes Team hat zwei Flaschen mit je 7 Schlücken. Wer zuerst beide leer hat, gewinnt.
+
+1. Zwei verdeckte Karten entscheiden, wer anfängt. Jedes Team behält seine Karte: das Freibier.
+2. Reihum schnippt jeder Korken einmal. Danach wird gezählt, vorher nicht.
+3. Korken in den gelben Feldern gegenüber bringen 1, 2 oder 3 Schlücke, die das Team selbst trinkt. Es zählt nur, wo ein Korken liegt, nicht wem er gehört.
+4. Liegt ein Korken auf der Theke zwischen den Flaschen, trinkt das Team dort aus und stellt zwei volle hin.
+5. Einmal im Spiel streicht das Freibier dem anderen Team die Schlücke einer Runde.
+6. Die Schlücke verteilt jedes Team frei auf seine zwei Flaschen. Wer mehr hat, trinkt zuerst.
+
+Alle Regeln stehen im Spiel unter „Regeln“. Hindernisse und Überraschungen der Bar gibt es nur, wenn in den Einstellungen „Extras“ an ist.
+
+Dauer und Treffer, gemessen mit echter Physik (`tools/sim.js`, je 30 bis 300 Partien). Wie genau Menschen zielen, ist geschätzt, ebenso 7 Sekunden Zielen je Schuss.
+
+| Wer gegen wen | Runden | Minuten (10 % bis 90 %) | Feld 1 / 2 / 3 | Theke |
+| --- | --- | --- | --- | --- |
+| zwei Anfänger | 9,3 | 8,5 (6,5 bis 11,0) | 27 / 17 / 10 % | 1,4 % |
+| zwei mittlere Spieler | 7,3 | 6,8 (4,8 bis 8,4) | 14 / 31 / 24 % | 1,6 % |
+| zwei gute Spieler | 7,2 | 6,7 (4,6 bis 10,2) | 1 / 19 / 50 % | 4,4 % |
+| Computer Locker | 8,7 | 8,2 (5,9 bis 11,5) | 14 / 19 / 19 % | 3,3 % |
+| Computer Schwer | 7,1 | 6,7 (4,7 bis 9,5) | 6 / 23 / 35 % | 3,9 % |
+| Computer Profi | 9,3 | 8,9 (5,0 bis 14,4) | 1 / 14 / 53 % | 11,1 % |
+
+Ein mittlerer Spieler gewinnt gegen Locker 80 %, gegen Schwer 42 % und gegen Profi 20 % der Partien.
+
 ## Große Runde
 
 Der Gastgeber stellt in der Lobby die Spielerzahl ein (2 bis 16). Danach richten sich Tischgröße, Plätze, Farben, Figuren und Kamera. Kommen mehr Leute, wächst die Zahl von selbst, freie Plätze spielt der Computer.
@@ -37,7 +63,9 @@ Gemessen mit getrennten Browsern auf einem Rechner (`tools/messen.py`):
 
 Kein Build nötig, ein einfacher Webserver genügt: `python3 -m http.server 8123`, dann http://localhost:8123 öffnen. Zum Ausprobieren zu zweit zwei Fenster nebeneinander legen, ein verdeckter Tab gilt als abwesend.
 
-- `game.js`: Lobby, Menüs, Ton, Kamera und die Regeln des klassischen Spiels
+- `game.js`: Lobby, Menüs, Ton, Kamera und Ablauf des klassischen Spiels
+- `feld.js`: die Matte. Zeichnung und Wertung kommen aus denselben Maßen (`MASS`).
+- `regeln.js`: die Regeln des klassischen Spiels als reine Logik, dazu Freibier und Verteilung des Computers
 - `spiele.js`: Anmeldung der Spielarten und Leitung einer Runde. Oben in der Datei steht, wie sich eine Spielart anmeldet.
 - `spiele/`: je Spielart eine Datei
 - `spiele/plaetze.js`: Rundensystem. Macht aus einer Spielerzahl Farben, Plätze, Tischgröße und Reihenfolge.
@@ -80,7 +108,11 @@ Einrichten steht oben in `tools/play.py`. Alles auf einmal: `sh tools/alles.sh`.
 - `handy.py`: kleine und große Handys, Drehen, Zurückwischen, App-Wechsel, alte Einladungslinks
 - `messen.py <Spieler> [Verzögerung] [Schwankung] [netz]`: Verkehr und Bildrate der Großen Runde
 - `laden.py`: Ladezeit bei langsamem Netz (LTE etwa 4 s, schwaches 4G etwa 11 s, 3G etwa 27 s) und Herunterregeln der Grafik
-- `smoke.py`, `fuzz.py`, `online.py`, `node.js`: das klassische Spiel
+- `online.py [Handys] [Zufallszahl]`: klassische Partie mit mehreren Browsern, Neuladen beim Zielen, in der Wertung, beim Freibier und beim Verteilen
+- `smoke.py`, `fuzz.py`: klassisches Spiel in allen Besetzungen, Zufallstest der Physik
+- `node.js "SIM.series('ki','ki',1,30)"`: ganze Partien ohne Browser mit echter Physik, misst Trefferquoten und Dauer
+- `regeln_test.js`, `feld_test.js`: Regeln und Matte, `regeln_sim.js`: Partielänge schnell durchrechnen
+- `feld_bild.py`: Bilder der Matte aus mehreren Blickwinkeln
 
 ## Fremde Teile
 

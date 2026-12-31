@@ -4,12 +4,15 @@ cd "$(dirname "$0")/.." || exit 1
 [ -x tools/.venv/bin/python ] && PY=tools/.venv/bin/python || PY=python3
 O=${DF_OUT:-tools/out}; mkdir -p "$O"; bad=0; ids=""
 run() { n=$1; shift; ("$@" >"$O/$n.txt" 2>&1; echo $? >"$O/$n.code") & }
-run knoten node tools/node.js "SIM.series('mit','mit',2,1,50)"
+run regeln node tools/regeln_test.js
+run feld node tools/feld_test.js
+run knoten node tools/node.js "SIM.series('mit','ki',1,8,2)"
 run rauch $PY tools/smoke.py
 run zufall $PY tools/fuzz.py 1200
-run online1 $PY tools/online.py 1 1 18091
-run online2 $PY tools/online.py 2 1 18092
 wait # in Schüben, sonst wird der Rechner zu voll
+run online2 $PY tools/online.py 2 1
+run online4 $PY tools/online.py 4 2
+wait
 run rundgang $PY tools/runde.py
 run runde3 $PY tools/partie.py runde 3 150 60
 wait
