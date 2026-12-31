@@ -1744,22 +1744,22 @@
       };
     </script>
     <!-- v hochzählen (sh tools/version.sh), sobald sich ein Skript ändert: Sonst mischt der Browser nach einem Update neue Seite und alte Skripte -->
-    <script src="three.min.js?v=5"></script>
-    <script src="person.js?v=5"></script>
-    <script src="feld.js?v=5"></script>
-    <script src="regeln.js?v=5"></script>
-    <script src="bar.js?v=5"></script>
-    <script src="net.js?v=5"></script>
-    <script src="qr.js?v=5"></script>
-    <script src="zuruf.js?v=5"></script>
-    <script src="spiele/plaetze.js?v=5"></script>
-    <script src="spiele.js?v=5"></script>
-    <script src="flug.js?v=5"></script>
-    <script src="leute.js?v=5"></script>
-    <script src="spiele/rundtisch.js?v=5"></script>
-    <script src="spiele/runde.js?v=5"></script>
-    <script src="spiele/letzter.js?v=5"></script>
-    <script src="game.js?v=5"></script>
+    <script src="three.min.js?v=6"></script>
+    <script src="person.js?v=6"></script>
+    <script src="feld.js?v=6"></script>
+    <script src="regeln.js?v=6"></script>
+    <script src="bar.js?v=6"></script>
+    <script src="net.js?v=6"></script>
+    <script src="qr.js?v=6"></script>
+    <script src="zuruf.js?v=6"></script>
+    <script src="spiele/plaetze.js?v=6"></script>
+    <script src="spiele.js?v=6"></script>
+    <script src="flug.js?v=6"></script>
+    <script src="leute.js?v=6"></script>
+    <script src="spiele/rundtisch.js?v=6"></script>
+    <script src="spiele/runde.js?v=6"></script>
+    <script src="spiele/letzter.js?v=6"></script>
+    <script src="game.js?v=6"></script>
     <script>
       (function check() {
         if (document.getElementById("start").dataset.boot) return;
@@ -1767,7 +1767,7 @@
           const add = (u) =>
             new Promise((ok) => {
               const e = document.createElement("script");
-              e.src = u + "?v=5";
+              e.src = u + "?v=6";
               e.onload = e.onerror = ok;
               document.body.append(e);
             });
