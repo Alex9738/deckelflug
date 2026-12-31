@@ -18,7 +18,7 @@ const U = new Proxy(function () {}, {
 const arten = {};
 Object.assign(global, { window: global, document: { createElement: () => U, body: U, fonts: null }, screen: { width: 1000, height: 1000 }, DFGames: { add: (d) => (arten[d.id] = d) }, DFLeute: { gast: () => ({ m: U, drehe() {} }) } });
 if (!global.navigator) global.navigator = {};
-const lade = (f) => fs.existsSync(root + "/" + f) && vm.runInThisContext(fs.readFileSync(root + "/" + f, "utf8"), f);
+const lade = (f) => vm.runInThisContext(fs.readFileSync((f == "feld.js" && process.env.DF_FELD) || root + "/" + f, "utf8"), f); // DF_FELD = andere feld.js zum Vergleichen
 ["feld.js", "bots.js", "spiele/plaetze.js", "flug.js", "spiele/rundtisch.js", "spiele/runde.js", "spiele/letzter.js"].forEach(lade);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 

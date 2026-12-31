@@ -17,7 +17,7 @@ DFGames.add({
     "Jede Runde hat zwei Würfe. Die Korken vom ersten bleiben liegen: Mit dem zweiten kannst du fremde Korken aus deinen Feldern kicken oder deinen eigenen weiter nach vorn schieben.",
     "Danach zählt jeder Korken in fremden Feldern 1, 2 oder 3 Schlücke, die Theke 4. Berühren reicht, das bessere Feld gilt. So viele Punkte bekommt der Schütze, und so viele Schlücke trinkt, wem das Feld gehört. Eigene Felder und der Boden zählen nichts.",
     "Wer allein vorne liegt, trägt die Krone. Seine Felder zählen doppelt. Nach fünf Runden gewinnt, wer die meisten Schlücke verteilt hat.",
-    "Freie Plätze und alle, die gerade weg sind, spielt der Computer.",
+    "Freie Plätze und alle, die gerade weg sind, spielt der Computer. Computer haben ein 🤖 am Namen und sehen nur, was alle sehen.",
   ],
   icon: '<circle cx="24" cy="24" r="14" fill="#1d1b1c" stroke="#8a5a35" stroke-width="4"/><path d="m24 23-4-4.500 4-6.500 4 6.500zM24 25l-4 4.500 4 6.500 4-6.500zM23 24l-4.500-4-6.500 4 6.500 4zM25 24l4.500-4 6.500 4-6.500 4z" fill="#f4b51e"/><circle cx="24" cy="5" r="4" fill="#2f6fe0"/><circle cx="37.4" cy="10.6" r="4" fill="#c92f45"/><circle cx="43" cy="24" r="4" fill="#e9a52b"/><circle cx="37.4" cy="37.4" r="4" fill="#2f9e5b"/><circle cx="24" cy="43" r="4" fill="#8a4fd0"/><circle cx="10.6" cy="37.4" r="4" fill="#e8702a"/><circle cx="5" cy="24" r="4" fill="#22a9b8"/><circle cx="10.6" cy="10.6" r="4" fill="#e36aa8"/>',
   create: (api) =>
@@ -33,7 +33,7 @@ DFGames.add({
         a.finish({
           title: v.length > 1 ? "Unentschieden!" : v[0].name + " gewinnt!",
           text: v.length > 1 ? v.map((p) => p.name).join(" und ") + " haben gleich viel verteilt." : `Am meisten getrunken hat ${pl[q].name}: ${s.ab[q]} ${s.ab[q] == 1 ? "Schluck" : "Schlücke"}.`,
-          rows: pl.map((p, i) => ({ name: p.name, val: s.pk[i], col: a.COL[i], x: s.ab[i] })).sort((p, q) => q.val - p.val || p.x - q.x).map(({ x, ...r }) => r), // prettier-ignore
+          rows: pl.map((p, i) => ({ name: p.name, val: s.pk[i], col: a.COL[i], bot: !!p.bot, x: s.ab[i] })).sort((p, q) => q.val - p.val || p.x - q.x).map(({ x, ...r }) => r), // prettier-ignore
         });
       }
       return {

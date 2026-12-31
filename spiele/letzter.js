@@ -74,7 +74,7 @@ else
       "Wer raus ist, steht auf, und der Tisch wird kleiner. Alle anderen rücken zusammen.",
       "Als Ausgeschiedener ärgerst du die anderen: Tippe beim ersten Wurf auf den Tisch und stell ein Schnapsglas oder einen Turm aus Bierdeckeln hin. Beim zweiten Wurf steht es im Weg.",
       "Felder, Startplätze und die Bahn direkt vor einem Spieler bleiben frei. Mehr als drei bis sechs Dinge stehen nie auf dem Tisch. Sind mehr Leute raus, wechselt ihr euch ab.",
-      "Freie Plätze und alle, die gerade weg sind, spielt der Computer.",
+      "Freie Plätze und alle, die gerade weg sind, spielt der Computer. Computer haben ein 🤖 am Namen und sehen nur, was alle sehen.",
     ],
     icon: '<circle cx="24" cy="24" r="12.500" fill="#1d1b1c" stroke="#8a5a35" stroke-width="4"/><path d="m24 27.500-5.500-5.500 5.500-5 5.500 5zM21.500 30h5l-2.500 2.500z" fill="#f4b51e"/><circle cx="24" cy="43" r="4.200" fill="#2f6fe0" stroke="#fbf3e4" stroke-width="1.600"/><g opacity=".5" stroke-width="2" stroke-dasharray="2.600 2"><circle cx="24" cy="5" r="3.600" stroke="#c92f45"/><circle cx="43" cy="24" r="3.600" stroke="#e9a52b"/><circle cx="5" cy="24" r="3.600" stroke="#2f9e5b"/></g><path d="m35 13 6-6m0 5.200V7h-5.200M13 13 7 7m0 5.200V7h5.200" stroke="#ff7a52" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>',
     create: (api) =>
@@ -165,7 +165,7 @@ else
           a.finish({
             title: pl[l[0]].name + " gewinnt!",
             text: `Als Letzter am Tisch, nach ${s.r} Runden. Zweiter Platz: ${pl[l[1]].name}.`,
-            rows: l.map((i, k) => ({ name: pl[i].name, val: k + 1 + ".", col: a.COL[i] })),
+            rows: l.map((i, k) => ({ name: pl[i].name, val: k + 1 + ".", col: a.COL[i], bot: !!pl[i].bot })),
           });
         }
         return {

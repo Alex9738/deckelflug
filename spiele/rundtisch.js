@@ -74,6 +74,7 @@ window.DFRundtisch = (() => {
       m = da.length,
       x0 = start.p[0],
       z0 = start.p[2],
+      gRaus = m < 3 ? 1 : Math.min(1, (g.raus * 4) / m), // zu zweit nützt es mir so viel wie eigene Punkte, am vollen Tisch kaum
       lohn = (p) => (p > 3 ? g.theke : g.feld) * p,
       zu = (x, z, k = 1) => [Math.atan2(x - x0, z - z0), Math.min(0.97, (Math.hypot(x - x0, z - z0) * k) / o.weit)],
       // Auf den Platz unter der Krone zielen viele zugleich, da räumt einer den anderen ab
@@ -132,16 +133,16 @@ window.DFRundtisch = (() => {
           if (c.st != 1) return s;
           let p = 0;
           for (let j = 0; j < m; j++) if (da[j] != c.i) p += (c.i == i ? lohn : Number)(P.wert(c.p[0], c.p[2], j)) * mal(da[j]);
-          return s + (c.i == i ? p : -g.raus * p);
+          return s + (c.i == i ? p : -gRaus * p);
         }, 0),
       vorher = stand(K);
     // 2. Fremde Korken, die viel einbringen, und eigene, die noch weiter könnten: flach drauf
     const stoss = K.filter((c) => c.st == 1)
       .map((c) => ({ c, u: Math.max(...da.map((j, q) => (j == c.i ? 0 : P.wert(c.p[0], c.p[2], q)))) }))
       .filter(({ c, u }) => (c.i == i ? u == 1 || u == 2 : u > 1))
-      .map(({ c, u }) => ({ n: -9, soll: 0, stoss: true, w: zu(c.p[0], c.p[2], 1.25), art: 1, u: c.i == i ? 1 : u * g.raus }))
+      .map(({ c, u }) => ({ n: -9, soll: 0, stoss: true, w: zu(c.p[0], c.p[2], 1.25), art: 1, u: c.i == i ? 1 : u * gRaus }))
       .sort((a, b) => b.u - a.u)
-      .slice(0, g.raus > 0.5 ? 3 : 1);
+      .slice(0, gRaus > 0.5 ? 3 : 1);
     let best = ziele[0] || { w: zu(0, 0), art: 0, n: 0 };
     const raus = (z) => [z.w[0], z.w[1], z.art],
       reihe = [...ziele.slice(0, Math.max(1, bot.prueft - stoss.length)), ...stoss].slice(0, bot.prueft),
@@ -239,7 +240,25 @@ window.DFRundtisch = (() => {
       F = DFFlug,
       stange = (o, h) => ({ ...o, y0: 0, y1: 46, hals: 29, r: RB, e: 0.45, art: "glas", ...h }),
       weit0 = 2 * DFPlaetze.tisch(n).R + 12,
-      schuss = F.welt({ R, H, boden: bar.FL, weit: weit0 * 1.05 }); // leerer Tisch, daraus kommt das Tempo zur Weite
+      schuss = F.welt({ R, H, boden: bar.FL, weit: weit0 * 1.05 }); // leerer Tisch, daraus kommt das Tempo zur Weite, siehe tempo()
+    /* Tempo für eine Weite: dieselbe Tafel wie in flug.js, aber Flug für Flug aufgebaut. Am Stück wären es auf einem Handy über 100 ms.
+       Der Rechner füllt sie beim ersten Zielen nebenbei; wer sie vorher braucht, rechnet den Rest sofort. */
+    const tafel = [0, 1].map((art) => ({ t: [[0, 0]], v: 40, art })),
+      tafelWeiter = (f) => {
+        if (f.v >= 1500) return false;
+        const d = schuss.probe(f.v, f.art);
+        if (d > f.t[f.t.length - 1][0]) f.t.push([d, f.v]);
+        f.v = d > weit0 * 1.05 ? 1e9 : f.v * 1.09;
+        return true;
+      },
+      tempo = (weite, art) => {
+        const f = tafel[art];
+        while (tafelWeiter(f));
+        let i = 1;
+        while (i < f.t.length - 1 && f.t[i][0] < weite) i++;
+        const [p, q] = [f.t[i - 1], f.t[i]];
+        return p[1] + ((q[1] - p[1]) * (weite - p[0])) / (q[0] - p[0]);
+      };
     // Gedeckter Tisch: hängt davon ab, wer gerade sitzt
     let P, // Plan, siehe oben
       TR,
@@ -336,7 +355,7 @@ window.DFRundtisch = (() => {
       return (kopf[i] = kopf[i] || {
         w: null,
         fertig: false,
-        gen: DFRundtisch.uhr(ueberlege({ P, i, da: s.da, K: K.filter((o) => o.st == 1 && o != c), start: c, welt, weit: WEIT, tempo: schuss.tempo, mal: regel.mal || (() => 1), bot: bots[i], zufall: Math.random, dreh: i % 2 ? -1 : 1, merk })),
+        gen: DFRundtisch.uhr(ueberlege({ P, i, da: s.da, K: K.filter((o) => o.st == 1 && o != c), start: c, welt, weit: WEIT, tempo, mal: regel.mal || (() => 1), bot: bots[i], zufall: Math.random, dreh: i % 2 ? -1 : 1, merk })),
       });
     }
     const weiterdenken = (k) => {
@@ -347,9 +366,11 @@ window.DFRundtisch = (() => {
     let dran = 0;
     function denke() {
       const wer = pl.map((_, i) => i).filter((i) => wirft(i) && !echt(i) && !wunsch[i] && !(kopf[i] && kopf[i].fertig));
-      if (!wer.length) return;
-      const t0 = performance.now();
-      for (let q = 0; q < DENKZEIT * 20 && performance.now() - t0 < DENKZEIT && wer.length; q++) {
+      const t0 = performance.now(),
+        um = () => performance.now() - t0 > DENKZEIT;
+      for (const f of tafel) while (!um() && tafelWeiter(f));
+      if (!wer.length || um()) return;
+      for (let q = 0; q < DENKZEIT * 20 && !um() && wer.length; q++) {
         const p = dran++ % wer.length;
         if (weiterdenken(kopfAuf(wer[p]))) wer.splice(p, 1);
       }
@@ -366,7 +387,7 @@ window.DFRundtisch = (() => {
         if (!wirft(i)) return null;
         const w = wunsch[i] || (echt(i) ? null : denk(i));
         if (!w) K[s.v * n + i].st = 3; // verschlafen
-        return w && [+w[0].toFixed(4), +schuss.tempo(w[1] * WEIT, w[2] ? 1 : 0).toFixed(1), w[2] ? 1 : 0, w[1]];
+        return w && [+w[0].toFixed(4), +tempo(w[1] * WEIT, w[2] ? 1 : 0).toFixed(1), w[2] ? 1 : 0, w[1]];
       });
       K = K.map((c) => (c.st == 1 || c.st == 2 ? Object.assign(F.lang(F.kurz(c)), { i: c.i }) : c)); // mit denselben gerundeten Zahlen rechnen wie alle anderen
       s.ph = "flug";
@@ -844,7 +865,7 @@ window.DFRundtisch = (() => {
         q = [],
         L = d.p * WEIT * 0.62;
       baueWelt();
-      welt.wurf(c, +d.w.toFixed(4), +schuss.tempo(d.p * WEIT, art).toFixed(1), art, ich % 2 ? -1 : 1);
+      welt.wurf(c, +d.w.toFixed(4), +tempo(d.p * WEIT, art).toFixed(1), art, ich % 2 ? -1 : 1);
       let weg = 0;
       for (let i = 0; i < 700 && weg < L && welt.schritt([c]); i++) {
         const s1 = ab({ ...c, i: ich });
@@ -865,6 +886,12 @@ window.DFRundtisch = (() => {
       e.className = "rname";
       e.style.setProperty("--t", a.COL[i]);
       e.append(m, b);
+      if (p.bot) {
+        const z = document.createElement("i"); // Zeichen für Computer, vor dem Namen
+        z.textContent = DFBots.ZEICHEN;
+        z.style.cssText = "font:11px/16px sans-serif;margin:0 3px 0 -3px";
+        e.prepend(z);
+      }
       ui.append(e);
       return { e, b };
     });

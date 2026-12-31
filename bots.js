@@ -8,7 +8,7 @@
      Ein Mensch hat kein bot. von(p) macht aus beidem einen fertigen Spieler, für einen Menschen den Ersatz mit Stufe Mittel.
 
    FUNKTIONEN  (zufall = Funktion wie Math.random)
-     von(p)                      -> { key, name, bei, figur, stufe, wort, stil, winkel, kraft, wirr, prueft, gewicht }
+     von(p)                      -> { key, name, bei, figur, stufe, wort, stil, winkel, kraft, wirr, prueft, gewicht, thekeKl }
      eintrag(key, stufe, id)     -> Eintrag wie oben; stufe weglassen = Vorgabe
      fuelle(anzahl, { stufe, vergeben, zufall, ab })  -> Liste von Einträgen für freie Plätze
          stufe     1 bis 4 für alle, weglassen oder "gemischt" = jeder mit seiner Vorgabe, quer durch alle Stufen
@@ -18,6 +18,9 @@
      ersatz(name)                -> fertiger Spieler Stufe Mittel für einen ausgefallenen Menschen
      fehler(bot, w, p, zufall)   -> [Winkel, Kraft] mit dem Fehler dieses Bots. w im Bogenmaß, p von 0 bis 1
      waehle(bot, liste, zufall)  -> bester Eintrag der Liste nach Nutzen { n }, je nach Stufe mit Irrtum
+     aufTheke(bot, zufall)       -> nur klassisch: darf er diesen Wurf mit Absicht auf die Theke? Einmal je Wurf fragen. Bei false
+                                    Zielpunkte in der Theke weglassen und die Theke in der Schätzung nur wie Feld 3 zählen.
+                                    Zufallstreffer bleiben. Steuern über thekeKl in STUFEN. Die großen Runden brauchen das nicht
      normal(zufall)              -> normalverteilte Zahl, höchstens ±GRENZE
 
    SO SPIELT EIN BOT (für beide Spielarten gleich)
@@ -28,14 +31,16 @@
      Nie hineingeben, was andere gerade zielen oder verdeckt halten. */
 (() => {
   // winkel = Zielfehler im Bogenmaß (0,01 = 1 cm daneben auf 1 m), kraft = Fehler der Weite als Anteil,
-  // wirr = Irrtum beim Vergleichen in Punkten, prueft = so viele Würfe rechnet er im Kopf durch. Fehler sind Standardabweichungen
+  // wirr = Irrtum beim Vergleichen in Punkten, prueft = so viele Würfe rechnet er im Kopf durch. Fehler sind Standardabweichungen.
+  // thekeKl = nur im klassischen Spiel: so oft geht er höchstens mit Absicht auf die Theke. Sie füllt dort Flaschen auf und zieht Partien in die Länge
   const STUFEN = [
       null,
-      { wort: "Mittel", winkel: 0.05, kraft: 0.085, wirr: 0.7, prueft: 2 },
-      { wort: "Gut", winkel: 0.036, kraft: 0.062, wirr: 0.4, prueft: 4 },
-      { wort: "Sehr gut", winkel: 0.025, kraft: 0.043, wirr: 0.2, prueft: 6 },
-      { wort: "Extrem gut", winkel: 0.016, kraft: 0.028, wirr: 0.08, prueft: 8 },
+      { wort: "Mittel", winkel: 0.055, kraft: 0.1, wirr: 0.6, prueft: 4, thekeKl: 0.05 },
+      { wort: "Gut", winkel: 0.04, kraft: 0.07, wirr: 0.35, prueft: 5, thekeKl: 0.05 },
+      { wort: "Sehr gut", winkel: 0.025, kraft: 0.045, wirr: 0.18, prueft: 6, thekeKl: 0.05 },
+      { wort: "Extrem gut", winkel: 0.011, kraft: 0.02, wirr: 0.05, prueft: 8, thekeKl: 0.05 },
     ],
+    ZEICHEN = "🤖", // steht am Namen jedes Computers
     GRENZE = 2.6, // weiter daneben als so viele Standardabweichungen geht es nie
     STILE = {
       ruhig: { wort: "spielt ausgewogen", feld: 1, theke: 1, raus: 0.3, krone: 1, flach: 0.25 },
@@ -72,9 +77,9 @@
     NAME = Object.fromEntries(LISTE.map((b) => [klein(b), b])),
     stufe = (x, sonst) => (STUFEN[x] ? +x : sonst);
   const fertig = (b, st) => {
-    const { wort, winkel, kraft, wirr, prueft } = STUFEN[st],
+    const { wort, winkel, kraft, wirr, prueft, thekeKl } = STUFEN[st],
       f = b.fein || 1;
-    return { key: b.key, name: b.name, bei: b.bei, figur: b.figur, stufe: st, wort, stil: b.stil, winkel: winkel * f, kraft: kraft * f, wirr: wirr * f, prueft, gewicht: STILE[b.stil] };
+    return { key: b.key, name: b.name, bei: b.bei, figur: b.figur, stufe: st, wort, stil: b.stil, winkel: winkel * f, kraft: kraft * f, wirr: wirr * f, prueft, gewicht: STILE[b.stil], thekeKl: thekeKl * (b.stil == "theke" ? 1.5 : b.stil == "vorsichtig" ? 0.6 : 1) };
   };
   const ersatz = (name) => fertig({ key: null, name, bei: "", figur: null, stil: "ruhig" }, 1);
   function von(p) {
@@ -119,6 +124,7 @@
     return Math.max(-GRENZE, Math.min(GRENZE, x));
   }
   const fehler = (b, w, p, zufall) => [w + b.winkel * normal(zufall), Math.max(0, Math.min(1, p * (1 + b.kraft * normal(zufall))))];
+  const aufTheke = (b, zufall) => zufall() < b.thekeKl;
   function waehle(b, liste, zufall) {
     let best = null,
       m = -Infinity;
@@ -128,7 +134,7 @@
     }
     return best;
   }
-  const DFBots = { LISTE, STUFEN, STILE, GRENZE, von, eintrag, fuelle, frei, ersatz, fehler, waehle, normal };
+  const DFBots = { LISTE, STUFEN, STILE, GRENZE, ZEICHEN, von, eintrag, fuelle, frei, ersatz, fehler, aufTheke, waehle, normal };
   if (typeof window != "undefined") window.DFBots = DFBots;
   if (typeof module != "undefined" && module.exports) module.exports = DFBots;
 })();
