@@ -10,7 +10,7 @@ window.DFFlug = (() => {
     r6 = (x) => Math.round(x * 1e6) / 1e6,
     KREIS = Array.from({ length: ZACKEN }, (_, i) => [r6(Math.cos((i / ZACKEN) * 2 * Math.PI)), r6(Math.sin((i / ZACKEN) * 2 * Math.PI))]);
   const rund = (x, n = 1e3) => Math.round(x * n) / n;
-  /* o: {R, H, tisch: Radius (weglassen = endlos), boden, mu, prall, stangen: [{x, z, y0, y1, r, e, art}]}
+  /* o: {R, H, tisch: Radius (weglassen = endlos), boden, mu, prall, stangen: [{x, z, y0, y1, r, e, art, deckel}]} deckel = oben flach, darauf bleibt etwas liegen
      hoer(art, Stärke, Korken, Gegenstand) meldet Aufprälle für Ton und Wackeln */
   function welt(o) {
     const R = o.R,
@@ -221,6 +221,11 @@ window.DFFlug = (() => {
               rr = t.hals && P[1] > t.hals ? t.r * 0.42 : t.r,
               d = Math.sqrt(x * x + z * z);
             if (d >= rr || d < 1e-6) return;
+            if (t.deckel && t.y1 - P[1] < rr - d && t.y1 - P[1] < 2.5) {
+              const k = kontakt(c, null, P[0], P[1], P[2], 0, 1, 0, t.y1 - P[1], t.e, 0.2);
+              if (k > g) g = k;
+              return;
+            }
             if (rr - d > 2.5 && t.y1 - P[1] < rr - d) return;
             const k = kontakt(c, null, P[0], P[1], P[2], x / d, 0, z / d, rr - d, t.e, 0.12);
             if (k > g) g = k;

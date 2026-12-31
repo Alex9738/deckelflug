@@ -1,5 +1,7 @@
 /* Gäste am runden Tisch: Aussehen und Bewegung. Die Menschen selbst baut person.js.
      DFLeute.gast(a, i, { farbe, w, r, einfach })   setzt jemanden an den Platz mit Richtung w und Tischradius r
+     .drehe(w, r)          an einen anderen Platz setzen
+     .geh(dt, t, u)        steht auf und geht vom Tisch weg, u = Sekunden seit dem Aufstehen
      .bewege(dt, t, l)   l = { tut: "zielt" | "schaut" | "jubelt" | "aergert" | "trinkt", seit, blick, korken, hin, zug, schnipp, flasche } */
 window.DFLeute = (() => {
   const HAUT = [null, "#e9c3a4", "#fff2e6", "#9a6a4c", "#e2b391", "#6d4733", "#f4d9c6", "#c08a66"],
@@ -34,7 +36,6 @@ window.DFLeute = (() => {
       j = i % 8,
       schl = [i, k, o.farbe, !!o.einfach].join(),
       m = (vorrat[schl] = vorrat[schl] || a.mensch(k, neu ? { farbe: o.farbe, haar: hf, einfach: o.einfach } : { farbe: o.farbe, haut: HAUT[j], haar: i > 1 || k ? HAAR[j] : null, bart: BART[j], gross: GROSS[j], einfach: o.einfach })),
-      dz = o.r + 26 - 151, // die Haltungen sind für jemanden gerechnet, der bei z = 151 sitzt
       ort = (x, y, z) => V(x * cw + (z + dz) * sw, y, (z + dz) * cw - x * sw),
       dir = (x, y, z) => V(x * cw + z * sw, y, z * cw - x * sw),
       up = V(0, 1, 0),
@@ -43,13 +44,22 @@ window.DFLeute = (() => {
       st = m.st,
       mix = (p, q, x) => p.map((v, n) => v + (q[n] - v) * x),
       n0 = i * 2.7;
-    const drehe = (w) => {
+    let dz = o.r + 26 - 151, // die Haltungen sind für jemanden gerechnet, der bei z = 151 sitzt
+      wo = o.w,
+      ro = o.r;
+    const wende = (w) => {
       cw = Math.cos(w);
       sw = Math.sin(w);
       vor.copy(dir(0, 0, -1));
       re.copy(dir(1, 0, 0));
-      m.g.position.copy(ort(0, -125, 151));
       m.g.rotation.y = w + Math.PI;
+    };
+    const drehe = (w, r = ro) => {
+      wo = w;
+      ro = r;
+      dz = r + 26 - 151;
+      wende(w);
+      m.g.position.copy(ort(0, -125, 151));
     };
     drehe(o.w);
     m.p0 = m.pinch(0, C0);
@@ -244,9 +254,69 @@ window.DFLeute = (() => {
       m.face(st.face);
       m.update();
     }
+    /* Beine: person.js kennt nur das Sitzen, darum werden Hüfte und Knie danach überschrieben.
+       Welche Gelenke das sind, verrät ihre Lage: Das Netz nennt keine Namen. */
+    let bein = null;
+    const beine = () => {
+      m.update();
+      m.g.updateMatrixWorld(true);
+      const kn = m.heads[0].skeleton.bones,
+        p = V(0, 0, 0),
+        find = (n) => {
+          const z = m.ort(n);
+          return kn.reduce((b, k) => ((k.d = k.getWorldPosition(p).distanceTo(z)), !b || k.d < b.d ? k : b), null);
+        },
+        l = ["Right", "Left"].map((s) => [find(s + "UpLeg"), find(s + "Leg"), find(s + "Foot")]),
+        y = l[0].reduce((s, k) => s - k.position.y, 0);
+      return { h: kn[0], l, y: y + 0.085 }; // Hüfthöhe im Stehen, Knöchel 8,5 cm über dem Boden
+    };
+    const qx = new T.Quaternion(),
+      ACHSE = V(1, 0, 0);
+    function geh(dt, t, u) {
+      if (u - dt <= 0 || !bein) bein = bein || beine();
+      const auf = ease(clamp(u / 0.75, 0, 1)),
+        um = ease(clamp((u - 0.65) / 0.7, 0, 1)),
+        s = 95 * (Math.max(0, u - 0.8) - 0.5 * (1 - Math.exp(-2 * Math.max(0, u - 0.8)))), // läuft weich an
+        gang = clamp((u - 0.8) / 0.5, 0, 1),
+        ph = s / 21 + i,
+        r = ro + 26 + 8 * auf + s,
+        q = -30 * ease(clamp((u - 0.5) / 0.9, 0, 1)); // am Hocker vorbei
+      wende(wo + Math.PI * um);
+      m.g.position.set(Math.sin(wo) * r + Math.cos(wo) * q, -125, Math.cos(wo) * r - Math.sin(wo) * q);
+      const k = 1 - Math.exp(-dt * 9),
+        zu = (n, z) => (st[n] += (z - st[n]) * k);
+      zu("lean", 0.05 + 0.5 * Math.sin(Math.PI * auf));
+      zu("yaw", 0);
+      zu("pitch", 0.28); // geht mit gesenktem Kopf
+      zu("roll", 0);
+      zu("sway", Math.sin(ph) * 0.04 * gang);
+      zu("shrug", 0);
+      for (let v = 0; v < 8; v++) st.face[v] += ((v == 4 ? 0.4 : 0) - st.face[v]) * k;
+      m.face(st.face);
+      m.gaze(0, 0.2);
+      for (const h of [0, 1]) {
+        const x = h ? -1 : 1,
+          H = m.sides[h],
+          L = (H.up.distanceTo(H.el) + H.el.distanceTo(H.w)) * m.S * 0.96,
+          sw2 = Math.sin(ph) * x * 0.42 * gang,
+          p = m.ort((h ? "Left" : "Right") + "Arm").addScaledVector(up, -L * Math.cos(sw2)).addScaledVector(vor, L * Math.sin(sw2) + 2).addScaledVector(re, 4 * x),
+          f = up.clone().multiplyScalar(-1).addScaledVector(vor, 0.25 + sw2);
+        m.aim(h, p, m.handQ(h, f, re.clone().multiplyScalar(-x)), m.curls.relax, 1 - Math.exp(-dt * 14));
+      }
+      m.update();
+      const huf = bein.h.position;
+      huf.y += (bein.y + Math.abs(Math.cos(ph)) * 0.018 * gang - 0.01 * gang - huf.y) * auf;
+      bein.l.forEach((l, h) => {
+        const w = Math.sin(ph + (h ? 0 : Math.PI)) * gang, // Arme und Beine gegengleich
+          hoch = Math.max(0, Math.cos(ph + (h ? 0 : Math.PI))) * gang;
+        l[0].quaternion.slerp(qx.setFromAxisAngle(ACHSE, -0.42 * w - 0.25 * hoch), auf);
+        l[1].quaternion.slerp(qx.setFromAxisAngle(ACHSE, 0.06 + 0.75 * hoch), auf);
+      });
+    }
     return {
       m,
       drehe,
+      geh,
       // Ferne Gäste bewegen sich nur in jedem zweiten Bild
       bewege(dt, t, l) {
         lt += dt;

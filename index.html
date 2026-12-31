@@ -1462,10 +1462,12 @@
     <script src="person.js?v=5"></script>
     <script src="bar.js?v=5"></script>
     <script src="net.js?v=5"></script>
+    <script src="feld.js?v=5"></script>
     <script src="spiele/plaetze.js?v=5"></script>
     <script src="spiele.js?v=5"></script>
     <script src="flug.js?v=5"></script>
     <script src="leute.js?v=5"></script>
+    <script src="spiele/rundtisch.js?v=5"></script>
     <script src="spiele/runde.js?v=5"></script>
     <script src="game.js?v=5"></script>
     <script>
@@ -1484,10 +1486,12 @@
           if (!window.makeBar) await add("bar.js");
           if (window.THREE && window.makePerson && window.makeBar) {
             if (!window.DFNet) await add("net.js");
+            if (!window.DFFeld) await add("feld.js");
             if (!window.DFPlaetze) await add("spiele/plaetze.js");
             if (!window.DFGames) await add("spiele.js");
             if (!window.DFFlug) await add("flug.js");
             if (!window.DFLeute) await add("leute.js");
+            if (!window.DFRundtisch) await add("spiele/rundtisch.js");
             for (const n of ["runde"]) if (!DFGames.get(n)) await add("spiele/" + n + ".js"); // weitere Spielarten hier ergänzen
             await add("game.js");
           }

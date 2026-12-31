@@ -21,10 +21,10 @@ window.DFPlaetze = (() => {
     COL.push("#" + f(0) + f(8) + f(4));
   }
   const GAESTE = ["Der Wirt", "Kalle", "Oma Gerda", "Jupp", "Rosi", "Tante Inge", "Uli", "Manni", "Der Postbote", "Hilde", "Schorsch", "Moni", "Pit", "Elke", "Der Neue", "Heinz"];
-  /* Runder Tisch: Platz 0 sitzt bei +z, die anderen der Reihe nach rundherum. Jeder braucht rund 66 cm Kante,
-     deshalb wächst der Tisch mit. w = Richtung nach außen, r = Abstand zur Mitte, q = nach rechts aus Sicht des Sitzenden. */
+  /* Runder Tisch: Platz 0 sitzt bei +z, die anderen der Reihe nach rundherum. Jeder braucht rund 66 Einheiten Kante,
+     und seine Felder müssen vorn neben die der Nachbarn passen, deshalb wächst der Tisch mit. w = Richtung nach außen, r = Abstand zur Mitte, q = nach rechts aus Sicht des Sitzenden. */
   const tisch = (n) => {
-    const R = Math.round(Math.max(86 + 4 * n, 10.5 * n + 32)),
+    const R = Math.round(Math.max(98 + 3.5 * n, 10.5 * n + 32, n > 2 ? 48 / (2 * Math.tan(Math.PI / n)) + 70 : 0)),
       w = (i) => (i / n) * Math.PI * 2;
     return {
       n,
