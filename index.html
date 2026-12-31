@@ -725,6 +725,39 @@
         background: #ffffff0f;
         box-shadow: inset 0 3px 0 var(--t);
       }
+      .wahl {
+        display: flex;
+        gap: 8px;
+        margin: 8px 0;
+      }
+      .wahl > * {
+        flex: 1 1 0;
+        min-width: 0;
+        margin: 0;
+      }
+      .wahl select {
+        appearance: none;
+        min-height: 44px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 12px;
+        background: #ffffff14;
+        color: inherit;
+        font: inherit;
+        font-size: 16px;
+        text-overflow: ellipsis;
+      }
+      .wahl select option,
+      .wahl select optgroup {
+        background: #1b120e;
+        color: #fbf3e4;
+      }
+      button.seat,
+      button.leut {
+        text-align: left;
+        font: inherit;
+        color: inherit;
+      }
       .seat {
         display: flex;
         flex-direction: column;
@@ -1629,6 +1662,11 @@
         />
       </div>
       </div>
+      <div id="gegner" hidden>
+        <div class="lab">Deine Gegner</div>
+        <div class="seg" id="gst"><button data-v="1">Mittel</button><button data-v="2">Gut</button><button data-v="3">Sehr gut</button><button data-v="4">Extrem</button></div>
+        <div class="wahl"><select id="g0" aria-label="Erster Gegner"></select><select id="g1" aria-label="Zweiter Gegner"></select></div>
+      </div>
       <button class="go" id="start" disabled>Bar wird geladen …</button>
       <button id="onb" class="alt2"><span id="onbt">Online mit Freunden spielen</span></button>
       <div class="foot">
@@ -1658,12 +1696,13 @@
         <div id="qr" hidden><svg role="img" aria-label="QR-Code zum Beitreten" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path fill="#1b120e" /></svg><p>Mit der Handykamera scannen und mitspielen</p></div>
         <input id="onurl" readonly hidden aria-label="Einladungslink" />
         <div id="onplus"><svg id="ontisch" viewBox="0 0 64 64" fill="none" aria-hidden="true"></svg><p aria-live="polite"><b id="onzahl">4</b> Spieler</p><button id="onn-" aria-label="Ein Spieler weniger">−</button><button id="onn+" aria-label="Ein Spieler mehr">+</button></div>
+        <div id="onbots" class="wahl" hidden><button class="alt2" id="onbot">🤖 Computer dazuholen</button><select id="onbst" aria-label="Stärke der Computer"><option value="0">Gemischt</option><option value="1">Mittel</option><option value="2">Gut</option><option value="3">Sehr gut</option><option value="4">Extrem gut</option></select></div>
         <div class="teams" id="onteams"><div style="--t: var(--a)"><b>Blau</b><div id="on0"></div></div><div style="--t: var(--b)"><b>Rot</b><div id="on1"></div></div></div>
         <div id="onleute" hidden></div>
         <div class="lab" id="onpick" role="status"></div>
         <div id="ongames"></div>
         <p id="onkurz" aria-live="polite"></p>
-        <div class="foot"><button id="onrules">So geht's</button><button id="onset">Schwierigkeit und Extras</button><button id="onend">Spiel beenden</button></div>
+        <div class="foot"><button id="onrules">So geht's</button><button id="onset">Zielhilfe und Extras</button><button id="onend">Spiel beenden</button></div>
         <p id="oninfo" role="status"></p>
         <button class="go" id="onstart">Spiel starten</button>
       </div>
@@ -1674,9 +1713,9 @@
       </div>
       <div id="pgopt" hidden>
       <div class="head"><button data-back aria-label="Zurück"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 4-7 7 7 7" /></svg></button><h2>Einstellungen</h2></div>
-      <p id="later" hidden>Schwierigkeit und Extras gelten ab dem nächsten Spiel.</p>
-      <div class="lab">Schwierigkeit</div>
-      <div class="seg" id="lvl"><button data-v="0">Locker</button><button data-v="1">Schwer</button><button data-v="2">Profi</button></div>
+      <p id="later" hidden>Zielhilfe und Extras gelten ab dem nächsten Spiel.</p>
+      <div class="lab">Zielhilfe: gepunktete Linie beim Zielen</div>
+      <div class="seg" id="lvl"><button data-v="0">Lang</button><button data-v="1">Kurz</button><button data-v="2">Aus</button></div>
       <div class="lab">Extras: Hindernisse und Überraschungen der Bar</div>
       <div class="seg" id="extras"><button data-v="0">Aus</button><button data-v="1">An</button></div>
       <div class="lab">Ton</div>

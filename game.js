@@ -10,14 +10,15 @@
     GR = 1635,
     MAXD = 300,
     COL = ["#2f6fe0", "#c92f45"];
-  let S = { mode: 1, lvl: 1, extras: false, names: ["Alex", "Ben", "Chris", "Dana"], sound: true };
+  let S = { mode: 1, lvl: 1, geg: ["rosi", "jupp"], extras: false, names: ["Alex", "Ben", "Chris", "Dana"], sound: true };
   try {
     Object.assign(S, JSON.parse(localStorage.getItem("deckelflug") || "{}"));
     if (!Array.isArray(S.names) || S.names.length != 4) S.names = ["Alex", "Ben", "Chris", "Dana"];
     // Frühere Fassungen kannten 1 bis 3 Flaschen, jetzt sind es immer zwei
     delete S.num;
     if (![0, 1, 2, 3].includes(S.mode)) S.mode = 1;
-    if (![0, 1, 2].includes(S.lvl)) S.lvl = 1;
+    if (![0, 1, 2].includes(S.lvl)) S.lvl = 1; // Zielhilfe: 0 lang, 1 kurz, 2 aus
+    if (!Array.isArray(S.geg) || S.geg.length != 2 || S.geg[0] == S.geg[1] || !S.geg.every((b) => DFBots.LISTE.some((q) => q.key == b))) S.geg = ["rosi", "jupp"];
     S.extras = !!S.extras;
   } catch (e) {}
   const save = () => {
@@ -241,9 +242,13 @@
   };
 
   /* Spielablauf */
-  const stufe = () => (demo ? 1 : S.lvl); // Stärke des Computers
-  const duo = (k) => !demo && (S.mode == 2 || (S.mode == 3 && !k) || (S.mode == 4 && !!k)), // Team k hat zwei Spieler
-    tn = (k) => (duo(k) ? S.names[k] + " + " + S.names[k + 2] : S.mode == 0 && k ? "Computer" : S.names[k]);
+  const duo = (k) => !demo && (S.mode == 2 || (S.mode == 3 && !k) || ((S.mode == 4 || S.mode == 0) && !!k)), // Team k hat zwei Spieler. Solo sitzen gegenüber zwei Computer
+    // Wer auf Platz i = Team + 2 * Spieler sitzt: Eintrag wie in bots.js, null = ein Mensch an diesem Handy
+    wer = (i) => (net && net.run ? net.players.find((p) => p.id == net.seats[i]) : S.mode == 0 && i & 1 ? { bot: S.geg[i >> 1] } : null) || null,
+    nam = (i) => (wer(i)?.bot ? wer(i).name || DFBots.von(wer(i)).name : S.names[i]),
+    ki = (i) => probe?.[i & 1] || DFBots.von(demo ? { bot: true, name: "", st: 2 } : wer(i)), // so spielt der Computer auf Platz i; für ausgefallene Menschen Stufe Mittel
+    tn = (k) => (duo(k) ? nam(k) + " + " + nam(k + 2) : nam(k));
+  let probe = null; // nur für tools/sim.js: feste Computer je Team
   /* Der Stand G ist reines JSON und online für alle gleich.
      akt = Abschnitt: karten, ziel, wertung, joker, verteilen, trinken, ende. nr zählt jeden Abschnitt.
      r = Stand der Regeln (regeln.js), dran = wer gerade schnippt, w = Wertung der Runde.
@@ -252,7 +257,7 @@
     isAI = () => demo || (net && net.run ? gone() && !far() : S.mode == 0 && team() == 1);
   const who = () => {
     if (net && net.run && G.akt != "ziel" && G.akt != "karten") return (net.players.find((p) => p.id == boss()) || {}).name || "den Gastgeber";
-    return duo(team()) ? S.names[team() + 2 * G.dran.spieler] : tn(team());
+    return nam(team() + (duo(team()) ? 2 * G.dran.spieler : 0));
   };
   function table(ev) {
     if (!S.extras || demo) return [];
@@ -365,7 +370,7 @@
   function newGame() {
     demoAus();
     const nr = G ? G.nr : 0;
-    G = { nr, r: DFRegeln.neu({ start: 0, spieler: [0, 1].map((k) => (duo(k) ? 2 : 1)) }), dran: { team: 0, spieler: 0, ecke: 0, korken: [], rest: 0 }, obs: [], ev: "", seen: [], wer: naechste };
+    G = { nr, r: DFRegeln.neu({ start: 0, spieler: [0, 1].map((k) => (duo(k) ? 2 : 1)) }), dran: { team: 0, spieler: 0, ecke: 0, korken: [], rest: 0 }, obs: [], ev: "", seen: [], wer: sitzplan() };
     besetze();
     vormerken();
     fresh();
@@ -418,7 +423,7 @@
     else if (neu && n.rest > 1) toast(n.rest == 2 ? "Zwei Korken in der Ecke!" : n.rest + " Korken in der Ecke!", (net ? who() + " darf" : "Du darfst") + " sie alle schnippen. Antippen wählt aus.");
     else if (G.wind1) toast(G.r.schuss ? "Es zieht!" : EV.zug[0], "Der Korken driftet nach " + (G.wind * sgn(n.team) > 0 ? "rechts" : "links") + ".");
   }
-  const spieler = (z) => (duo(z.team) ? S.names[z.team + 2 * z.spieler] : tn(z.team)),
+  const spieler = (z) => nam(z.team + (duo(z.team) ? 2 * z.spieler : 0)),
     aussetzen = (l) => toast(l.length > 1 ? "Ecken leer!" : "Ecke leer!", [...new Set(l.map(spieler))].join(" und ") + (new Set(l.map(spieler)).size > 1 ? " setzen" : " setzt") + " aus.");
   // Zielen vorbereiten: gilt für alle, auch für die, die nur zusehen
   function richte() {
@@ -517,7 +522,7 @@
     $("say").lastChild.textContent = placing
       ? "Korken in deiner Ecke verschieben"
       : isAI()
-        ? "Computer zielt"
+        ? DFBots.ZEICHEN + " " + w + " zielt"
         : pass
           ? "Handy an " + w
           : (net && !far() ? "Du" : w) + (G.r.runde + G.r.schuss ? (net && !far() ? " bist" : " ist") + " dran" : net && !far() ? " fängst an" : " fängt an");
@@ -784,7 +789,7 @@
       const warten = net && net.run ? [...new Set(net.seats)].filter((id) => live(id) && !G.ok[id]).length : !demo && !G.ok.hier;
       if (z < 1.4 || (warten && z < frist())) return;
       // Beide entscheiden mit demselben Wissen, gespielt wird danach
-      const will = [0, 1].map((k) => (kiTeam(k) ? DFRegeln.kiJoker(G.r, G.w, k, [2, 4, 4][stufe()]) : G.jok[k]));
+      const will = [0, 1].map((k) => (kiTeam(k) ? DFRegeln.kiJoker(G.r, G.w, k, Math.max(ki(k).stufe, ki(k + 2).stufe) > 1 ? 4 : 2) : G.jok[k]));
       if (!will[0] && !will[1]) return verteilen();
       let r = G.r,
         w = G.w;
@@ -1388,11 +1393,16 @@ th.length > 1
   }
 
   /* Computer: probiert Schüsse im Kopf mit der echten Physik durch, dann zittert die Hand je nach Stärke. */
+  // Wer da spielt, Zielfehler und Vorlieben stehen in bots.js, hier nur, wie viel er sich überlegt.
+  // n Ideen, davon die besten top je rep-mal mit zittriger Hand, comp gleicht das Schwanken aus, z = Ziel auf der Matte
   const AI = [
-      { n: 9, top: 1, rep: 1, a: 0.075, p: 0.13, comp: 0.2, z: 58 }, // Locker: zielt grob in die Mitte der Felder
-      { n: 30, top: 4, rep: 3, a: 0.05, p: 0.09, comp: 0.5, z: 68 }, // Schwer: Kurven, räumt Korken von der eigenen Seite
-      { n: 64, top: 7, rep: 5, a: 0.034, p: 0.06, comp: 0.8, z: 72 }, // Profi: dazu Theke und Korken, die noch in den Ecken warten
+      null,
+      { n: 24, top: 3, rep: 2, comp: 0.4, z: 64 },
+      { n: 34, top: 4, rep: 3, comp: 0.6, z: 68 },
+      { n: 52, top: 6, rep: 4, comp: 0.8, z: 72 },
+      { n: 72, top: 8, rep: 5, comp: 0.95, z: 73 },
     ],
+    ich = () => ki(team() + (duo(team()) ? 2 * G.dran.spieler : 0)),
     gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.2832 * Math.random()),
     // Plätze im eigenen Eckfeld, von denen aus man an der eigenen Flasche vorbei einen Korken trifft
     lanes = (e, c) => {
@@ -1421,12 +1431,14 @@ th.length > 1
       return o;
     };
   // Was ist die Lage für Team k wert? In Schlücken: Felder, Theke, Sieg und wer noch wie oft schnippen darf
-  function lage(k, H) {
+  // th = darf er absichtlich auf die Theke? Sonst zählt sie ihm nur wie Feld 3
+  function lage(k, H, th = true) {
     const w = DFRegeln.werte(H, korken(), DFFeld.wert),
       voll = 2 * H.schluck,
       gut = (q) => {
-        const r = w.theke[q] && !H.zusatz ? voll : DFRegeln.rest(H, q), // Theke auf Seite q: Team q fängt von vorn an
-          n = w.felder[q];
+        const nurDrei = !th && q != k,
+          r = w.theke[q] && !H.zusatz && !nurDrei ? voll : DFRegeln.rest(H, q), // Theke auf Seite q: Team q fängt von vorn an
+          n = w.felder[q] + (!th && q == k && !H.zusatz ? 3 * w.theke[1 - q] : 0);
         return H.zusatz ? n + 4 * w.theke[1 - q] : Math.min(n, r) - (r - DFRegeln.rest(H, q)) * 0.7 + (n >= r ? 6 : 0);
       },
       noch = [0, 0];
@@ -1463,7 +1475,7 @@ th.length > 1
         t += dt;
         if (!step(dt)) break;
       }
-      v = lage(k, H);
+      v = lage(k, H, !plan || plan.th) + (q.raus || 0);
       if (c.st == "go" && onMat(c)) v += 0.4 - Math.min(0.4, Math.hypot(c.x, c.z + sgn(k) * 72) / 250); // lieber knapp als weit weg
     } finally {
       caps.forEach((o, i) => Object.assign(o, keep[i]));
@@ -1480,24 +1492,26 @@ th.length > 1
   function ideas() {
     const k = team(),
       s = sgn(k),
-      L = AI[stufe()],
+      b = ich(),
+      st = b.stufe,
+      L = AI[st],
       list = [],
       wet = G.ev == "nass" ? 0.62 : 1,
       gl = G.obs.find((o) => o.k == "glas");
     for (const nr of G.dran.korken) {
       const c = caps[nr],
         // räumen, was auf der eigenen Seite für die anderen zählt; Profi auch Korken, die drüben noch warten
-        ziele = stufe() ? caps.filter((o) => o != c && o.st == "go" && !o.cup && (liegt(o)?.seite == k || (stufe() > 1 && o.k != k && DFFeld.ecke(o.x, o.z, W.R)?.seite == 1 - k))) : [],
+        ziele = st > 1 || b.stil == "raus" ? caps.filter((o) => o != c && o.st == "go" && !o.cup && (liegt(o)?.seite == k || (st > 2 && o.k != k && DFFeld.ecke(o.x, o.z, W.R)?.seite == 1 - k))) : [],
         teil = [];
-      for (const e of ziele) for (const b of lanes(e, c)) for (const f of liegt(e) ? (stufe() > 1 ? [0.4, 0.65, 0.9] : [0.6, 0.85]) : [0.95]) teil.push({ ...b, nr, p: f, sx: 0, sy: f > 0.5 ? -0.8 : 0 });
+      for (const e of ziele) for (const l of lanes(e, c)) for (const f of liegt(e) ? (st > 2 ? [0.4, 0.65, 0.9] : [0.6, 0.85]) : [0.95]) teil.push({ ...l, nr, p: f, sx: 0, sy: f > 0.5 ? -0.8 : 0, raus: b.gewicht.raus - 0.3 });
       const n = Math.min(teil.length, L.n) * 0.6 + L.n / G.dran.korken.length;
       if (teil.length > L.n * 0.8) teil.sort(() => Math.random() - 0.5).splice((L.n * 0.8) | 0);
       for (let i = 0; teil.length < n; i++) {
-        const theke = stufe() > 1 && i % 5 == 4,
+        const theke = plan.th && i % 3 == 2,
           X = gauss() * (theke ? 1 : 5),
-          Z = -s * (theke ? W.GZ : L.z + gauss() * (stufe() ? 5 : 9)),
-          sx = stufe() && i % 3 == 1 ? (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6) : 0,
-          hop = stufe() && gl && i % 7 == 6 ? 0.95 : 0,
+          Z = -s * (theke ? W.GZ : L.z + gauss() * (st > 1 ? 5 : 8)),
+          sx = st > 1 && i % 3 == 1 ? (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6) : 0,
+          hop = st > 1 && gl && i % 7 == 6 ? 0.95 : 0,
           f = 0.94 + Math.random() * 0.14;
         teil.push({
           nr,
@@ -1515,8 +1529,9 @@ th.length > 1
   }
   // Wird in jedem Bild aufgerufen, solange der Computer dran ist: denken, Ecke wählen, zielen, ziehen, loslassen
   function ai() {
-    const L = AI[stufe()] || AI[1];
-    if (!plan) plan = { list: ideas(), i: 0, done: [], a0: A, until: Math.max(aiT, t + 0.5) };
+    const b = ich(),
+      L = AI[b.stufe];
+    if (!plan) (plan = { th: DFBots.aufTheke(b, Math.random) }), Object.assign(plan, { list: ideas(), i: 0, done: [], a0: A, until: Math.max(aiT, t + 0.5) });
     const q = plan;
     if (!q.best) {
       for (let n = 0; n < 2; n++) {
@@ -1530,10 +1545,11 @@ th.length > 1
           const c = q.done.find((d) => d.n < L.rep);
           if (!c) {
             q.done.forEach((d) => (d.v /= d.n + 0.5));
-            q.best = q.done.sort((a, b) => b.v - a.v)[0].c;
+            q.best = DFBots.waehle(b, q.done.map((d) => ({ n: d.v, c: d.c })), Math.random).c;
             const dim = G.ev == "dunkel" || G.ev == "dreh" ? 1.3 : 1; // auch der Computer sieht im Dunkeln schlechter
-            q.fa = q.best.a + gauss() * L.a * dim;
-            q.fp = clamp(q.best.p * (1 + gauss() * L.p), 0.08, 1);
+            const f = DFBots.fehler(b, 0, q.best.p, Math.random);
+            q.fa = q.best.a + f[0] * dim;
+            q.fp = clamp(f[1], 0.08, 1);
             q.len = 0.75 + Math.random() * 0.35;
             cur = caps[q.best.nr];
             if (Math.hypot(q.best.x - cur.x, q.best.z - cur.z) > 0.5) move(cur, q.best.x, q.best.z);
@@ -1541,7 +1557,7 @@ th.length > 1
             return;
           }
           c.n++;
-          c.v += imagine(c.c, gauss() * L.a, gauss() * L.p);
+          c.v += imagine(c.c, DFBots.normal(Math.random) * b.winkel, DFBots.normal(Math.random) * b.kraft);
         }
       }
       return;
@@ -2525,13 +2541,17 @@ th.length > 1
       $("p3").hidden = S.mode != 2;
       $("p1").classList.toggle("solo", S.mode == 3);
       $("p1").hidden = S.mode == 0;
+      $("gegner").hidden = S.mode != 0;
+      [0, 1].forEach((i) => ($("g" + i).value = S.geg[i]));
+      const gst = S.geg.map((b) => DFBots.von({ bot: b }).stufe);
+      document.querySelectorAll("#gst button").forEach((b) => b.setAttribute("aria-pressed", gst.every((q) => q == +b.dataset.v)));
       $("p0").classList.toggle("solo", S.mode == 0);
       const run = !!G && !demo && (!G.over || !!(net && net.run));
       $("start").hidden = !!(net && net.run) || !$("err").hidden;
       $("resume").hidden = $("later").hidden = !run;
       $("setup").classList.toggle("paused", run);
       if (men.length) $("start").textContent = run ? "Neues Spiel" : "Spielen";
-      $("optt").textContent = [["Locker", "Schwer", "Profi"][S.lvl], S.extras ? "Extras an" : "", S.sound ? "" : "Ton aus"].filter(Boolean).join(", ");
+      $("optt").textContent = ["Zielhilfe " + ["lang", "kurz", "aus"][S.lvl], S.extras ? "Extras an" : "", S.sound ? "" : "Ton aus"].filter(Boolean).join(", ");
       S.names.forEach((n, i) => ($("p" + i).value = n));
     },
     names = () => (net ? S.names : S.names = S.names.map((n, i) => $("p" + i).value.trim() || "Spieler " + (i + 1)));
@@ -2546,6 +2566,30 @@ th.length > 1
         else save();
       }
     };
+  // Solo: zwei Computer aussuchen, einzeln oder zwei zufällige einer Stärke
+  const geg = (l) => {
+    names();
+    S.geg = l;
+    form();
+    if (!net) save();
+    if (leib.length && !sparsam) l.map((b) => DFBots.von({ bot: b }).figur[0]).forEach((n) => GAST.includes(n) && gast(n));
+  };
+  [0, 1].forEach((i) => {
+    const e = $("g" + i);
+    e.append(
+      ...[1, 2, 3, 4].map((st) => {
+        const g = document.createElement("optgroup");
+        g.label = DFBots.STUFEN[st].wort;
+        g.append(...DFBots.LISTE.filter((b) => b.st == st).map((b) => new Option(b.name + ", " + b.bei, b.key)));
+        return g;
+      }),
+    );
+    e.onchange = () => geg(S.geg[1 - i] == e.value ? [S.geg[1], S.geg[0]] : S.geg.map((b, j) => (j == i ? e.value : b)));
+  });
+  $("gst").onclick = (e) => {
+    const b = e.target.closest("button");
+    if (b) geg(DFBots.fuelle(2, { stufe: +b.dataset.v, zufall: Math.random }).map((q) => q.bot));
+  };
   $("sound").onclick = (e) => {
     const b = e.target.closest("button");
     if (b) {
@@ -2745,7 +2789,8 @@ th.length > 1
       if (id != myId && (net.players.find((q) => q.id != id && live(q.id)) || {}).id == myId) {
         const p = net.players.find((q) => q.id == id);
         if (p) p.name = m.name;
-        else if (net.players.length < DFPlaetze.MAX) {
+        else if (net.players.filter((q) => !q.bot).length < DFPlaetze.MAX) {
+          if (!locked()) raeumen(1);
           // Neue sind gleich an der Reihe, aber nicht vor allen anderen. Läuft gerade etwas, schauen sie so lange zu.
           net.players.push({ id, name: m.name, k: count(0) > count(1) ? 1 : 0, z: Math.min(...net.players.map((q) => q.z || 0)) });
           if (net.players.length > net.N) zahl(net.players.length);
@@ -2850,6 +2895,26 @@ th.length > 1
     net.N = clamp(n, mind(), DFPlaetze.MAX);
     if (v <= 4 && net.N > 4 && !locked() && net.g == DFGames.list[0].id) net.g = "runde";
   }
+  /* Computer in der Lobby: normale Einträge der Spielerliste mit bot und st, siehe bots.js. Kommt ein Mensch und es ist voll, macht einer Platz. */
+  const voll = () => {
+      const D = DFGames.get(net.g);
+      return D.tisch ? DFPlaetze.MAX : D.max || 4;
+    },
+    botWeg = (id) => (net.players = net.players.filter((p) => p.id != id)),
+    raeumen = (neu = 0) => {
+      const D = DFGames.get(net.g),
+        max = D.tisch ? net.N : D.max || 4;
+      for (let b; net.players.length + neu > max && (b = [...net.players].reverse().find((p) => p.bot)); ) botWeg(b.id);
+      if (!D.tisch && net.players.length <= max) net.N = Math.min(net.N, Math.max(max, mind()));
+    };
+  function botDazu() {
+    if (!amHost() || locked() || net.players.length >= voll()) return;
+    const [b] = DFBots.fuelle(1, { stufe: +$("onbst").value || undefined, vergeben: net.players, zufall: Math.random });
+    net.players.push({ ...b, k: count(0) > count(1) ? 1 : 0, z: Math.min(...net.players.map((q) => q.z || 0)) });
+    if (net.players.length > net.N) zahl(net.players.length);
+    snd.tick(1);
+    lobbySend();
+  }
   const rejoin = () => {
     if (R) R.nap();
     net.players.forEach((p) => net.last[p.id] && (net.last[p.id] = Date.now()));
@@ -2872,7 +2937,7 @@ th.length > 1
       net.on = on;
       if (net.run && G) hud();
           }
-    const old = (p) => p.id != myId && Date.now() - (net.last[p.id] || net.t) > 90000;
+    const old = (p) => p.id != myId && !p.bot && Date.now() - (net.last[p.id] || net.t) > 90000;
     if (!locked() && h == myId && net.players.some(old)) {
       net.players = net.players.filter((p) => !old(p));
       lobbySend();
@@ -3049,6 +3114,7 @@ th.length > 1
   function heim() {
     spielZu();
     if (net.run) (net.run = false), leer();
+    if (amHost()) raeumen(), lobbySend();
     lobbyShow();
   }
   function lobbyShow() {
@@ -3112,6 +3178,7 @@ th.length > 1
             if (!amHost() || locked()) return;
             net.g = d.id;
             zahl(net.N);
+            raeumen();
             lobbySend();
             snd.tick(1);
           };
@@ -3164,9 +3231,10 @@ th.length > 1
       e.replaceChildren(
         ...Array.from({ length: Math.max(2, count(k) + (count(k) < platz() ? 1 : 0)) }, (_, i) => {
           const p = net.players.filter((q) => q.k == k)[i],
-            b = document.createElement(p ? "div" : "button");
-          b.className = "seat" + (p ? (live(p.id) ? "" : " off") : " free");
-          if (p) {
+            b = document.createElement(p && !p.bot ? "div" : "button");
+          b.className = "seat" + (p ? (live(p.id) || p.bot ? "" : " off") : " free");
+          if (p && p.bot) botKnopf(b, p, h);
+          else if (p) {
             b.textContent = p.name;
             const s = document.createElement("small");
             s.textContent = [p.id == myId && "du", p.id == h && "Gastgeber", !live(p.id) && "offline"].filter(Boolean).join(", ");
@@ -3195,20 +3263,39 @@ th.length > 1
           : D.tisch && net.N > n
             ? `${n} von ${net.N} sind da. Die freien Plätze spielt der Computer.`
             : n + " Spieler sind dabei."
-      : n < 2 ? "Schick den Link an deine Freunde. Los geht es ab zwei Spielern." : !ok ? "In jedem Team muss jemand sitzen." : `${Math.max(count(0), count(1))} gegen ${Math.min(count(0), count(1))}, ${["Locker", "Schwer", "Profi"][S.lvl]}${S.extras ? ", mit Extras" : ""}`;
+      : n < 2 ? "Schick den Link an deine Freunde. Oder hol dir Computer an den Tisch." : !ok ? "In jedem Team muss jemand sitzen." : `${Math.max(count(0), count(1))} gegen ${Math.min(count(0), count(1))}, Zielhilfe ${["lang", "kurz", "aus"][S.lvl]}${S.extras ? ", mit Extras" : ""}`;
     if (n > max) $("oninfo").textContent = `Hier spielen ${max} gleichzeitig. ${n - max == 1 ? "Einer schaut" : n - max + " schauen"} zu, nach jeder Partie wird durchgewechselt.`;
+    $("onbots").hidden = h != myId || locked();
+    $("onbot").disabled = n >= voll();
     $("onset").hidden = h != myId || auf || !deckel;
     $("onend").hidden = h != myId || !auf;
     $("onstart").disabled = !auf && (h != myId || !ok || !men.length);
     $("onstart").textContent = auf ? "Weiterspielen" : !men.length ? "Bar wird geladen …" : h == myId ? "Spiel starten" : "Warte auf den Gastgeber";
     if (R && R.over) endBtn();
   }
+  // Computer auf seinem Platz: Der Gastgeber tippt ihn an, dann geht er
+  function botKnopf(b, p, h) {
+    const s = document.createElement("small"),
+      darf = h == myId && !locked(),
+      q = DFBots.von(p);
+    b.textContent = DFBots.ZEICHEN + " " + p.name;
+    s.textContent = q.wort + (darf ? " ✕" : "");
+    b.append(s);
+    b.disabled = !darf;
+    b.setAttribute("aria-label", `${p.name}, Computer, ${q.wort}${darf ? ", entfernen" : ""}`);
+    b.onclick = () => {
+      if (!amHost() || locked()) return;
+      botWeg(p.id);
+      lobbySend();
+    };
+  }
+  $("onbot").onclick = botDazu;
   // Spielerzahl, Tischbild und (ohne Teams) die Leute mit ihren Farben
   let plk = "";
   function plaetze(D, h) {
     const N = net.N,
       ich = h == myId && !locked(),
-      k = JSON.stringify([N, D.id, h, ich, net.players.map((p) => [p.id, p.name, live(p.id)])]);
+      k = JSON.stringify([N, D.id, h, ich, net.players.map((p) => [p.id, p.name, live(p.id), p.st])]);
     if (k == plk) return;
     plk = k;
     $("onn-").disabled = !ich || N <= Math.max(mind(), D.tisch ? 2 : net.players.length);
@@ -3226,9 +3313,10 @@ th.length > 1
       }).join("");
     $("onleute").replaceChildren(
       ...net.players.map((p, i) => {
-        const e = document.createElement("div");
-        e.className = "leut" + (live(p.id) ? "" : " off");
+        const e = document.createElement(p.bot ? "button" : "div");
+        e.className = "leut" + (live(p.id) || p.bot ? "" : " off");
         e.style.setProperty("--t", DFPlaetze.COL[i]);
+        if (p.bot) return botKnopf(e, p, h), e;
         e.textContent = p.name;
         const s = document.createElement("small");
         s.textContent = [p.id == myId && "du", p.id == h && "Gastgeber", !live(p.id) && "offline"].filter(Boolean).join(", ");
@@ -3306,12 +3394,13 @@ th.length > 1
   $("onstart").onclick = () => (R || net.run ? weiter() : los());
   function los() {
     if (!amHost() || !men.length) return;
+    raeumen();
     const D = DFGames.get(net.g);
     if (D.create) {
-      const da = net.players.filter((p) => live(p.id)), // wer offline ist, bekommt keinen Platz, solange andere warten
+      const da = net.players.filter((p) => live(p.id) || p.bot), // wer offline ist, bekommt keinen Platz, solange andere warten
         wer = DFPlaetze.wahl(da.length > 1 ? da : net.players, D.tisch ? net.N : D.max, D.teams ? D.max / 2 : undefined),
-        l = wer.map(({ id, name, k }) => ({ id, name, k })),
-        pl = D.tisch ? DFPlaetze.auffuellen(l, Math.max(net.N, mind())) : l,
+        l = wer.map(({ id, name, k, bot, st }) => ({ id, name, k, bot, st })),
+        pl = D.tisch ? DFPlaetze.auffuellen(l, Math.max(net.N, mind()), +$("onbst").value || undefined) : l,
         r = DFNet.id();
       wer.forEach((p) => (p.z = (p.z || 0) + 1));
       say({ m: "start", g: D.id, pl, r });
@@ -3320,7 +3409,7 @@ th.length > 1
     }
     if (!count(0) || !count(1)) return;
     spielZu();
-    const da = net.players.filter((p) => live(p.id)), // wer offline ist, bekommt keinen Platz, solange andere warten
+    const da = net.players.filter((p) => live(p.id) || p.bot), // wer offline ist, bekommt keinen Platz, solange andere warten
       wer = DFPlaetze.wahl(da.some((p) => !p.k) && da.some((p) => p.k) && net.players.length > 4 ? da : net.players, 4, 2),
       a = wer.filter((p) => p.k == 0),
       b = wer.filter((p) => p.k == 1);
@@ -3369,18 +3458,33 @@ th.length > 1
     naechste[erst ? 3 : (a ^ 2) + 1] = zieh();
     if (leib.length) naechste.forEach((n) => GAST.includes(n) && gast(n));
   }
+  // Wer im neuen Spiel wo sitzt: Computer sehen immer gleich aus („gerda#8d6a48“ = Gerda mit anderer Haarfarbe), die übrigen Plätze bekommen andere Gesichter
+  const kopf = (n) => (typeof n == "string" ? n.split("#")[0] : n),
+    gesicht = (b) => (b.figur ? b.figur[0] + (b.figur[1] || "") : null);
+  function sitzplan() {
+    if (demo) return naechste;
+    const l = [0, 1, 2, 3].map((i) => (wer(duo(i & 1) ? i : i & 1)?.bot ? gesicht(ki(duo(i & 1) ? i : i & 1)) : null)).map((g) => (g === "0" || g === "1" ? +g : g)),
+      da = l.filter((g) => g != null).map(kopf);
+    if (!da.length) return naechste;
+    return l.map((g, i) => {
+      if (g != null) return g;
+      const n = !da.includes(naechste[i]) ? naechste[i] : [...naechste, ...GAST].find((q) => !da.includes(q) && (leib[q] || GAST.includes(q)));
+      da.push(n);
+      return n;
+    });
+  }
   // Setzt die richtigen Leute an den Tisch. nach = gerade fertig geladen: dann nur tauschen, solange noch keiner spielt
   function besetze(nach) {
     if (!men.length || (nach && G && $("setup").hidden && G.akt != "karten")) return;
     ((G && G.wer) || naechste).forEach((n, k) => {
       const alt = men[k];
-      if (!leib[n]) {
-        if (GAST.includes(n) && !sparsam) gast(n);
+      if (!leib[kopf(n)]) {
+        if (GAST.includes(kopf(n)) && !sparsam) gast(kopf(n));
         if (alt || !G) return;
         n = k == 2 ? 1 : 0; // Partie läuft schon: vertreten, bis der Gast geladen ist
       }
       if (alt && alt.wer === n) return;
-      const m = (sitzt[k][n] = sitzt[k][n] || makePerson(T, leib[n], n === 1 ? 1 : 0, bar.texImg, n === k ? {} : { farbe: DFPlaetze.COL[k & 1], sparsam: HANDY }));
+      const m = (sitzt[k][n] = sitzt[k][n] || makePerson(T, leib[kopf(n)], n === 1 ? 1 : 0, bar.texImg, n === k ? {} : { farbe: DFPlaetze.COL[k & 1], sparsam: HANDY, haar: kopf(n) === n ? null : n.slice(n.indexOf("#")) }));
       m.wer = n;
       m.g.position.set(seitX(k), -125, sgn(k) * 151);
       m.g.rotation.y = k & 1 ? 0 : Math.PI;

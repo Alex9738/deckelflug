@@ -16,9 +16,10 @@ const box = {
   makeBar: () => ({ FL: -125, leser() {}, setQ() {}, puff() {}, mood() {}, blobs: [], sn: { add() {}, remove() {} }, cam: new T.PerspectiveCamera(), rd: { setPixelRatio() {}, setSize() {}, render() {} }, bottle: obj, cap: obj, og: {}, dots: [], raum: async () => ({}) }),
   makePerson: () => ({ st: {}, g: { position: new T.Vector3(), rotation: {}, traverse() {} } }), fetch: async () => ({ ok: true, json: async () => ({}) }),
 };
+box.Option = function () {}; // Auswahllisten im Menü
 box.window = box;
 vm.createContext(box);
-for (const n of ["feld", "regeln", "spiele/plaetze"]) {
+for (const n of ["feld", "regeln", "bots", "spiele/plaetze"]) {
   let q = fs.readFileSync(`${root}/${n}.js`, "utf8");
   if (process.env.DF_T) q = q.replace(/THEKE_T: [\d.]+/, "THEKE_T: " + +process.env.DF_T); // andere Tiefe der Theke ausprobieren
   vm.runInContext(q, box);

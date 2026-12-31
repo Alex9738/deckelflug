@@ -145,7 +145,9 @@ window.SIM = (() => {
   // Ganze Partie. A0, B0 = Spielermodell oder "ki"; lvl = Stärke des Computers
   function match(A0, B0, lvl = 1, mode = 1, extras = false) {
     S.mode = mode;
-    S.lvl = lvl;
+    S.lvl = 1;
+    // lvl = 1 bis 4 oder je Team ein Name aus bots.js
+    probe = [0, 1].map((k) => { const l = [].concat(lvl), q = l[k] ?? l[0]; return DFBots.von(typeof q == "string" ? { bot: q } : { bot: true, name: "", st: q }); });
     S.extras = extras;
     const A = [A0, B0],
       o = { r: 0, w: 0, schuss: 0, theke: 0, joker: 0, zusatz: 0, raus: 0, aus: 0, wende: 0, T: 0, ok: 0, f: [0, 0, 0, 0, 0] };
