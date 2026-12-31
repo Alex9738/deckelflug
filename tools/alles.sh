@@ -8,6 +8,7 @@ run regeln node tools/regeln_test.js
 run feld node tools/feld_test.js
 run tisch node tools/rundtisch_test.js
 run raus node tools/letzter_test.js
+run bots node tools/bots_test.js
 run knoten node tools/node.js "SIM.series('mit','ki',1,8,2)"
 run rauch $PY tools/smoke.py
 run start $PY tools/start.py
@@ -22,6 +23,7 @@ wait
 run runde8 $PY tools/partie.py runde 8 45 20
 run handy $PY tools/handy.py
 run viele $PY tools/viele.py
+run botlobby $PY tools/bots_lobby.py
 run zuruf $PY tools/zuruf.py
 wait
 run letzter4 $PY tools/partie.py letzter 4

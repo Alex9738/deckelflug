@@ -6,7 +6,12 @@ def ok(b,t):
     print('gut   ' if b else 'FEHLER',t)
     if not b:sys.exit(1)
 with Game(w=390,h=800) as g:
-    g.step(1);ok(g.js('demo&&G.akt=="ziel"&&caps.length>0'),'Partie läuft gleich nach dem Laden')
+    # beginnt, sobald alle vier Leute samt Bildern da sind, spätestens nach 5 Sekunden
+    for _ in range(8):
+        g.step(1);g.p.wait_for_timeout(100)
+        if g.js('demo&&G.akt=="ziel"&&caps.length>0'):break
+    else:ok(False,'Partie läuft gleich nach dem Laden')
+    ok(True,'Partie läuft gleich nach dem Laden')
     g.shot(OUT+'/start.png')
     # Köpfe beider Spieler liegen im freien Teil über dem Fenster
     for _ in range(6):
