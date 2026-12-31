@@ -426,10 +426,7 @@
     if (!demo && ((shot && shot.k != k) || !shot)) trans = { t, from: bar.cam.position.clone(), look: look.clone(), s: sgn(k) };
     shot = null;
     if (men.some((m) => /cheer|sad/.test(m.st.mood) && t - m.st.since < 1)); // Reaktion auf den letzten Schuss läuft noch
-    else if (Math.random() < 0.35 && men[1 - k]) {
-      men[1 - k].st.mood = "drink";
-      men[1 - k].st.since = t;
-    } else if (men[1 - k]) men[1 - k].st.mood = "idle";
+    else if (men[1 - k]) men[1 - k].st.mood = "idle";
     phase = "aim";
     aiT = t + 2.1;
     plan = null;
@@ -759,7 +756,7 @@
     snd.win();
     akt("ende", { over: 1 });
   }
-  const DAUER = (a) => (a.art == "theke" ? 3.4 : 2.7);
+  const DAUER = (a) => (a.art == "theke" ? 4.7 : 3.4); // Greifen, trinken und abstellen dauert 3,3 Sekunden
   // Läuft in jedem Bild. Alle zeigen den Abschnitt, weiter schaltet nur, wer rechnet.
   function schritt() {
     if (demo && G.akt == "ende" && t - aktT > 6) return demoAn();
@@ -1996,40 +1993,33 @@ th.length > 1
           see = opp && opp.mouth().addScaledVector(up, 7);
           fc = [0.1, 0.08, 0.45, 0, 0.8 * z, 0, 0, 0.15];
         }
-      } else {
-        // Flasche in der Hand, bei "drink" zum Mund
-        const u0 = act == "drink" ? clamp(((tt - 0.3 - k * 0.25) % 5) / 0.9, 0, 1) - clamp((((tt - 0.3 - k * 0.25) % 5) - 3) / 0.9, 0, 1) : 0,
-          e = tt < 0.3 && act == "drink" ? 0 : ease(clamp(u0, 0, 1)),
-          M = m.mouth(),
-          ax = up.clone().lerp(fwd.clone().multiplyScalar(-0.93).addScaledVector(up, -0.28), e).normalize(),
-          grip = 15,
-          base = V(s * 47, W.TY, s * 118),
-          hold = base.clone().addScaledVector(up, grip),
-          mo = M.clone()
-            .addScaledVector(fwd, 1.1)
-            .addScaledVector(ax, -(42 - grip));
-        hold.lerp(mo, e);
-        n = right
-          .clone()
-          .multiplyScalar(-1)
-          .addScaledVector(fwd, 0.25 * (1 - e));
-        n.addScaledVector(ax, -n.dot(ax)).normalize();
-        const h = m.handN(0, n, ax);
-        const wr = hold.clone().addScaledVector(h.f, -14.5).addScaledVector(n, -8);
-        m.aim(0, wr, h.q, m.curls.grip, act == "drink" ? 1 - Math.exp(-dt * 14) : kf);
-        pitch -= e * 0.55;
-        lean -= e * 0.14;
-        fc[1] = e * 0.1;
-        if (act == "drink") {
-          // Schlucken, danach zufrieden absetzen
-          const cy = (tt - 0.3 - k * 0.25) % 5;
-          see = e > 0.15 ? null : see;
-          if (e > 0.5) yaw = 0;
-          pitch += Math.sin(t * 7) * 0.018 * e;
-          tilt *= 1 - e;
-          roll *= 1 - e;
-          fc = [e < 0.2 ? 0.55 : 0, e * 0.07, 0, e * 0.38, e < 0.2 && cy > 3.6 ? 0.4 : 0, 0, 0, e * 0.7];
+      } else if (act == "drink") {
+        // Nimmt eine der eigenen zwei Flaschen, setzt an und stellt sie zurück
+        if (st.trank !== st.since) {
+          const a = G && G.akt == "trinken" && G.ablauf[Math.max(0, zeig.stufe)];
+          st.trank = st.since;
+          st.fl = bots[k][a && a.getrunken[0] > a.getrunken[1] ? 0 : 1];
         }
+        const hin = ease(clamp(tt / 0.5, 0, 1)),
+          e = ease(clamp((tt - 0.55) / 0.65, 0, 1)) - ease(clamp((tt - 2.2) / 0.65, 0, 1)),
+          los = ease(clamp((tt - 2.95) / 0.35, 0, 1)),
+          ax = up.clone().lerp(fwd.clone().multiplyScalar(-0.93).addScaledVector(up, -0.28), e).normalize(),
+          halt = V(st.fl.fx, 15, st.fl.fz).lerp(m.mouth().addScaledVector(fwd, 1.1).addScaledVector(ax, -27), e);
+        n = right.clone().multiplyScalar(-1).addScaledVector(fwd, 0.25 * (1 - e));
+        n.addScaledVector(ax, -n.dot(ax)).normalize();
+        const h = m.bottleQ(0, n, ax);
+        m.aim(0, halt.addScaledVector(h.f, -14.5).addScaledVector(n, -8 - 6 * (1 - hin) - 8 * los), h.q, tt > 0.4 && !los ? m.curls.grip : m.curls.relax, 1 - Math.exp(-dt * (tt < 0.5 ? 10 : 26)));
+        lean = 0.17 + 0.2 * (1 - e) * (1 - los) - e * 0.02;
+        pitch = 0.2 - e * 0.55 + Math.sin(t * 7) * 0.018 * e;
+        if (e > 0.15) (see = null), (yaw = 0);
+        tilt *= 1 - e;
+        roll *= 1 - e;
+        fc = [los * 0.55, e * 0.07, 0, e * 0.38, 0, 0, 0, e * 0.7];
+      } else {
+        // Rechte Hand liegt auf dem Tisch
+        f = fwd.clone().multiplyScalar(0.6).addScaledVector(right, -0.75).addScaledVector(up, -0.06);
+        n = up.clone().multiplyScalar(-1);
+        m.aim(0, V(s * 34, 3.6, s * 128), m.handQ(0, f, n), m.curls.relax, kf);
       }
       // Linke Hand
       if (act == "cheer" && va == 0) {
@@ -2100,25 +2090,25 @@ th.length > 1
       m.face(st.face);
       m.update();
       m.g.visible = !(placing && cur && team() == k);
-      m.beer.visible = m.g.visible;
       const fp = demo ? false : (me && !trans) || (me && trans && t - trans.t > 1.05);
       m.fp(!!fp);
-      // Flasche folgt der Hand
-      const B = m.beer,
-        held = !me && act != "cheer" && act != "sad";
-      if (held) {
-        const H = m.sides[0],
-          n2 = m.off(H.n.clone().divideScalar(m.S), H.q),
-          f2 = m.off(H.f.clone().divideScalar(m.S), H.q),
-          a2 = m.off(H.ax.clone().multiplyScalar(H.sgn / m.S), H.q),
-          w = m.wrist(0);
-        B.quaternion.setFromUnitVectors(up, a2.normalize());
-        B.position.copy(w).addScaledVector(f2, 14.5).addScaledVector(n2, 8).addScaledVector(a2, -15);
-        if (B.position.y < W.TY) B.position.y = W.TY;
-        B.last = B.position.clone();
-      } else {
-        B.position.lerp(me && (cur || shot) ? V((cur || shot).x > 0 ? -56 : 56, W.TY, s * 96) : V(s * (me ? 47 : 4), W.TY, s * (me ? 118 : 112)), me ? kf : kf * 0.6); // bei Gesten steht sie zwischen den Händen
-        B.quaternion.slerp(new T.Quaternion(), kf);
+      // Die Flasche folgt der Hand, sonst steht sie auf ihrem Platz
+      const hat = act == "drink" && tt > 0.52 && tt < 2.95 ? st.fl : null;
+      for (const B of bots[k]) {
+        if (B == hat) {
+          const H = m.sides[0],
+            a2 = m.off(H.ax.clone().multiplyScalar(H.sgn / m.S), H.q).normalize();
+          B.quaternion.setFromUnitVectors(up, a2);
+          B.position
+            .copy(m.wrist(0))
+            .addScaledVector(m.off(H.f.clone().divideScalar(m.S), H.q), 14.5)
+            .addScaledVector(m.off(H.n.clone().divideScalar(m.S), H.q), 8)
+            .addScaledVector(a2, -15);
+          if (B.position.y < 0) B.position.y = 0;
+        } else if (B.position.x != B.fx || B.position.y || B.position.z != B.fz) {
+          B.position.lerp(V(B.fx, 0, B.fz), 1 - Math.exp(-dt * 22));
+          if (B.position.distanceTo(V(B.fx, 0, B.fz)) < 0.02) B.position.set(B.fx, 0, B.fz);
+        }
       }
     });
   }
@@ -2170,7 +2160,8 @@ th.length > 1
     bots.forEach((q, k) =>
       q.forEach((b, i) => {
         b.t += dt;
-        const f = G ? flaschen(k)[i] / G.r.schluck : 1;
+        // Leerer wird sie erst, wenn sie am Mund ist
+        const f = G && G.akt == "trinken" && !zeig.voll && men[k] && men[k].st.mood == "drink" && t - men[k].st.since < 1.2 ? (b.voll ?? 1) : G ? flaschen(k)[i] / G.r.schluck : 1;
         if (b.voll !== f) b.fill((b.voll = Math.abs((b.voll ?? f) - f) < 0.01 || calm ? f : lerp(b.voll, f, 1 - Math.exp(-dt * 4))));
         b.setRotationFromAxisAngle(b.ax, b.t < 2 ? b.w * Math.exp(-b.t * 3.6) * Math.cos(b.t * 21) * Math.min(1, b.t * 30) : 0);
       }),
@@ -2203,8 +2194,8 @@ th.length > 1
     if (R.def.leute) {
       people(dt);
       // Wer vor der Kamera sitzt, würde alles verdecken
-      men.forEach((m, k) => sgn(k) * pos.z > 92 && (m.g.visible = m.beer.visible = false));
-    } else men.forEach((m) => (m.g.visible = m.beer.visible = false));
+      men.forEach((m, k) => sgn(k) * pos.z > 92 && (m.g.visible = false));
+    } else men.forEach((m) => (m.g.visible = false));
     if (c) {
       P.copy(c.P);
       L.copy(c.L);
@@ -3365,8 +3356,6 @@ th.length > 1
       m.wer = n;
       m.g.position.set(0, -125, sgn(k) * 151);
       m.g.rotation.y = k ? 0 : Math.PI;
-      m.handN = (i, a, u) => m.bottleQ(i, a, u);
-      m.beer = alt.beer;
       m.st.mood = alt.st.mood;
       m.st.since = alt.st.since;
       bar.sn.remove(alt.g);
@@ -3437,7 +3426,7 @@ th.length > 1
       (k) =>
         (bots[k] = [-1, 1].map((i) => {
           const b = bar.bottle();
-          b.position.set(i * W.BX, 0, sgn(k) * W.GZ);
+          b.position.set((b.fx = i * W.BX), 0, (b.fz = sgn(k) * W.GZ));
           return b;
         })),
     );
@@ -3469,10 +3458,6 @@ th.length > 1
       leib = ds;
       ds.forEach((d, k) => {
         const m = makePerson(T, d, k, bar.texImg);
-        m.handN = (i, n, u) => m.bottleQ(i, n, u);
-        m.beer = bar.bottle();
-        m.beer.fill(0.7);
-        m.beer.position.set(sgn(k) * 47, W.TY, sgn(k) * 118);
         bar.sn.add(m.g);
         m.wer = k;
         sitzt[k][k] = m;
@@ -3493,7 +3478,7 @@ th.length > 1
         zeig();
       }
     } catch (e) {
-      men.splice(0).forEach((m) => (bar.sn.remove(m.g), bar.sn.remove(m.beer)));
+      men.splice(0).forEach((m) => bar.sn.remove(m.g));
       window.dfFail("Die Bar konnte nicht geladen werden. Bitte die Internetverbindung prüfen.", () => load(d));
       console.error(e);
     }
