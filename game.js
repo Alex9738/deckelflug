@@ -1582,8 +1582,9 @@ th.length > 1
       L.set(0, 0, sgn(k) * (W.HZ - 26));
     } else if (top_ || (calm && !cur && phase != "flick")) {
       const s = sgn(cur ? team() : shot ? shot.k : 0);
-      P.set(0, Math.max(255, 88 * tall), s * 14);
+      P.set(0, tall > 1.1 ? Math.max(255, 196 / (1 - 185 / h), 95 * tall + 40) : 255, s * 14);
       L.set(0, 0, s * 0.1);
+      o = tall > 1.1 ? 0.075 : 0; // Platz für die Knöpfe unten
     } else if (cur || phase == "flick") {
       // Beim Anspannen rückt die Kamera etwas näher an die Hand
       const q = cur,
