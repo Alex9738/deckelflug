@@ -1,18 +1,17 @@
 /* Partielänge nach den Regeln in regeln.js: node tools/regeln_sim.js [Partien]
-   ACHTUNG, ANNAHMEN: Es fliegt kein Korken. Jeder Schuss würfelt nur, wo er liegen bleibt. Die Quoten in ANNAHME sind geschätzt,
-   nicht gemessen, weil es die neue Matte beim Schreiben noch nicht gab. Zum Vergleich: Im alten Spiel lagen in tools/sim.js je
-   Korken bei der Wertung 41 % (Anfänger) bis 54 % (sehr gut) in einem Ring. Sobald das neue Feld läuft, echte Quoten eintragen. */
+   Es fliegt kein Korken: Jeder Schuss würfelt nur, wo er liegen bleibt. Die Quoten stammen aus ganzen Partien mit echter Physik
+   (node tools/node.js "SIM.series('mit','mit',1,300)"). Wie sicher Menschen zielen, ist dort eine Annahme (P in tools/sim.js). */
 "use strict";
 const D = require("../regeln.js"),
   N = +process.argv[2] || 4000,
-  SEK = 9, // je Schuss
-  WERTUNG = 6; // je Runde für Wertung und Trinken, ebenfalls geschätzt
+  SEK = 9.4, // je Schuss mit Zielen, Flug und Kamerafahrt
+  WERTUNG = 16; // je Runde für Wertung, Freibier, Verteilen und Trinken
 // Anteil der Schüsse, die in Feld 1, 2, 3 und in der Theke liegen bleiben; raus = Schuss räumt einen zählenden Korken ab
-const ANNAHME = {
-  Anfänger: { f: [0.18, 0.09, 0.04], theke: 0.01, raus: 0.04 },
-  Mittel: { f: [0.22, 0.16, 0.09], theke: 0.02, raus: 0.08 },
-  Gut: { f: [0.2, 0.23, 0.17], theke: 0.04, raus: 0.12 },
-  "Sehr gut": { f: [0.14, 0.26, 0.28], theke: 0.07, raus: 0.18 },
+const GEMESSEN = {
+  Anfänger: { f: [0.27, 0.17, 0.1], theke: 0.014, raus: 0.03 },
+  Mittel: { f: [0.14, 0.31, 0.24], theke: 0.016, raus: 0.14 },
+  Gut: { f: [0.01, 0.19, 0.5], theke: 0.044, raus: 0.14 },
+  "Sehr gut": { f: [0.003, 0.05, 0.73], theke: 0.045, raus: 0.12 },
 };
 let saat = 1;
 const z = () => (saat = (saat * 48271) % 2147483647) / 2147483647;
@@ -64,9 +63,9 @@ const min = (o) => (o.schuss * SEK) / 60,
   mittel = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
 if (require.main === module) {
-  console.log(`${N} Partien je Zeile, ${SEK} s je Schuss. Trefferquoten sind ANNAHMEN, keine Messung.\n`);
+  console.log(`${N} Partien je Zeile, ${SEK} s je Schuss. Trefferquoten gemessen mit tools/sim.js.\n`);
   console.log("Spieler    Schlücke  Theke   Runden   Minuten  (10 % bis 90 %)   mit Wertung   Theke je Partie   Zusatzrunde");
-  for (const [name, p] of Object.entries(ANNAHME))
+  for (const [name, p] of Object.entries(GEMESSEN))
     for (const schluck of [5, 7, 9])
       for (const theke of [false, true]) {
         const a = Array.from({ length: N }, () => partie([p, p], schluck, theke)),
@@ -83,7 +82,7 @@ if (require.main === module) {
     let g = 0;
     const n = N * 5;
     // Seiten tauschen, damit niemand einen Vorteil hat
-    for (let i = 0; i < n; i++) g += partie([ANNAHME.Mittel, ANNAHME.Mittel], 7, true, i % 2 ? [s, 99] : [99, s]).sieger == (i % 2 ? 0 : 1);
+    for (let i = 0; i < n; i++) g += partie([GEMESSEN.Mittel, GEMESSEN.Mittel], 7, true, i % 2 ? [s, 99] : [99, s]).sieger == (i % 2 ? 0 : 1);
     console.log(`  ab ${s} Schlücken: ${((100 * g) / n).toFixed(1)} %  (± ${(98 / Math.sqrt(n)).toFixed(1)})`);
   }
 }

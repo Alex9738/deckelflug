@@ -28,7 +28,18 @@ Jedes Team hat zwei Flaschen mit je 7 Schlücken. Wer zuerst beide leer hat, gew
 
 Alle Regeln stehen im Spiel unter „Regeln“. Hindernisse und Überraschungen der Bar gibt es nur, wenn in den Einstellungen „Extras“ an ist.
 
-@@MESS@@
+Dauer und Treffer, gemessen mit echter Physik (`tools/sim.js`, je 30 bis 300 Partien). Wie genau Menschen zielen, ist geschätzt, ebenso 7 Sekunden Zielen je Schuss.
+
+| Wer gegen wen | Runden | Minuten (10 % bis 90 %) | Feld 1 / 2 / 3 | Theke |
+| --- | --- | --- | --- | --- |
+| zwei Anfänger | 9,3 | 8,5 (6,5 bis 11,0) | 27 / 17 / 10 % | 1,4 % |
+| zwei mittlere Spieler | 7,3 | 6,8 (4,8 bis 8,4) | 14 / 31 / 24 % | 1,6 % |
+| zwei gute Spieler | 7,2 | 6,7 (4,6 bis 10,2) | 1 / 19 / 50 % | 4,4 % |
+| Computer Locker | 8,7 | 8,2 (5,9 bis 11,5) | 14 / 19 / 19 % | 3,3 % |
+| Computer Schwer | 7,1 | 6,7 (4,7 bis 9,5) | 6 / 23 / 35 % | 3,9 % |
+| Computer Profi | 9,3 | 8,9 (5,0 bis 14,4) | 1 / 14 / 53 % | 11,1 % |
+
+Ein mittlerer Spieler gewinnt gegen Locker 80 %, gegen Schwer 42 % und gegen Profi 20 % der Partien.
 
 ## Große Runde
 
