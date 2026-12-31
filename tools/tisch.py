@@ -50,7 +50,7 @@ class Tisch:
     def warte(s,f,was,sek=20):
         e=time.time()+sek
         while not f():
-            if time.time()>e:raise AssertionError('Zeit abgelaufen: '+was)
+            if time.time()>e:raise AssertionError('Zeit abgelaufen: '+was+' '+' | '.join(s.err[:3]))
             s.tick(.1) if not s.echt else time.sleep(.1)
             time.sleep(.01)
     def spiel(s,id):

@@ -285,7 +285,7 @@ window.DFFlug = (() => {
     }
     /* Schnippen: Richtung w, Tempo v, art 0 = Flug im Bogen, 1 = flach über den Tisch. Der Finger trifft unten am Rand,
        deshalb dreht er sich schnell um die eigene Achse und die Nase geht etwas hoch. */
-    const HOCH = [0.6, 0.05];
+    const HOCH = [0.95, 0.05];
     function wurf(c, w, v, art, dreh) {
       const sx = rund(Math.sin(w), 1e5),
         sz = rund(Math.cos(w), 1e5),
@@ -294,7 +294,7 @@ window.DFFlug = (() => {
       c.st = 1;
       c.v = [rund(sx * v * k), rund(v * k * HOCH[art]), rund(sz * v * k)];
       const s = (dreh < 0 ? -1 : 1) * (art ? 16 : 30),
-        kipp = art ? 0 : 1.5 + v * 0.0022;
+        kipp = art ? 0 : 1.8 + v * 0.003;
       c.l = [rund((-sz * kipp) / Id), rund(s / Ia), rund((sx * kipp) / Id)];
       wach(c);
       frisch(c);

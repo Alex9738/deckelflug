@@ -15,7 +15,7 @@ function makeBar(T, W) {
       vec3 a = v * v, b = a * a;
       v = 15.5 * b * a - 40.14 * b * v + 31.96 * b - 6.868 * a * v + .4298 * a + .1191 * v - .00232;
       v = pow(max(v, 0.), vec3(1.22)); // etwas mehr Tiefe und Farbe
-      float l = dot(v, vec3(.2126, .7152, .0722)); v = l + 1.28 * (v - l);
+      float l = dot(v, vec3(.2126, .7152, .0722)); v = l + 1.14 * (v - l);
       v = mat3(1.196879, -.0528969, -.0529716, -.0980209, 1.151903, -.0980435, -.0990297, -.0989612, 1.151074) * v;
       return pow(clamp(v, 0., 1.), vec3(2.2));
     }`,
@@ -213,6 +213,7 @@ function makeBar(T, W) {
     STEEL = "#cfc6ba",
     bm = new T.Matrix4(),
     hell = (c, k) => lin(c).multiplyScalar(k).toArray(),
+    uD = { value: 1e4 }, // darüber wird der Raum weggelassen: Balken und Decke, wenn die Kamera höher steht
     uR = { value: new T.Color(1, 1, 1) }, // Helligkeit des Raums, für das Ereignis Licht aus
     klein = navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 1000; // Handys bekommen die halbe Kantenlänge
   const quads = (n, additive) => {
@@ -302,9 +303,11 @@ function makeBar(T, W) {
       m.fest = fertig[i].fest = G.fest = true;
       m.onBeforeCompile = (s) => {
         s.uniforms.uR = uR;
+        s.uniforms.uD = uD;
+        s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vH;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvH = position.y;");
         s.fragmentShader = s.fragmentShader
-          .replace("#include <common>", "#include <common>\nuniform vec3 uR;")
-          .replace("#include <map_fragment>", `diffuseColor.rgb = pow(texture2D(map, vUv).rgb, vec3(3.2)) * ${H.max.toFixed(2)} * uR;`);
+          .replace("#include <common>", "#include <common>\nuniform vec3 uR; uniform float uD; varying float vH;")
+          .replace("#include <map_fragment>", `if (vH > uD) discard; diffuseColor.rgb = pow(texture2D(map, vUv).rgb, vec3(3.2)) * ${H.max.toFixed(2)} * uR;`);
       };
       m.customProgramCacheKey = () => "raum" + H.max;
       const o = new T.Mesh(G, m);
@@ -876,6 +879,9 @@ function makeBar(T, W) {
           a.setZ(i, z * q);
         }
       }
+      // Das Profil läuft von oben nach unten, dadurch zeigen die Dreiecke nach innen: umdrehen
+      const x = geo.index.array;
+      for (let i = 0; i < x.length; i += 3) [x[i], x[i + 1]] = [x[i + 1], x[i]];
       geo.computeVertexNormals();
       return geo;
     })();
@@ -1183,6 +1189,7 @@ function makeBar(T, W) {
     // Der Strom zuckt ab und zu, die Neonschrift flackert
     const z = dk && !calm ? Math.max(0, Math.sin(t * 1.7) - 0.93) * 14 * (Math.sin(t * 43) > -0.2 ? 0.22 : 0) : 0,
       d = Math.max(0, dk - z);
+    uD.value = cam.position.y > 350 ? 370 : 1e4;
     if (d != dz) {
       dz = d;
       F0.forEach(([l, i, c], j) => {

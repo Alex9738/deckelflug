@@ -43,6 +43,7 @@
     calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
   let bar = null,
     men = [],
+    leib = [], // Körperdaten der beiden Menschen, daraus entstehen auch alle Gäste
     G = null,
     caps = [],
     cur = null,
@@ -2670,6 +2671,7 @@
       },
       moods: (a, b) => men.forEach((m, i) => [a, b][i] && ((m.st.mood = [a, b][i]), (m.st.since = t))),
       puff: (...a) => puff(...a),
+      mensch: (k, o) => makePerson(T, leib[k], k, bar.texImg, o),
     } }; // prettier-ignore
   const endBtn = () => {
     const h = amHost();
@@ -3044,6 +3046,7 @@
         Promise.all(["p0.json", "p1.json"].map((u, k) => get(u, on(k)))),
         bar.raum("kneipe").catch((e) => console.error("Raum fehlt", e)),
       ]);
+      leib = ds;
       ds.forEach((d, k) => {
         const m = makePerson(T, d, k, bar.texImg);
         m.handN = (i, n, u) => m.bottleQ(i, n, u);

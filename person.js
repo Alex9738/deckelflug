@@ -1,6 +1,8 @@
-/* Person: baut einen Menschen aus p0.json / p1.json und bewegt ihn über Gelenke. Einheiten der Szene: 1 = 6 mm. */
-function makePerson(T, d, k, tex) {
-  const S = 1000 / 6,
+/* Person: baut einen Menschen aus p0.json / p1.json und bewegt ihn über Gelenke. Einheiten der Szene: 1 = 6 mm.
+   Formen und Bilder werden je Datei nur einmal angelegt, viele Gäste teilen sie sich. o macht aus derselben Datei jemand anderen:
+     farbe  Hemd in dieser Farbe (Stoff und Falten bleiben)   haut, haar  Farbton   bart 0…1   gross  Körpergröße   einfach  weniger Netze für die Ferne */
+function makePerson(T, d, k, tex, o = {}) {
+  const S = (1000 / 6) * (o.gross || 1),
     B = d.bones,
     id = {};
   B.forEach((b, i) => (id[b.n] = i));
@@ -33,7 +35,14 @@ function makePerson(T, d, k, tex) {
     uT = { value: 0 },
     uK = { value: 0 }; // Lidschluss
   let eyes = null;
-  d.meshes.forEach((m) => {
+  const bild = (n, srgb) => {
+    d.bilder = d.bilder || {};
+    const q = d.bilder[n + srgb] || (d.bilder[n + srgb] = tex(d.tex[n], srgb));
+    q.fest = true;
+    return q;
+  };
+  const LIN = (c) => new T.Color(c).convertSRGBToLinear();
+  const bauen = (m) => {
     const G = new T.BufferGeometry(),
       q = view(Uint16Array, m.pos),
       P = new Float32Array(q.length);
@@ -56,19 +65,42 @@ function makePerson(T, d, k, tex) {
         return new T.BufferAttribute(o, 3);
       });
     }
+    return { G, P };
+  };
+  d.meshes.forEach((m) => {
+    if (o.einfach && /teeth|tongue|eyelashes/.test(m.kind)) return;
+    const { G: G0, P } = m.form || (m.form = bauen(m)),
+      G = new T.BufferGeometry(); // eigene Hülle, gemeinsame Daten: Die Ich-Sicht tauscht nur den Index
+    for (const n in G0.attributes) G.setAttribute(n, G0.attributes[n]);
+    G.setIndex(G0.index);
+    G.morphAttributes = G0.morphAttributes;
+    G.morphTargetsRelative = G0.morphTargetsRelative;
     const hair = m.kind == "hair",
       soft = m.kind == "eyebrows" || m.kind == "eyelashes" || m.kind == "eyes";
     const mat = new T.MeshStandardMaterial({
       skinning: true,
       morphTargets: !!m.mo,
-      map: tex(d.tex[m.tex], true),
-      normalMap: m.nrm ? tex(d.tex[m.nrm], false) : null,
-      color: new T.Color(m.col || "#fff").convertSRGBToLinear(),
+      map: bild(m.tex, true),
+      normalMap: m.nrm ? bild(m.nrm, false) : null,
+      color: LIN((hair || m.kind == "eyebrows") && o.haar ? o.haar : m.col || "#fff"),
       roughness: hair ? 0.62 : m.rough,
       side: m.ds ? T.DoubleSide : T.FrontSide,
       envMapIntensity: m.kind == "eyes" ? 1.5 : hair ? 0.35 : m.kind == "body" ? 0.85 : 0.5,
     });
     if (m.nrm) mat.normalScale.set(1.5, -1.5); // Falten der Kleidung (Y wie in glTF)
+    if (m.kind == "body" && o.haut) mat.color.multiply(LIN(o.haut));
+    if (m.kind == "clothes" && o.farbe && m.n > 2600) {
+      // Hemd umfärben: Webmuster und Falten kommen aus der Helligkeit des Stoffs. Hose und Schuhe bleiben
+      mat.onBeforeCompile = (s) => {
+        s.uniforms.uF = { value: LIN(o.farbe) };
+        s.uniforms.uG = { value: k ? 2.6 : 6.5 };
+        s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vO;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvO = smoothstep(.93, .97, position.y);");
+        s.fragmentShader = s.fragmentShader
+          .replace("#include <common>", "#include <common>\nvarying float vO; uniform vec3 uF; uniform float uG;")
+          .replace("#include <map_fragment>", "#include <map_fragment>\nfloat hl = dot(diffuseColor.rgb, vec3(.3, .55, .15)) * uG; diffuseColor.rgb = mix(diffuseColor.rgb, mix(uF, vec3(dot(uF, vec3(.3, .59, .11))), .22) * .72 * (.12 + .88 * min(hl, 1.6)), vO);");
+      };
+      mat.customProgramCacheKey = () => "hemd";
+    }
     if (m.kind == "eyes") {
       // Lidschatten: Augapfel oben und in den Winkeln abdunkeln
       const c = [0, 0, 0];
@@ -91,12 +123,14 @@ function makePerson(T, d, k, tex) {
         );
       };
     }
+    let bc0 = m.beard;
     if (m.kind == "body") {
       mat.bumpMap = mat.map; // Poren und Falten aus der Hauttextur
       mat.bumpScale = 0.12;
       // Haut: weiches Licht, Poren, Bart
+      bc0 = o.bart == null ? m.beard : [...(o.haar ? LIN(o.haar).toArray().map((v) => Math.sqrt(v) * 0.8) : m.beard.slice(0, 3)), m.beard[3] * o.bart];
       G.setAttribute("beard", new T.BufferAttribute(view(Uint8Array, m.bd), 3, true));
-      const bc = m.beard,
+      const bc = bc0,
         J0 = view(Uint8Array, m.ji),
         W0 = view(Uint8Array, m.wt),
         tp = new Uint8Array(m.n);
@@ -111,7 +145,7 @@ function makePerson(T, d, k, tex) {
         s.uniforms.uK = uK;
         s.uniforms.uB = { value: new T.Vector4(...bc) };
         s.uniforms.uZ = { value: m.cz };
-        s.uniforms.uH = { value: new T.Color(m.hc).convertSRGBToLinear().multiplyScalar(0.55) };
+        s.uniforms.uH = { value: new T.Color(o.haar || m.hc).convertSRGBToLinear().multiplyScalar(0.55) };
         s.vertexShader = s.vertexShader
           .replace("#include <common>", "#include <common>\nattribute vec3 beard; attribute float tipm; varying vec3 vB; varying vec2 vF; uniform float uZ; uniform float uK; varying float vT;")
           .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nobjectNormal = normalize(mix(objectNormal, vec3(objectNormal.x, .25, 1.), beard.z * uK * .9));")
@@ -171,7 +205,7 @@ function makePerson(T, d, k, tex) {
     me.renderOrder = soft ? (m.kind == "eyes" ? 2 : 3) : 0;
     me.bind(skel, new T.Matrix4());
     g.add(me);
-    if (hair) {
+    if (hair && !o.einfach) {
       const s2 = mat.clone();
       s2.alphaTest = 0.02;
       s2.alphaToCoverage = false;
@@ -185,7 +219,7 @@ function makePerson(T, d, k, tex) {
       g.add(h2);
       heads.push(h2);
     }
-    if (m.kind == "body" && m.fur) {
+    if (m.kind == "body" && m.fur && !o.einfach && o.bart !== 0) {
       // Vollbart: dünne Schalen über der Haut, jede mit weniger Haaren
       const A = view(Uint8Array, m.bd),
         I = G.index.array,
@@ -199,7 +233,7 @@ function makePerson(T, d, k, tex) {
           morphTargets: true,
           roughness: 0.8,
           envMapIntensity: 0.4,
-          color: new T.Color(m.beard[0] ** 2, m.beard[1] ** 2, m.beard[2] ** 2).multiplyScalar(0.8 + l * 0.22),
+          color: new T.Color(bc0[0] ** 2, bc0[1] ** 2, bc0[2] ** 2).multiplyScalar(0.8 + l * 0.22),
           transparent: true,
           depthWrite: false,
         });
@@ -640,7 +674,7 @@ function makePerson(T, d, k, tex) {
     },
     update() {
       D[0].identity();
-      p[0].set(st.shift, 84 / S, 0);
+      p[0].set(st.shift, 84 / S + (st.auf || 0), 0);
       rel(0, X, st.lean * 0.3);
       rel(0, Z, st.sway * 0.25);
       B.forEach((b, i) => {
