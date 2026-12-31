@@ -124,7 +124,7 @@ window.DFRundtisch = (() => {
       const e = merk[k];
       if (e.n <= 0) continue;
       const c = P.ort(j, 0, e.t);
-      ziele.push({ n: e.n * mal(da[j]) + 0.02 * o.zufall(), soll: e.soll * mal(da[j]), w: zu(c.x, c.z), art: +(o.zufall() < g.flach) });
+      ziele.push({ n: e.n * mal(da[j]) + 0.02 * o.zufall(), soll: e.soll * mal(da[j]), w: zu(c.x, c.z), art: +(o.zufall() < g.flach), k: [m, q, e.t].join() });
     }
     ziele.sort((a, b) => b.n - a.n);
     // Punkte, wie sie gerade liegen: meine zählen, fremde stören mich, je nachdem, wie gern ich wegschieße
@@ -157,11 +157,19 @@ window.DFRundtisch = (() => {
         L = K.filter((c) => nah(c.p[0], c.p[2], R)),
         welt = o.welt((t) => nah(t.x, t.z, t.r)),
         vorher = stand(L),
-        Z = [...L, start].map((c) => ({ ...c, p: [...c.p], q: [...c.q], v: [...c.v], l: [...c.l], w: [...c.w], a: [...c.a] }));
-      Z.forEach(welt.frisch);
-      welt.wurf(Z[L.length], +z.w[0].toFixed(4), +o.tempo(z.w[1] * o.weit, z.art).toFixed(1), z.art, o.dreh);
-      for (let n = 1; n < 1200 && welt.schritt(Z); n++) if (n % 24 == 0) yield raus(best);
-      const d = stand(Z) - vorher;
+        // Freie Bahn: Der Wurf sieht von jedem Platz aus gleich aus, es reicht, ihn einmal am Abend zu rechnen
+        frei = !z.stoss && !L.length && !welt.ST.some((t) => t.art == "ding") && ["frei", z.k, z.art, o.dreh].join();
+      let d;
+      if (frei && merk[frei]) d = merk[frei].reduce((s, [q, p]) => s + lohn(p) * mal(da[(sitz + q) % m]), 0);
+      else {
+        const Z = [...L, start].map((c) => ({ ...c, p: [...c.p], q: [...c.q], v: [...c.v], l: [...c.l], w: [...c.w], a: [...c.a] }));
+        Z.forEach(welt.frisch);
+        welt.wurf(Z[L.length], +z.w[0].toFixed(4), +o.tempo(z.w[1] * o.weit, z.art).toFixed(1), z.art, o.dreh);
+        for (let n = 1; n < 1200 && welt.schritt(Z); n++) if (n % 24 == 0) yield raus(best);
+        d = stand(Z) - vorher;
+        const c = Z[L.length];
+        if (frei) merk[frei] = c.st != 1 ? [] : da.map((_, j) => [(j - sitz + m) % m, P.wert(c.p[0], c.p[2], j)]).filter(([q, p]) => q && p);
+      }
       // Beim Feld gilt der Mittelwert mit Fehler, gebessert oder verschlechtert um das, was der Flug anders macht. Ein Stoß gelingt nicht jedem
       const n = z.stoss ? d * Math.max(0.25, 1 - bot.winkel * 14) : z.n + 0.75 * (d - z.soll);
       fertig.push({ ...z, n });
@@ -345,10 +353,10 @@ window.DFRundtisch = (() => {
       bt = pl.map(() => 1.2 + Math.random() * 4);
       a.sync();
     }
-    /* Die Computer überlegen nebenbei, reihum in kleinen Happen, höchstens DENKZEIT Millisekunden je Schritt.
+    /* Die Computer überlegen nebenbei, reihum in kleinen Happen, höchstens `frist` Millisekunden je Bild (rund ein Achtel davon, siehe draw).
        Wird vorher abgeschickt, gilt der beste Wurf bis dahin. Der Fehler kommt erst ganz am Ende dazu. */
-    const DENKZEIT = a.denkzeit || 1,
-      merk = {},
+    let frist = a.denkzeit || 2;
+    const merk = {},
       bots = pl.map(DFBots.von); // für Menschen der Ersatz, falls sie ausfallen
     function kopfAuf(i) {
       baueWelt();
@@ -366,15 +374,16 @@ window.DFRundtisch = (() => {
     };
     let dran = 0;
     function denke() {
+      if (!frist) return;
       const wer = pl.map((_, i) => i).filter((i) => wirft(i) && !echt(i) && !wunsch[i] && !(kopf[i] && kopf[i].fertig));
       const t0 = performance.now(),
-        um = () => performance.now() - t0 > DENKZEIT;
+        um = () => performance.now() - t0 > frist;
       for (const f of tafel) while (!um() && tafelWeiter(f));
-      if (!wer.length || um()) return;
-      for (let q = 0; q < DENKZEIT * 20 && !um() && wer.length; q++) {
+      for (let q = 0; q < frist * 20 && !um() && wer.length; q++) {
         const p = dran++ % wer.length;
         if (weiterdenken(kopfAuf(wer[p]))) wer.splice(p, 1);
       }
+      if (!a.denkzeit) frist = Math.max(0, frist - (performance.now() - t0));
     }
     function denk(i) {
       const k = kopfAuf(i);
@@ -1138,6 +1147,7 @@ window.DFRundtisch = (() => {
       },
       draw(dt, p) {
         mt += dt;
+        frist = a.denkzeit || clamp(dt * 125, 2, 6);
         decke(!!alt.ph);
         wechsel();
         rueck(dt);
