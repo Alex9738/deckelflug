@@ -781,8 +781,23 @@
       }
       #onein {
         display: grid;
-        grid-template-columns: 1fr 108px;
+        grid-template-columns: 1fr auto;
         gap: 8px;
+      }
+      #onein button {
+        padding: 0 12px;
+        white-space: nowrap;
+      }
+      @media (max-width: 359px), (max-height: 480px) {
+        #onein button {
+          padding: 0 8px;
+          gap: 6px;
+          font-size: 14px;
+        }
+      }
+      /* Offener QR-Code: Der Startknopf rutscht ans Ende, sonst verdeckt er ihn auf flachen Schirmen */
+      #qr:not([hidden]) ~ #onstart {
+        position: static;
       }
       #onqr[aria-expanded="true"] {
         background: #fbf3e4;
@@ -793,7 +808,7 @@
         text-align: center;
       }
       #qr svg {
-        width: min(210px, 52vh);
+        width: min(210px, 50vh);
         border-radius: 12px;
       }
       #qr p {

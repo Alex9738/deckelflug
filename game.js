@@ -2951,6 +2951,7 @@
     if (!m) return;
     s.setAttribute("viewBox", `0 0 ${m.length + 8} ${m.length + 8}`);
     s.lastElementChild.setAttribute("d", m.flatMap((r, y) => r.map((d, x) => (d ? `M${x + 4} ${y + 4}h1v1h-1z` : ""))).join(""));
+    $("qr").scrollIntoView({ block: "nearest" });
   };
   $("onlink").onclick = async () => {
     const u = einladung(),
