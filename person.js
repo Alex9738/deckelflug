@@ -131,9 +131,15 @@ function makePerson(T, d, k, tex, o = {}) {
         s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vO;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvO = smoothstep(.93, .97, position.y);");
         s.fragmentShader = s.fragmentShader
           .replace("#include <common>", "#include <common>\nvarying float vO; uniform vec3 uF; uniform float uG;")
-          .replace("#include <map_fragment>", "#include <map_fragment>\nfloat hl = dot(diffuseColor.rgb, vec3(.3, .55, .15)) * uG; diffuseColor.rgb = mix(diffuseColor.rgb, mix(uF, vec3(dot(uF, vec3(.3, .59, .11))), .22) * .72 * (.12 + .88 * min(hl, 1.6)), vO);");
+          .replace(
+            "#include <map_fragment>",
+            // k = 1: Die Streifen sind in die Textur gemalt und verzerren an den Schultern, darum einfarbig mit feinem Garn. Falten kommen aus der Normalentextur
+            `#include <map_fragment>
+            float hl = ${k ? ".44 + .14 * (1. - smoothstep(.2, .7, max(fwidth(vUv.x), fwidth(vUv.y)) * 420.)) * sin(vUv.x * 2600.) * sin(vUv.y * 2600.)" : "dot(diffuseColor.rgb, vec3(.3, .55, .15)) * uG"};
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(uF, vec3(dot(uF, vec3(.3, .59, .11))), .22) * .72 * (.12 + .88 * min(hl, 1.6)), vO);`,
+          );
       };
-      mat.customProgramCacheKey = () => "hemd";
+      mat.customProgramCacheKey = () => "hemd" + k;
     }
     if (m.kind == "eyes") {
       // Lidschatten: Augapfel oben und in den Winkeln abdunkeln
@@ -177,6 +183,7 @@ function makePerson(T, d, k, tex, o = {}) {
       mat.onBeforeCompile = (s) => {
         s.uniforms.uT = uT;
         s.uniforms.uK = uK;
+        s.uniforms.uA = { value: o.licht == null ? 0.3 : o.licht };
         s.uniforms.uB = { value: new T.Vector4(...bc) };
         s.uniforms.uZ = { value: m.cz };
         s.uniforms.uH = { value: new T.Color(o.haar || m.hc).convertSRGBToLinear().multiplyScalar(0.55) };
@@ -188,7 +195,7 @@ function makePerson(T, d, k, tex, o = {}) {
           .replace(
             "#include <common>",
             `#include <common>
-          varying vec3 vB; varying vec2 vF; varying float vT; uniform float uT; uniform vec4 uB; uniform vec3 uH; float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+          varying vec3 vB; varying vec2 vF; varying float vT; uniform float uT, uA; uniform vec4 uB; uniform vec3 uH; float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
           float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }`,
           )
           .replace(
@@ -204,6 +211,11 @@ function makePerson(T, d, k, tex, o = {}) {
           .replace(
             "#include <roughnessmap_fragment>",
             "#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (pore - .5) * .22 + max(bA, sA) * .3, .2, 1.);",
+          )
+          .replace(
+            "#include <lights_fragment_end>",
+            // Der beleuchtete Tisch wirft warmes Licht von unten ins Gesicht
+            "#include <lights_fragment_end>\nfloat un = .62 - .38 * inverseTransformDirection(normal, viewMatrix).y; reflectedLight.indirectDiffuse += material.diffuseColor * vec3(1., .84, .66) * un * uA * smoothstep(560., 610., vF.y);",
           )
           .replace(
             "#include <lights_physical_pars_fragment>",
@@ -228,6 +240,19 @@ function makePerson(T, d, k, tex, o = {}) {
     if (hair) {
       mat.alphaTest = 0.3;
       mat.alphaToCoverage = true;
+      mat.bumpMap = mat.map;
+      mat.bumpScale = 0.5;
+      // Die Textur ist fast weiß, dunkles Haar wäre ein glatter Helm: Unterschied zur weichgezeichneten Textur zeigt die Strähnen
+      mat.onBeforeCompile = (s) => {
+        s.fragmentShader = s.fragmentShader
+          .replace(
+            "#include <map_fragment>",
+            `vec4 h0 = texture2D(map, vUv); float h1 = dot(texture2D(map, vUv, 1.).rgb, vec3(.333)), hw = dot(texture2D(map, vUv, 4.5).rgb, vec3(.333)), hs = clamp(.5 + (h1 - hw) * 2.2, 0., 1.);
+            diffuseColor.a *= h0.a; diffuseColor.rgb = diffuseColor.rgb * mix(.28, 1.5, hs) * mix(.55, 1., smoothstep(.15, .7, hw)) + vec3(.05, .036, .024) * smoothstep(.55, 1., hs);`,
+          )
+          .replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness + .2 - .34 * hs;");
+      };
+      mat.customProgramCacheKey = () => "haar";
     } else if (soft) {
       mat.transparent = true;
       mat.depthWrite = false;
@@ -241,6 +266,8 @@ function makePerson(T, d, k, tex, o = {}) {
     g.add(me);
     if (hair && !o.einfach) {
       const s2 = mat.clone();
+      s2.onBeforeCompile = mat.onBeforeCompile;
+      s2.customProgramCacheKey = mat.customProgramCacheKey;
       s2.alphaTest = 0.02;
       s2.alphaToCoverage = false;
       s2.transparent = true;

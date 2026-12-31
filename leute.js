@@ -106,7 +106,8 @@ window.DFLeute = (() => {
         }
         m.tense(pu);
         m.aim(0, p, q, griff(te, x), l.schnipp >= 0 && l.schnipp < 0.3 ? 1 - Math.exp(-dt * 90) : kf);
-        lean = 0.32 + te * 0.06 + br;
+        // Wer nicht ich ist, sitzt aufrechter; wer nah an der Kamera sitzt, lehnt sich zurück und gibt die Sicht frei
+        lean = l.frei == null ? 0.32 + te * 0.06 + br : 0.2 - 0.2 * l.frei + te * 0.05 + br;
         fc[2] = 0.12 + te * 0.4;
         fc[0] = 0;
         links();
@@ -206,6 +207,7 @@ window.DFLeute = (() => {
         hand(0, ort(32, 3.8, 127), f, V(0, -1, 0), m.curls.relax, kf);
         links();
         if (l.spannung) (lean = 0.26 + br), (fc[4] = l.spannung * 0.6);
+        if (l.frei) lean = Math.min(lean, 0.2) - 0.2 * l.frei;
       }
       if (see) {
         const q = m.look(see);

@@ -744,7 +744,9 @@ DFGames.add({
             schnipp: sch,
             spannung: flug ? 0.7 : 0,
             flasche: flaschen[i],
-            blick: g.tut == "zielt" && !flug ? V(los[i].x + g.hin.x * 60, 0, los[i].z + g.hin.z * 60) : eigen ? V(c.p[0], Math.max(-20, c.p[1]), c.p[2]) : n > 1 && nb != g ? nb.m.mouth().add(V(0, 7, 0)) : V(0, 0, 0),
+            frei: i == ich ? null : ich < 0 ? 0 : clamp((Math.cos(M.w(i) - M.w(ich)) + 0.15) / 0.6, 0, 1),
+            // Beim Zielen heben alle immer wieder den Kopf und mustern die anderen
+            blick: g.tut == "zielt" && !flug && i != ich && Math.sin(mt * 0.8 + g.zz * 3) > -0.35 && n > 1 ? (nb == g ? leute[(i + 1) % n] : nb).m.mouth().add(V(0, 9, 0)) : g.tut == "zielt" && !flug ? V(los[i].x + g.hin.x * 60, 0, los[i].z + g.hin.z * 60) : eigen ? V(c.p[0], Math.max(-20, c.p[1]), c.p[2]) : n > 1 && nb != g ? nb.m.mouth().add(V(0, 7, 0)) : V(0, 0, 0),
           });
         });
         flaschen.forEach((b, i) => {
@@ -840,7 +842,7 @@ DFGames.add({
         const as = innerWidth / innerHeight,
           fov = as < 1 ? 70 : 50,
           tv = Math.tan((fov * Math.PI) / 360),
-          hoch = as < 1 ? 0.86 : 0.66, // Blickwinkel von oben
+          hoch = as < 1 ? 0.96 : 0.74, // Blickwinkel von oben
           ab1 = Math.max((TR + 4) / (tv * as), (TR * Math.sin(hoch) + 40) / (tv * (as < 1 ? 0.9 : 0.8))),
           w = ich >= 0 ? M.w(ich) : calm ? 0.4 : mt * 0.05;
         let P = V(Math.sin(w) * Math.cos(hoch) * ab1, Math.sin(hoch) * ab1, Math.cos(w) * Math.cos(hoch) * ab1),
