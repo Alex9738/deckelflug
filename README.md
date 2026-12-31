@@ -86,7 +86,7 @@ Nur nötig, wenn sich am Raum etwas ändert. Blender muss installiert sein. Der 
 
 ## Menschen
 
-`p0.json` und `p1.json` sind die beiden ersten Figuren. Acht weitere Gäste (`leute/*.bin`, je unter 1 MB) kommen im Hintergrund dazu: in der Lobby alle, sonst nur die zwei, die als Nächste am Tisch sitzen. Fehlt einer noch, vertreten ihn die ersten beiden. Gebaut werden sie mit `tools/menschen/bau.py`; wer wie aussieht, steht dort oben in `LEUTE`, wer am Tisch wen darstellt, in `leute.js` unter `WER`.
+Im klassischen Spiel sitzen immer vier Leute am Tisch, je Ecke einer mit der Flasche dieser Ecke. Spielt man zu zweit, schnippen die Figuren eines Teams abwechselnd. `p0.json` und `p1.json` sind die beiden ersten Figuren. Acht weitere Gäste (`leute/*.bin`, je unter 1 MB) kommen im Hintergrund dazu: in der Lobby alle, sonst nur die zwei, die als Nächste am Tisch sitzen. Fehlt einer noch, vertreten ihn die ersten beiden. Gebaut werden sie mit `tools/menschen/bau.py`; wer wie aussieht, steht dort oben in `LEUTE`, wer am Tisch wen darstellt, in `leute.js` unter `WER`.
 
 ```sh
 python3 -I tools/menschen/bau.py <Ordner mpfb> <Ordner systemassets>   # braucht numpy und Pillow
