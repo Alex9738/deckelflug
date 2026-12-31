@@ -2902,10 +2902,11 @@ th.length > 1
       for (let b; net.players.length + neu > max && (b = [...net.players].reverse().find((p) => p.bot)); ) botWeg(b.id);
       if (!D.tisch && net.players.length <= max) net.N = Math.min(net.N, Math.max(max, mind()));
     };
-  function botDazu() {
+  // k: Team, dessen freier Platz angetippt wurde. Ohne k kommt er ins kleinere Team
+  function botDazu(k) {
     if (!amHost() || locked() || net.players.length >= voll()) return;
     const [b] = DFBots.fuelle(1, { stufe: +$("onbst").value || undefined, vergeben: net.players, zufall: Math.random });
-    net.players.push({ ...b, k: count(0) > count(1) ? 1 : 0, z: Math.min(...net.players.map((q) => q.z || 0)) });
+    net.players.push({ ...b, k: k ?? (count(0) > count(1) ? 1 : 0), z: Math.min(...net.players.map((q) => q.z || 0)) });
     if (net.players.length > net.N) zahl(net.players.length);
     snd.tick(1);
     lobbySend();
@@ -3185,7 +3186,6 @@ th.length > 1
       b.setAttribute("aria-pressed", on);
       b.disabled = !h && !on;
     });
-    $("onpick").textContent = h ? "Such eine Spielart aus:" : locked() ? "Gerade läuft:" : "Der Gastgeber sucht aus:";
   }
   function lobby() {
     const on = !!net,
@@ -3220,23 +3220,37 @@ th.length > 1
     $("onteams").hidden = !teams;
     $("onleute").hidden = teams;
     plaetze(D, h);
-    $("onkurz").textContent = D.kurz;
     for (const k of [0, 1]) {
       const e = $("on" + k);
       e.replaceChildren(
         ...Array.from({ length: Math.max(2, count(k) + (count(k) < platz() ? 1 : 0)) }, (_, i) => {
           const p = net.players.filter((q) => q.k == k)[i],
-            b = document.createElement(p && !p.bot ? "div" : "button");
+            chef = h == myId && !locked(),
+            tausch = chef && p && p.id == myId && count(1 - k) < platz(), // drüben ist noch Platz
+            b = document.createElement(p && !p.bot && !tausch ? "div" : "button");
           b.className = "seat" + (p ? (live(p.id) || p.bot ? "" : " off") : " free");
           if (p && p.bot) botKnopf(b, p, h);
           else if (p) {
             b.textContent = p.name;
             const s = document.createElement("small");
-            s.textContent = [p.id == myId && "du", p.id == h && "Gastgeber", !live(p.id) && "offline"].filter(Boolean).join(", ");
+            s.textContent = [p.id == myId ? "du" : p.id == h && "Gastgeber", !live(p.id) && "offline"].filter(Boolean).join(", ") + (tausch ? " ⇄" : "");
             b.append(s);
+            if (tausch) {
+              b.setAttribute("aria-label", p.name + ", du, Team wechseln");
+              b.onclick = () => {
+                if (!amHost() || locked()) return;
+                p.k = 1 - k;
+                lobbySend();
+              };
+            }
+          } else if (chef && net.players.length < voll()) {
+            b.classList.add("dazu");
+            b.textContent = "+ Bot";
+            b.setAttribute("aria-label", `Computer ins Team ${k ? "Rot" : "Blau"} holen`);
+            b.onclick = () => botDazu(k);
           } else {
             const me = net.players.find((q) => q.id == myId);
-            b.textContent = me && me.k != k && !locked() ? "Hierher wechseln" : "frei";
+            b.textContent = me && me.k != k && !locked() ? "Wechseln" : "frei";
             b.disabled = !me || me.k == k || locked();
             b.onclick = () => {
               if (!amHost()) return say({ m: "team" });
@@ -3250,17 +3264,16 @@ th.length > 1
     }
     const n = net.players.length,
       auf = !!R || net.run; // es läuft etwas, in das man zurückkann
-    $("oninfo").textContent = !deckel
-      ? n < 2
-        ? "Schick den Link an deine Freunde. Zum Ausprobieren geht es auch allein, dann spielt der Computer mit."
-        : D.teams && !(count(0) && count(1))
-          ? "Ein Team ist leer, dort spielt der Computer."
-          : D.tisch && net.N > n
-            ? `${n} von ${net.N} sind da. Die freien Plätze spielt der Computer.`
-            : n + " Spieler sind dabei."
-      : n < 2 ? "Schick den Link an deine Freunde. Oder hol dir Computer an den Tisch." : !ok ? "In jedem Team muss jemand sitzen." : `${Math.max(count(0), count(1))} gegen ${Math.min(count(0), count(1))}, Zielhilfe ${["lang", "kurz", "aus"][S.lvl]}${S.extras ? ", mit Extras" : ""}`;
-    if (n > max) $("oninfo").textContent = `Hier spielen ${max} gleichzeitig. ${n - max == 1 ? "Einer schaut" : n - max + " schauen"} zu, nach jeder Partie wird durchgewechselt.`;
-    $("onbots").hidden = h != myId || locked();
+    // Nur melden, was man wissen muss
+    const leer = teams && [0, 1].find((k) => !count(k));
+    $("oninfo").textContent =
+      n > max
+        ? n - max == 1 ? "Einer schaut zu" : `${n - max} schauen zu`
+        : deckel && !ok ? `Team ${leer ? "Rot" : "Blau"} ist leer` : D.tisch && net.N > n ? "Freie Plätze spielt der Computer" : "";
+    $("oninfo").hidden = !$("oninfo").textContent;
+    $("onplus").hidden = !D.tisch;
+    $("onbot").hidden = !D.tisch;
+    $("onbots").hidden = h != myId || locked() || (!D.tisch && !net.players.some((p) => p.bot));
     $("onbot").disabled = n >= voll();
     $("onset").hidden = h != myId || auf || !deckel;
     $("onend").hidden = h != myId || !auf;
@@ -3284,7 +3297,19 @@ th.length > 1
       lobbySend();
     };
   }
-  $("onbot").onclick = botDazu;
+  $("onbot").onclick = () => botDazu();
+  // Andere Stärke: Wer schon sitzt, macht einem passenden Computer Platz
+  $("onbst").onchange = () => {
+    if (!amHost() || locked()) return;
+    const da = net.players.filter((p) => !p.bot);
+    net.players = net.players.map((p) => {
+      if (!p.bot) return p;
+      const [b] = DFBots.fuelle(1, { stufe: +$("onbst").value || undefined, vergeben: da, zufall: Math.random });
+      da.push(b);
+      return { ...b, k: p.k, z: p.z };
+    });
+    lobbySend();
+  };
   // Spielerzahl, Tischbild und (ohne Teams) die Leute mit ihren Farben
   let plk = "";
   function plaetze(D, h) {
@@ -3314,7 +3339,7 @@ th.length > 1
         if (p.bot) return botKnopf(e, p, h), e;
         e.textContent = p.name;
         const s = document.createElement("small");
-        s.textContent = [p.id == myId && "du", p.id == h && "Gastgeber", !live(p.id) && "offline"].filter(Boolean).join(", ");
+        s.textContent = [p.id == myId ? "du" : p.id == h && "Gastgeber", !live(p.id) && "offline"].filter(Boolean).join(", ");
         if (s.textContent) e.append(s);
         return e;
       }),

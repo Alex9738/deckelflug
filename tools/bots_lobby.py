@@ -4,13 +4,19 @@ from play import Game
 def ok(b,t):
     print('gut   ' if b else 'FEHLER',t);assert b,t
 with Tisch(2,w=390,h=800) as t:
-    P=t.P[0];namen=lambda i=0:t.js(i,'net.players.map(p=>p.name)');dazu=lambda:(P.click('#onbot'),t.tick(.5))
+    P=t.P[0];namen=lambda i=0:t.js(i,'net.players.map(p=>p.name)');dazu=lambda:(P.locator('button.seat.dazu').first.click(),t.tick(.5))
     t.js(0,"document.querySelector('#ongames .card').click()");t.tick(1)
-    P.select_option('#onbst','4');dazu();dazu()
-    l=t.js(1,'net.players.map(p=>[p.st||0,p.k])');ok(l==[[0,0],[0,1],[4,0],[4,1]],f'beide Teams bekommen einen Computer {l}')
-    ok(P.locator('#onbot').is_disabled(),'mehr als vier geht klassisch nicht')
+    ok(not P.locator('#onbots').is_visible(),'ohne Computer keine Stärke-Auswahl')
+    for k in('Rot','Blau'):P.locator(f'button.seat[aria-label$="{k} holen"]').first.click();t.tick(.4)
+    ok(t.js(1,'net.players.slice(-2).map(p=>[p.bot?1:0,p.k])')==[[1,1],[1,0]],'freien Platz antippen: Computer sitzt im angetippten Team')
+    P.select_option('#onbst','4');t.tick(.4)
+    l=t.js(1,'net.players.map(p=>[p.st||0,p.k])');ok(l==[[0,0],[0,1],[4,1],[4,0]],f'Stärke gilt auch für die, die schon sitzen {l}')
+    ok(P.locator('button.seat.dazu').count()==0,'mehr als vier geht klassisch nicht')
     P.locator('button.seat[aria-label*="entfernen"]').first.click();t.tick(.5);ok(len(namen(1))==3,'wegschicken')
-    dazu();t.js(0,"got({m:'hi',name:'Neu'},'zzz')");t.tick(.3)
+    P.locator('button.seat[aria-label*="entfernen"]').first.click();t.tick(.4)
+    for _ in range(2):
+        v=t.js(0,'net.players[0].k');P.locator('button.seat[aria-label*="Team wechseln"]').click();t.tick(.4);ok(t.js(1,'net.players[0].k')==1-v,'Gastgeber wechselt das Team')
+    dazu();dazu();t.js(0,"got({m:'hi',name:'Neu'},'zzz')");t.tick(.3)
     ok('Neu' in namen() and len(namen())==4 and t.js(0,'net.g')=='deckel','ein Mensch kommt, ein Computer macht Platz')
     t.js(0,"got({m:'bye'},'zzz')");t.tick(.3);dazu();P.click('#onstart');t.tick(3);dran=set()
     for _ in range(900):

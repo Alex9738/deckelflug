@@ -756,6 +756,7 @@
       button.leut {
         text-align: left;
         font: inherit;
+        font-weight: 700;
         color: inherit;
       }
       .seat {
@@ -785,6 +786,12 @@
         color: var(--dim);
         font-size: 14px;
         text-align: left;
+      }
+      .seat.dazu {
+        border-color: #ffb52e99;
+        color: var(--ink);
+        font-size: 17px;
+        text-align: center;
       }
       .alt2 small {
         display: block;
@@ -998,7 +1005,7 @@
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
         gap: 8px;
-        margin: 6px 0 8px;
+        margin: 12px 0;
       }
       .card {
         display: grid;
@@ -1030,10 +1037,13 @@
         cursor: default;
         opacity: 0.45;
       }
-      #onkurz {
-        margin: 0 2px 8px;
-        color: var(--ink);
-        min-height: 2.9em;
+      #onbots {
+        margin: 0 0 8px;
+      }
+      #onbots :only-child,
+      #onbot[hidden] + select {
+        grid-column: 1 / -1;
+        flex: 1;
       }
       /* Mit vielen Leuten wird die Lobby lang, der Startknopf bleibt trotzdem sichtbar */
       #onstart {
@@ -1696,14 +1706,12 @@
         <button class="alt2 link" id="onqr" aria-expanded="false" aria-controls="qr">QR-Code</button></div>
         <div id="qr" hidden><svg role="img" aria-label="QR-Code zum Beitreten" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path fill="#1b120e" /></svg><p>Mit der Handykamera scannen und mitspielen</p></div>
         <input id="onurl" readonly hidden aria-label="Einladungslink" />
+        <div id="ongames"></div>
         <div id="onplus"><svg id="ontisch" viewBox="0 0 64 64" fill="none" aria-hidden="true"></svg><p aria-live="polite"><b id="onzahl">4</b> Spieler</p><button id="onn-" aria-label="Ein Spieler weniger">−</button><button id="onn+" aria-label="Ein Spieler mehr">+</button></div>
-        <div id="onbots" class="wahl" hidden><button class="alt2" id="onbot">🤖 Computer dazuholen</button><select id="onbst" aria-label="Stärke der Computer"><option value="0">Gemischt</option><option value="1">Mittel</option><option value="2">Gut</option><option value="3">Sehr gut</option><option value="4">Extrem gut</option></select></div>
         <div class="teams" id="onteams"><div style="--t: var(--a)"><b>Blau</b><div id="on0"></div></div><div style="--t: var(--b)"><b>Rot</b><div id="on1"></div></div></div>
         <div id="onleute" hidden></div>
-        <div class="lab" id="onpick" role="status"></div>
-        <div id="ongames"></div>
-        <p id="onkurz" aria-live="polite"></p>
-        <div class="foot"><button id="onrules">So geht's</button><button id="onset">Zielhilfe und Extras</button><button id="onend">Spiel beenden</button></div>
+        <div id="onbots" class="wahl" hidden><button class="alt2" id="onbot" aria-label="Computer dazuholen">+ Bot</button><select id="onbst" aria-label="Stärke der Computer"><option value="0">Bots: gemischt</option><option value="1">Bots: mittel</option><option value="2">Bots: gut</option><option value="3">Bots: sehr gut</option><option value="4">Bots: extrem gut</option></select></div>
+        <div class="foot"><button id="onrules">Regeln</button><button id="onset">Optionen</button><button id="onend">Spiel beenden</button></div>
         <p id="oninfo" role="status"></p>
         <button class="go" id="onstart">Spiel starten</button>
       </div>
