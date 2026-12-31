@@ -475,7 +475,8 @@ function makePerson(T, d, k, tex, o = {}) {
   });
   const h = (n) => V(...B[id[n]].h);
   // Schuhe und Socken: Form und Bilder aus Schuh (unten), Farben und Machart je Person
-  const fuss = d.fuss || { sohle: -0.025 },
+  const SITZ = 84, // Höhe der Hüfte über dem Boden, passend zum Hocker
+    fuss = d.fuss || { sohle: -0.025 },
     gk = (B[id.LeftToeBase].h[2] - B[id.LeftFoot].h[2]) / 0.148;
   {
     const F = B[id.LeftFoot].h,
@@ -799,12 +800,28 @@ function makePerson(T, d, k, tex, o = {}) {
       dir = T0.clone().normalize();
     const c = (L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist),
       sx = H.s == "Right" ? -1 : 1,
+      quer = L1 * Math.sqrt(Math.max(0, 1 - c * c)),
       pole = V(sx * 0.75, -0.85, -0.25);
     pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+    // Hand auf dem Tisch: Ellbogen so tief sinken lassen, dass der Unterarm gerade noch über der Tischkante liegt
+    const auf = Math.min(1, Math.max(0, (13 - H.wp.y * S + 125) / 6));
+    if (auf > 0) {
+      const tief = V(sx * 0.35, -1, -0.12),
+        ziel = 129.5 / S - p[a].y - dir.y * L1 * c;
+      tief.addScaledVector(dir, -tief.dot(dir)).normalize();
+      let u = 0,
+        o = 1;
+      for (let i = 0; i < 6; i++) {
+        const m = (u + o) / 2;
+        v1.copy(pole).lerp(tief, m).normalize();
+        v1.y * quer > ziel ? (u = m) : (o = m);
+      }
+      pole.lerp(tief, u * auf).normalize();
+    }
     const e = dir
       .clone()
       .multiplyScalar(L1 * c)
-      .addScaledVector(pole, L1 * Math.sqrt(Math.max(0, 1 - c * c)));
+      .addScaledVector(pole, quer);
     v3.copy(H.el).sub(H.up).applyQuaternion(D[a]).normalize();
     D[a].premultiply(q1.setFromUnitVectors(v3, v1.copy(e).normalize()));
     follow(f);
@@ -851,7 +868,7 @@ function makePerson(T, d, k, tex, o = {}) {
       z = Math.sin(B[id.Head].h[1] * 977 + i * 2.1),
       nei = i ? -0.2 - 0.05 * z : 0.12 + 0.05 * z, // Neigung des Unterschenkels
       aus = 0.13 + 0.04 * z,
-      hu = hh.clone().sub(h("Hips")).add(V(0, 84 / S, 0)),
+      hu = hh.clone().sub(h("Hips")).add(V(0, SITZ / S, 0)),
       hoch = Math.max(-0.5, Math.min(0.42, (ff.y - fuss.sohle + L2 * Math.cos(nei) - hu.y) / L1)),
       w = Math.sqrt(1 - hoch * hoch) * L1,
       knie = hu.clone().add(V(x * Math.sin(aus) * w, hoch * L1, Math.cos(aus) * w)),
@@ -997,7 +1014,7 @@ function makePerson(T, d, k, tex, o = {}) {
     update() {
       lebe();
       D[0].identity();
-      p[0].set(st.shift, 84 / S, 0);
+      p[0].set(st.shift, SITZ / S, 0);
       rel(0, X, st.lean * 0.3);
       rel(0, Z, st.sway * 0.25);
       B.forEach((b, i) => {
