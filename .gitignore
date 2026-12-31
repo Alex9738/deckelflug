@@ -1,2 +1,5 @@
 __pycache__/
 hf*.log
+node_modules/
+tools/.venv/
+tools/out/

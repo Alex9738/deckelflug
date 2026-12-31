@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Nur für die Tests, das Spiel selbst braucht das nicht",
+  "dependencies": { "ws": "8.18.0" }
+}

@@ -1119,7 +1119,7 @@
           if (q > 140) (c.vy = Math.max(c.vy, q * 0.12)), (c.y += 0.03);
         }
         snd.cap(Math.min(1, q / 220));
-        if (q > 60) puff(c.x, c.y + 0.6, c.z, "funke", Math.min(1.6, q / 160));
+        if (q > 60) puff((a.x + b.x) / 2, Math.max(a.y, b.y) + 0.6, (a.z + b.z) / 2, "funke", Math.min(1.6, q / 160));
         buzz(10);
       }
     return bad;
@@ -2324,7 +2324,8 @@
       return;
     }
     if (m.m == "ping" || m.m == "hi") {
-      if (amHost() && id != myId) {
+      // Es antwortet der Erste außer dem Absender: Kommt der Gastgeber selbst zurück, kennt er die Runde nicht mehr
+      if (id != myId && (net.players.find((q) => q.id != id && live(q.id)) || {}).id == myId) {
         const p = net.players.find((q) => q.id == id);
         if (p) p.name = m.name;
         else if (net.players.length < 4 && !locked()) net.players.push({ id, name: m.name, k: count(0) > count(1) ? 1 : 0 });

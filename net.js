@@ -2,6 +2,8 @@
    Raum und Schlüssel stehen nur im Link hinter dem #, der Vermittler sieht nur Zeichensalat. */
 window.DFNet = (() => {
   const BROKER = window.DF_BROKER || ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt"];
+  // Neue Räume: zuerst HiveMQ (gemessen rund 45 ms hin und zurück, EMQX rund 370 ms). Die Nummern in BROKER stehen in alten Links und bleiben.
+  const ORDER = BROKER.length > 1 ? [1, 0, 2] : [0];
   const b64 = (u) => btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""),
     un64 = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)),
     rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
@@ -36,9 +38,8 @@ window.DFNet = (() => {
     let c = null,
       b = at ? at.b : 0;
     if (at) c = await dial(b, id);
-    else for (b = 0; b < BROKER.length && !c; b++) c = await dial(b, id).catch(() => null);
+    else for (b of ORDER) if ((c = await dial(b, id).catch(() => null))) break;
     if (!c) throw new Error("kein Vermittler");
-    if (!at) b--;
     const room = at ? at.room : b64(rnd(9)),
       raw = at ? at.key : b64(rnd(16)),
       key = await crypto.subtle.importKey("raw", un64(raw), "AES-GCM", false, ["encrypt", "decrypt"]),
@@ -53,8 +54,18 @@ window.DFNet = (() => {
         try {
           const u = new Uint8Array(p),
             d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(0, 12) }, key, u.slice(12))));
-          if (d.s == sid || !(d.n > (seen[d.s] || 0))) return; // eigene, doppelte oder alte Nachricht
-          seen[d.s] = d.n;
+          if (d.s == sid) return; // eigene Nachricht
+          // Schnelle Nachrichten (f) dürfen verloren gehen, von ihnen zählt nur die neueste. Sichere kommen beim Vermittler
+          // manchmal erst nach einer neueren schnellen an: Sie werden nie als veraltet verworfen, nur doppelte fallen weg.
+          const q = (seen[d.s] = seen[d.s] || { f: 0, r: new Set() });
+          if (d.f) {
+            if (d.n <= q.f) return;
+            q.f = d.n;
+          } else {
+            if (q.r.has(d.n)) return;
+            q.r.add(d.n);
+            if (q.r.size > 400) q.r.delete(q.r.values().next().value);
+          }
           on.msg(d.m, d.i);
         } catch (e) {
           if (e.name != "OperationError") console.error(e);
@@ -67,7 +78,7 @@ window.DFNet = (() => {
     return {
       link: "#spiel-" + b + room + raw,
       send(m, fast) {
-        const d = { s: sid, i: id, n: ++n, m };
+        const d = { s: sid, i: id, n: ++n, f: fast ? 1 : 0, m };
         out = out.then(async () => {
           const iv = rnd(12),
             x = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(d)))),

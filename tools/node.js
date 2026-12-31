@@ -3,16 +3,17 @@ const fs = require("fs"),
   vm = require("vm"),
   path = require("path"),
   root = path.dirname(__dirname);
-const T = require("/home/claude/t/package/build/three.min.js");
+const T = require(root + "/three.min.js");
 const els = {},
-  el = () => ({ hidden: false, style: { setProperty() {} }, dataset: {}, classList: { toggle() {}, add() {}, remove() {} }, textContent: "", innerHTML: "", value: "", className: "", firstChild: {}, lastChild: {}, addEventListener() {}, setAttribute() {} });
+  el = () => ({ hidden: false, style: { setProperty() {} }, dataset: {}, classList: { toggle() {}, add() {}, remove() {} }, textContent: "", innerHTML: "", value: "", className: "", firstChild: {}, lastChild: {}, addEventListener() {}, setAttribute() {}, replaceChildren() {}, append() {}, focus() {}, createTHead: el, createTBody: el, insertRow: el });
 const obj = () => ({ position: new T.Vector3(), t: 9, w: 0, ax: new T.Vector3(1, 0, 0), fill() {} });
 const box = {
   console, Math, performance, THREE: T, innerWidth: 390, innerHeight: 800, devicePixelRatio: 1,
   matchMedia: () => ({ matches: false }), localStorage: { getItem: () => null, setItem() {} }, navigator: {},
-  requestAnimationFrame() {}, addEventListener() {},
-  document: { getElementById: (i) => (els[i] = els[i] || el()), querySelectorAll: () => [], addEventListener() {} },
-  makeBar: () => ({ FL: -125, sn: { add() {}, remove() {} }, cam: new T.PerspectiveCamera(), rd: { setPixelRatio() {}, setSize() {} }, bottle: obj, cap: obj, og: {}, dots: [], fairy: [] }),
+  requestAnimationFrame() {}, addEventListener() {}, setTimeout, clearTimeout, setInterval, clearInterval,
+  location: { hostname: "localhost", hash: "", pathname: "/" }, history: { replaceState() {} }, DFNet: { id: () => "test", parse: () => null },
+  document: { getElementById: (i) => (els[i] = els[i] || el()), querySelectorAll: () => [], createElement: el, addEventListener() {} },
+  makeBar: () => ({ FL: -125, setQ() {}, puff() {}, mood() {}, blobs: [], sn: { add() {}, remove() {} }, cam: new T.PerspectiveCamera(), rd: { setPixelRatio() {}, setSize() {}, render() {} }, bottle: obj, cap: obj, og: {}, dots: [], fairy: [] }),
   makePerson: () => ({ st: {}, g: {} }), fetch: async () => ({ ok: true, json: async () => ({}) }),
 };
 box.window = box;
