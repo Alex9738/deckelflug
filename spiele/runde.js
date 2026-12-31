@@ -39,11 +39,11 @@ DFGames.add({
       return {
         neu: { kr: -1 }, // wer trägt die Krone
         zeit: (v) => ZEIT[t.s.r == 1 && !v ? 0 : 1],
-        liebling: () => t.s.kr,
+        mal: (j) => (t.s.kr == j ? 2 : 1), // die Felder unter der Krone zählen doppelt
         nachFlug() {
           const s = t.s;
           if (!s.v) return t.wurf(1);
-          t.zaehlen((j) => (s.kr == j ? 2 : 1));
+          t.zaehlen(this.mal);
           const m = Math.max(...s.pk),
             v = s.pk.map((p, i) => i).filter((i) => s.pk[i] == m);
           s.kr = v.length == 1 ? v[0] : v.includes(s.kr) ? s.kr : -1;

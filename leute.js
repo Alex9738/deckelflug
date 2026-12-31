@@ -13,15 +13,15 @@ window.DFLeute = (() => {
     C1 = [0.4, 1.5, 0.4],
     CT = [0.34, 0.5, 0.22],
     CE = [0.02, 0.08, 0.04];
-  // Wer sieht aus wie wer? Stammgäste nach ihrem Namen, Mitspieler der Reihe nach unter denen, die noch frei sind
-  const WER = { Kalle: "kalle", "Oma Gerda": "gerda", Rosi: "rosi", "Tante Inge": "inge", Schorsch: "schorsch", Moni: "moni", Pit: "pit", Elke: "elke", Hilde: ["gerda", "#8d6a48"], Heinz: ["schorsch", "#6b4a30"], "Der Wirt": 1, Jupp: 0 },
+  // Wer sieht aus wie wer? Stammgäste wie in bots.js, Mitspieler der Reihe nach unter denen, die noch frei sind
+  const wer = (p) => (p && p.bot ? DFBots.von(p).figur : null),
     FREI = [0, "elke", "pit", "moni", 1, "schorsch", "rosi", "kalle", "inge", "gerda"];
   function figur(a, i) {
     const pl = a.players || [],
-      weg = pl.filter((p) => p.bot && p.name in WER).map((p) => [].concat(WER[p.name])[0]),
+      weg = pl.map(wer).filter(Boolean).map((w) => w[0]),
       p = pl[i];
     let w = null;
-    if (p && p.bot) w = p.name in WER ? WER[p.name] : null;
+    if (p && p.bot) w = wer(p);
     else if (p) w = FREI.filter((n) => !weg.includes(n))[pl.slice(0, i).filter((q) => !q.bot).length];
     w = [].concat(w == null ? i % 2 : w);
     return typeof w[0] == "string" && !a.da(w[0]) ? [i % 2] : w;

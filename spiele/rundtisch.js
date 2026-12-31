@@ -5,9 +5,10 @@
 
      DFRundtisch.plan(n)            Lage bei n Leuten am Tisch, rechnet nur: { M, TR, rf, w(j), ort(j,x,z), wert(x,z,j), weg(x,z,j), flasche(j,f), los(j) }
      DFRundtisch.baue(api, (t) => regel)   Spielmodul für create(). Der Stand t.s hat immer ph, r, v, nr, pk, ab, tr, da, hi; regel.neu kommt dazu.
-     regel: neu, zeit(v), wirft(i), liebling(i), nachFlug(), weiter(wait)            Ablauf, nur Rechner (wirft: alle)
+     regel: neu, zeit(v), wirft(i), mal(j), nachFlug(), weiter(wait)            Ablauf, nur Rechner (wirft: alle; mal(j) = so oft zählt der Platz von j)
             wechsel(alt), gezaehlt(p,t), hud(), tip(), wurfname(), marke(i), male(dt)   Anzeige, alle
-            eingabe(i,m), tippt(e), knopf(), knopfBild(), haelt(zeit), geht(i), jubelt(i), platzWar(i)  bei Bedarf */
+            eingabe(i,m), tippt(e), knopf(), knopfBild(), haelt(zeit), geht(i), jubelt(i), platzWar(i)  bei Bedarf
+     DFRundtisch.ueberlege(o)       so sucht ein Bot sein Ziel, siehe dort. Wer die Bots sind, steht in bots.js */
 window.DFRundtisch = (() => {
   const MASS = 0.86, // so groß sind die Felder gegen die klassische Matte: Bei 16 Leuten berühren sie sich gerade nicht
     RAND = 28, // Flaschenmitte bis Tischkante
@@ -58,6 +59,109 @@ window.DFRundtisch = (() => {
       flasche: (j, f) => ort(j, f ? DFFeld.MASS.FLASCHE_X : -DFFeld.MASS.FLASCHE_X, DFFeld.MASS.FLASCHE_Z),
       los: (j) => M.ort(j, TR - 9, Math.min(27, (Math.PI * rf) / n - LINKS)), // höchstens in die Mitte zwischen meiner und der nächsten Flasche
     };
+  }
+
+  /* Ein Bot überlegt. Er kennt nur, was jeder auf dem Tisch sieht: Felder, liegende Korken, Hindernisse, die Krone. Was andere gerade zielen, kommt hier nicht hinein.
+     o: { P, i, da, K, start, welt, weit, tempo(weite, art), mal(j), bot, zufall, dreh, merk }
+        K = liegende Korken [{ i, … }], start = sein bereiter Korken, weit = Weite bei voller Kraft, merk = {} zum Merken gleicher Rechnungen
+     Als Generator, damit sich das Rechnen auf viele Bilder verteilt: Jedes yield liefert den besten Wurf bis dahin, [Richtung, Kraft, Art], noch ohne Fehler. */
+  const TIEFE = [36, 46, 56, 62, 68, 74, 80, 86], // Zielpunkte in den Feldern, von der Spitze bis zur Theke
+    NETZ = [-1.6, -0.8, 0, 0.8, 1.6].map((s) => [s, Math.exp((-s * s) / 2)]);
+  function* ueberlege(o) {
+    const { P, i, da, K, start, welt, bot, merk } = o,
+      g = bot.gewicht,
+      sitz = da.indexOf(i),
+      m = da.length,
+      x0 = start.p[0],
+      z0 = start.p[2],
+      lohn = (p) => (p > 3 ? g.theke : g.feld) * p,
+      zu = (x, z, k = 1) => [Math.atan2(x - x0, z - z0), Math.min(0.97, (Math.hypot(x - x0, z - z0) * k) / o.weit)],
+      // Auf den Platz unter der Krone zielen viele zugleich, da räumt einer den anderen ab
+      mal = (j) => (o.mal(j) > 1 ? (o.mal(j) * g.krone) / (1 + 0.12 * (m - 2)) : 1),
+      flaschen = da.flatMap((_, j) => [0, 1].map((f) => ({ ...P.flasche(j, f), j })));
+    // Wie weit kommt er auf diesem Strahl, bis eine Flasche im Weg steht? Die Flaschen am Ziel selbst fangen ihn höchstens dort auf
+    const bis = (ex, ez, d, j) => {
+      let r = 1e9;
+      for (const b of flaschen) {
+        const v = (b.x - x0) * ex + (b.z - z0) * ez;
+        if (v > 0 && v < r && Math.abs((b.x - x0) * ez - (b.z - z0) * ex) < RB + R - 0.4 && !(b.j == j && v > d - 16)) r = v;
+      }
+      return r - RB - R;
+    };
+    // 1. Je Nachbar der beste Zielpunkt. Zählt, was der eigene Fehler im Mittel übrig lässt. Alle Plätze sind gleich gebaut, darum reicht einmal rechnen
+    const ziele = [];
+    for (let q = 1; q < m; q++) {
+      const j = (sitz + q) % m,
+        k = [m, q, bot.winkel, bot.kraft, bot.stil].join();
+      if (!merk[k]) {
+        let best = { n: -1 };
+        for (const t of TIEFE) {
+          const c = P.ort(j, 0, t),
+            d = Math.hypot(c.x - x0, c.z - z0),
+            ex = (c.x - x0) / d,
+            ez = (c.z - z0) / d;
+          let n = 0,
+            s = 0;
+          for (const [a, u] of NETZ) {
+            const r = a * bot.winkel,
+              fx = ex - ez * r,
+              fz = ez + ex * r,
+              ende = bis(fx, fz, d, j);
+            for (const [b, v] of NETZ) {
+              const l = Math.min(ende, d * (1 + b * bot.kraft));
+              n += u * v * lohn(P.wert(x0 + fx * l, z0 + fz * l, j));
+              s += u * v;
+            }
+          }
+          // Quer über die Mitte fliegen alle durcheinander
+          n *= 1 - 0.35 * Math.min(1, (m - 2) / 6) * Math.max(0, 1 - Math.abs(x0 * ez - z0 * ex) / (P.TR * 0.5));
+          if (d < o.weit * 0.97 && n / s > best.n) best = { n: n / s, t, soll: lohn(P.wert(c.x, c.z, j)) };
+        }
+        merk[k] = best;
+        yield null;
+      }
+      const e = merk[k];
+      if (e.n <= 0) continue;
+      const c = P.ort(j, 0, e.t);
+      ziele.push({ n: e.n * mal(da[j]) + 0.02 * o.zufall(), soll: e.soll * mal(da[j]), w: zu(c.x, c.z), art: +(o.zufall() < g.flach) });
+    }
+    ziele.sort((a, b) => b.n - a.n);
+    // Punkte, wie sie gerade liegen: meine zählen, fremde stören mich, je nachdem, wie gern ich wegschieße
+    const stand = (Z) =>
+        Z.reduce((s, c) => {
+          if (c.st != 1) return s;
+          let p = 0;
+          for (let j = 0; j < m; j++) if (da[j] != c.i) p += (c.i == i ? lohn : Number)(P.wert(c.p[0], c.p[2], j)) * mal(da[j]);
+          return s + (c.i == i ? p : -g.raus * p);
+        }, 0),
+      vorher = stand(K);
+    // 2. Fremde Korken, die viel einbringen, und eigene, die noch weiter könnten: flach drauf
+    const stoss = K.filter((c) => c.st == 1)
+      .map((c) => ({ c, u: Math.max(...da.map((j, q) => (j == c.i ? 0 : P.wert(c.p[0], c.p[2], q)))) }))
+      .filter(({ c, u }) => (c.i == i ? u == 1 || u == 2 : u > 1))
+      .map(({ c, u }) => ({ n: -9, soll: 0, stoss: true, w: zu(c.p[0], c.p[2], 1.25), art: 1, u: c.i == i ? 1 : u * g.raus }))
+      .sort((a, b) => b.u - a.u)
+      .slice(0, g.raus > 0.5 ? 3 : 1);
+    let best = ziele[0] || { w: zu(0, 0), art: 0, n: 0 };
+    const raus = (z) => [z.w[0], z.w[1], z.art],
+      reihe = [...ziele.slice(0, Math.max(1, bot.prueft - stoss.length)), ...stoss].slice(0, bot.prueft),
+      fertig = [];
+    yield raus(best);
+    // 3. Die besten im Kopf durchspielen, mit denselben Formeln wie der echte Flug
+    for (let q = 0; q < reihe.length; q++) {
+      const z = reihe[q],
+        Z = [...K, start].map((c) => ({ ...c, p: [...c.p], q: [...c.q], v: [...c.v], l: [...c.l], w: [...c.w], a: [...c.a] }));
+      Z.forEach(welt.frisch);
+      welt.wurf(Z[K.length], +z.w[0].toFixed(4), +o.tempo(z.w[1] * o.weit, z.art).toFixed(1), z.art, o.dreh);
+      for (let n = 1; n < 1200 && welt.schritt(Z); n++) if (n % 24 == 0) yield raus(best);
+      const d = stand(Z) - vorher;
+      // Beim Feld gilt der Mittelwert mit Fehler, gebessert oder verschlechtert um das, was der Flug anders macht. Ein Stoß gelingt nicht jedem
+      const n = z.stoss ? d * Math.max(0.25, 1 - bot.winkel * 14) : z.n + 0.75 * (d - z.soll);
+      fertig.push({ ...z, n });
+      if (!z.stoss && !z.zwei && d < z.soll - 0.9 && reihe.length < bot.prueft + 3) reihe.push({ ...z, art: 1 - z.art, zwei: true }); // steht etwas im Weg? Andere Wurfart
+      best = fertig.reduce((a, b) => (b.n > a.n ? b : a));
+    }
+    yield raus(DFBots.waehle(bot, fertig, o.zufall) || best);
   }
 
   // Zeichnet Drachen, Theke und Flaschenplätze in den Einheiten der Matte: x ±28, z 10 bis 98
@@ -154,6 +258,7 @@ window.DFRundtisch = (() => {
     let s = { ph: "ziel", r: 1, v: 0, nr: 0, z: 0, g: pl.map(() => 0), pk: pl.map(() => 0), ab: pl.map(() => 0), tr: pl.map(() => 2 * VOLL), da: pl.map((_, i) => i), hi: [], erg: [], w: null, ft: 0 },
       K = [], // erst alle ersten, dann alle zweiten Würfe
       wunsch = {}, // Platz -> [Richtung, Kraft, Art], kennt nur der Rechner
+      kopf = {}, // Platz -> { gen, w, fertig }: was die Computer gerade überlegen
       bahn = null, // laufender Flug auf diesem Gerät
       zeit = 0,
       wait = 0,
@@ -195,6 +300,7 @@ window.DFRundtisch = (() => {
       s.w = null;
       s.ft = 0;
       wunsch = {};
+      kopf = {};
       zeit = regel.zeit(v);
       s.z = Math.ceil(zeit);
       if (!v) K = frisch();
@@ -219,23 +325,40 @@ window.DFRundtisch = (() => {
       bt = pl.map(() => 1.2 + Math.random() * 4);
       a.sync();
     }
-    // Der Computer sucht sich jemanden aus, am liebsten den, den die Spielart nennt, und trifft nicht immer
-    function denk(i) {
-      const c = K[s.v * n + i],
-        b = s.v ? K.filter((o) => o.st == 1 && o.i != i && punkte(o, i)) : [];
-      let q,
-        k = 1;
-      let flach = +(Math.random() < 0.3);
-      if (b.length && Math.random() < 0.4) (q = { x: b[0].p[0], z: b[0].p[2] }), (k = 1.25), (flach = 1);
-      else {
-        const m = s.da.filter((j) => j != i),
-          l = regel.liebling ? regel.liebling(i) : -1,
-          j = l >= 0 && l != i && Math.random() < 0.35 ? l : m[Math.floor(Math.random() * m.length)],
-          f = Math.random();
-        q = P.ort(sitz[j], (Math.random() - 0.5) * 14, f < 0.3 ? 38 : f < 0.62 ? 58 : f < 0.87 ? 70 : 84);
+    /* Die Computer überlegen nebenbei, reihum in kleinen Happen, höchstens DENKZEIT Millisekunden je Schritt.
+       Wird vorher abgeschickt, gilt der beste Wurf bis dahin. Der Fehler kommt erst ganz am Ende dazu. */
+    const DENKZEIT = a.denkzeit || 1,
+      merk = {},
+      bots = pl.map(DFBots.von); // für Menschen der Ersatz, falls sie ausfallen
+    function kopfAuf(i) {
+      baueWelt();
+      const c = K[s.v * n + i];
+      return (kopf[i] = kopf[i] || {
+        w: null,
+        fertig: false,
+        gen: DFRundtisch.uhr(ueberlege({ P, i, da: s.da, K: K.filter((o) => o.st == 1 && o != c), start: c, welt, weit: WEIT, tempo: schuss.tempo, mal: regel.mal || (() => 1), bot: bots[i], zufall: Math.random, dreh: i % 2 ? -1 : 1, merk })),
+      });
+    }
+    const weiterdenken = (k) => {
+      const { value, done } = k.gen.next();
+      if (value) k.w = value;
+      return (k.fertig = !!done);
+    };
+    let dran = 0;
+    function denke() {
+      const wer = pl.map((_, i) => i).filter((i) => wirft(i) && !echt(i) && !wunsch[i] && !(kopf[i] && kopf[i].fertig));
+      if (!wer.length) return;
+      const t0 = performance.now();
+      for (let q = 0; q < DENKZEIT * 20 && performance.now() - t0 < DENKZEIT && wer.length; q++) {
+        const p = dran++ % wer.length;
+        if (weiterdenken(kopfAuf(wer[p]))) wer.splice(p, 1);
       }
-      const d = Math.hypot(q.x - c.p[0], q.z - c.p[2]) * k;
-      return [Math.atan2(q.x - c.p[0], q.z - c.p[2]) + (Math.random() - 0.5) * 0.13, clamp((d / WEIT) * (1 + (Math.random() - 0.5) * 0.2), 0.08, 0.95), flach];
+    }
+    function denk(i) {
+      const k = kopfAuf(i);
+      while (!k.w && !k.fertig) weiterdenken(k);
+      const [w, p] = DFBots.fehler(bots[i], k.w[0], k.w[1], Math.random);
+      return [w, clamp(p, 0.05, 1), k.w[2]];
     }
     const AUSHOLEN = 11; // Rechenschritte, bis der Finger trifft
     function abflug() {
@@ -292,10 +415,12 @@ window.DFRundtisch = (() => {
       if (s.ph == "ziel") {
         zeit -= dt;
         let offen = 0;
+        denke();
         for (let i = 0; i < n; i++) {
           if (!wirft(i)) s.g[i] = 0;
           else if (!echt(i)) {
-            if ((bt[i] -= dt) < 0) s.g[i] = 1;
+            if ((bt[i] -= dt) < 0 && (wunsch[i] || (kopf[i] && kopf[i].fertig))) s.g[i] = 1;
+            else if (bt[i] < 0) offen++; // überlegt noch
           } else if (!wunsch[i]) (s.g[i] = 0), offen++;
         }
         if (!offen && pl.some((_, i) => echt(i)) && !(regel.haelt && regel.haelt(zeit))) zeit = Math.min(zeit, 0.8); // alle fertig: kurz Luft, falls einer noch einmal zieht
@@ -973,7 +1098,7 @@ window.DFRundtisch = (() => {
       nums: () => [s.ft],
       load(q, p) {
         const { k, ...r } = q;
-        if (r.ph != s.ph || r.nr != s.nr) (wunsch = {}), (wait = 0), (bt = pl.map(() => 1 + Math.random() * 3));
+        if (r.ph != s.ph || r.nr != s.nr) (wunsch = {}), (kopf = {}), (wait = 0), (bt = pl.map(() => 1 + Math.random() * 3));
         const um = r.da.join() != s.da.join();
         s = r;
         if (um) setze();
@@ -1257,6 +1382,6 @@ window.DFRundtisch = (() => {
       },
     };
   }
-  return { plan, baue, R, DING, MASS };
+  return { plan, baue, ueberlege, uhr: (g) => g, R, DING, MASS };
 })();
 if (typeof module != "undefined") module.exports = DFRundtisch;

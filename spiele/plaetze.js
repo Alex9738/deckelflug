@@ -3,7 +3,7 @@
      DFPlaetze.COL[i]         Farbe von Platz i, beliebig viele
      DFPlaetze.tisch(n)       runder Tisch: { n, R, w(i), ort(i, r, q), sicht(i, x, z) }
      DFPlaetze.wahl(pl, max, jeTeam)   wer spielt, wenn nicht alle gleichzeitig dran sind (wer am längsten zugeschaut hat, zuerst)
-     DFPlaetze.auffuellen(pl, n)       freie Plätze mit Computergästen besetzen */
+     DFPlaetze.auffuellen(pl, n, stufe)   freie Plätze mit Computergästen aus bots.js besetzen, ohne stufe gemischt */
 window.DFPlaetze = (() => {
   const MAX = window.DF_MAX || 16;
   // Die ersten vier sind die alten Teamfarben, danach möglichst weit auseinander
@@ -20,7 +20,6 @@ window.DFPlaetze = (() => {
       };
     COL.push("#" + f(0) + f(8) + f(4));
   }
-  const GAESTE = ["Der Wirt", "Kalle", "Oma Gerda", "Jupp", "Rosi", "Tante Inge", "Uli", "Manni", "Der Postbote", "Hilde", "Schorsch", "Moni", "Pit", "Elke", "Der Neue", "Heinz"];
   /* Runder Tisch: Platz 0 sitzt bei +z, die anderen der Reihe nach rundherum. Jeder braucht rund 66 Einheiten Kante,
      und seine Felder müssen vorn neben die der Nachbarn passen, deshalb wächst der Tisch mit. w = Richtung nach außen, r = Abstand zur Mitte, q = nach rechts aus Sicht des Sitzenden. */
   const tisch = (n) => {
@@ -47,6 +46,6 @@ window.DFPlaetze = (() => {
       );
     return pl.filter((p) => dabei.has(p));
   };
-  const auffuellen = (pl, n) => [...pl, ...Array.from({ length: Math.max(0, n - pl.length) }, (_, i) => ({ id: "#" + i, name: GAESTE[i % GAESTE.length], bot: true }))];
+  const auffuellen = (pl, n, stufe) => [...pl, ...DFBots.fuelle(Math.max(0, n - pl.length), { stufe, vergeben: pl, zufall: Math.random })];
   return { MAX, COL, tisch, wahl, auffuellen };
 })();
