@@ -60,12 +60,14 @@
   /* Ton: kurze Geräusche statt Dateien. Der AudioContext entsteht erst bei einer Berührung (iOS). */
   const puff = (...a) => !quiet && bar && bar.puff(...a);
   let quiet = false, // true, während der Computer im Kopf probiert
+    demo = false, // im Startbild spielen die beiden am Tisch von allein, siehe demoAn()
+    still = false, // true, während diese Partie rechnet: kein Ton, kein Rütteln, keine Meldung
     out = null,
     nb = null,
     rub = null;
   const last1 = {},
     bus = () => {
-      if (!S.sound || quiet || !ac || ac.state != "running") return null;
+      if (!S.sound || quiet || still || !ac || ac.state != "running") return null;
       return out;
     },
     // gleiche Geräusche nicht übereinander stapeln
@@ -230,25 +232,26 @@
   };
   const buzz = (n) => {
     try {
-      !quiet && navigator.vibrate && navigator.vibrate(n);
+      !quiet && !still && navigator.vibrate && navigator.vibrate(n);
     } catch (e) {}
   };
 
   /* Spielablauf */
-  const duo = (k) => S.mode == 2 || (S.mode == 3 && !k) || (S.mode == 4 && !!k), // Team k hat zwei Spieler
+  const stufe = () => (demo ? 1 : S.lvl); // Stärke des Computers
+  const duo = (k) => !demo && (S.mode == 2 || (S.mode == 3 && !k) || (S.mode == 4 && !!k)), // Team k hat zwei Spieler
     tn = (k) => (duo(k) ? S.names[k] + " + " + S.names[k + 2] : S.mode == 0 && k ? "Computer" : S.names[k]);
   /* Der Stand G ist reines JSON und online für alle gleich.
      akt = Abschnitt: karten, ziel, wertung, joker, verteilen, trinken, ende. nr zählt jeden Abschnitt.
      r = Stand der Regeln (regeln.js), dran = wer gerade schnippt, w = Wertung der Runde.
      In „ziel“ rechnet, wer dran ist, sonst der Gastgeber. Alle anderen schicken nur ihre Wahl. */
   const team = () => G.dran.team,
-    isAI = () => (net && net.run ? gone() && !far() : S.mode == 0 && team() == 1);
+    isAI = () => demo || (net && net.run ? gone() && !far() : S.mode == 0 && team() == 1);
   const who = () => {
     if (net && net.run && G.akt != "ziel" && G.akt != "karten") return (net.players.find((p) => p.id == boss()) || {}).name || "den Gastgeber";
     return duo(team()) ? S.names[team() + 2 * G.dran.spieler] : tn(team());
   };
   function table(ev) {
-    if (!S.extras) return [];
+    if (!S.extras || demo) return [];
     const o = [],
       far = ev == "wander" ? 13 : 0; // Platz, den das wandernde Glas braucht
     for (const [k, q] of [
@@ -280,7 +283,7 @@
     flummi: ["Gummi-Abend!", "Heute prallt alles doppelt so gern."],
   };
   const pickEv = () => {
-      if (!S.extras) return "";
+      if (!S.extras || demo) return "";
       G.seen = G.seen || [];
       let k = Object.keys(EV).filter((e) => !G.seen.includes(e)); // erst alle einmal, dann von vorn
       if (!k.length) (G.seen = [G.ev]), (k = Object.keys(EV).filter((e) => e != G.ev));
@@ -305,6 +308,7 @@
     }, ms);
   }
   function toast(h, p) {
+    if (still) return;
     if (net && net.run && !applying) say({ m: "toast", h, p });
     $("toast").innerHTML = "<b></b><span></span>";
     $("toast").firstChild.textContent = h;
@@ -331,7 +335,31 @@
     }
     for (const c of caps) if (c.cup) (c.x = c.cup.x), (c.z = c.cup.z); // Korken im Glas fährt mit
   }
+  /* Startbild: Die beiden am Tisch sind schon mitten in einer Partie. Sie läuft über denselben Ablauf wie das echte Spiel,
+     nur entscheidet auf beiden Seiten der Computer. Ein echtes Spiel, eine Runde oder eine Einladung räumt sie ab. */
+  function demoAn() {
+    const n = () => 2 + ((Math.random() * 4) | 0),
+      r = DFRegeln.neu({ start: Math.random() < 0.5 ? 0 : 1, spieler: [1, 1] }),
+      f = [0, 1].map(() => [n(), n()]);
+    demo = still = true;
+    cur = shot = drag = null;
+    G = { nr: G ? G.nr : 0, r: { ...r, flaschen: f, getrunken: f.map((q) => 2 * r.schluck - q[0] - q[1]) }, dran: { team: 0, spieler: 0, ecke: 0, korken: [], rest: 0 }, obs: [], ev: "", seen: [], wer: naechste };
+    besetze();
+    fresh();
+    stat();
+    neueRunde();
+    still = false;
+  }
+  function demoAus() {
+    if (!demo) return;
+    demo = false;
+    leer();
+    men.forEach((m) => (m.st.mood = "idle"));
+    $("msgs").classList.remove("unten", "ziel");
+  }
+  const demoSoll = () => !calm && !demo && !R && men.length && !$("setup").hidden && (!G || (G.over && !net)) && !(net && net.run);
   function newGame() {
+    demoAus();
     const nr = G ? G.nr : 0;
     G = { nr, r: DFRegeln.neu({ start: 0, spieler: [0, 1].map((k) => (duo(k) ? 2 : 1)) }), dran: { team: 0, spieler: 0, ecke: 0, korken: [], rest: 0 }, obs: [], ev: "", seen: [], wer: naechste };
     besetze();
@@ -360,14 +388,14 @@
     zeig.stufe = -1;
     $("msgs").classList.toggle("unten", G.akt == "trinken"); // Gesicht frei lassen
     $("msgs").classList.toggle("ziel", G.akt == "ziel");
-    if (G.akt == "ziel" && !G.r.schuss) $("toast").className = "";
+    if (G.akt == "ziel" && !G.r.schuss && !demo) $("toast").className = "";
     if (G.akt == "ziel") return richte();
     cur = shot = null;
     phase = "idle";
-    if (G.akt == "ende") return schluss();
+    if (G.akt == "ende") return demo ? moods(...(G.r.sieger ? ["sad", "cheer"] : ["cheer", "sad"])) : schluss();
     $("note").hidden = true;
     $("say").className = "";
-    if (G.akt == "wertung") $("toast").className = ""; // die Schilder am Tisch sagen es jetzt
+    if (G.akt == "wertung" && !demo) $("toast").className = ""; // die Schilder am Tisch sagen es jetzt
     hud();
   }
   // Nächster Schuss oder, wenn alle dran waren, die Wertung
@@ -395,7 +423,7 @@
       nr = n.find((i) => caps[i].k == k && caps[i].i == G.dran.ecke) ?? n.find((i) => caps[i].k == k) ?? n[0];
     cur = caps[nr];
     if (cur.st == "go" && rim(cur) > -W.R - 0.6 && !far()) setCap(cur.x, cur.z); // halb von der Matte gerutscht: zurechtlegen
-    if ((shot && shot.k != k) || !shot) trans = { t, from: bar.cam.position.clone(), look: look.clone(), s: sgn(k) };
+    if (!demo && ((shot && shot.k != k) || !shot)) trans = { t, from: bar.cam.position.clone(), look: look.clone(), s: sgn(k) };
     shot = null;
     if (men.some((m) => /cheer|sad/.test(m.st.mood) && t - m.st.since < 1)); // Reaktion auf den letzten Schuss läuft noch
     else if (Math.random() < 0.35 && men[1 - k]) {
@@ -676,7 +704,7 @@
   /* Entscheiden. Jeder darf nur für sein eigenes Team wählen, es gilt die erste Antwort. */
   const FRIST = { karten: 12, wertung: 12, verteilen: 12 },
     // Computer oder niemand da: dann entscheidet der Computer
-    kiTeam = (k) => (net && net.run ? ![k, k + 2].some((i) => live(net.seats[i])) : S.mode == 0 && k == 1),
+    kiTeam = (k) => demo || (net && net.run ? ![k, k + 2].some((i) => live(net.seats[i])) : S.mode == 0 && k == 1),
     // Teams, für die an diesem Handy gewählt wird
     meine = () => (net && net.run ? [0, 1].filter((k) => [k, k + 2].some((i) => net.seats[i] == myId)) : [0, 1].filter((k) => !kiTeam(k))),
     frist = () => FRIST[G.akt] * (net ? 1 : 2) - (G.akt == "wertung" && ![0, 1].some((k) => DFRegeln.darfJoker(G.r, G.w, k)) ? (net ? 5 : 12) : 0);
@@ -734,6 +762,7 @@
   const DAUER = (a) => (a.art == "theke" ? 3.4 : 2.7);
   // Läuft in jedem Bild. Alle zeigen den Abschnitt, weiter schaltet nur, wer rechnet.
   function schritt() {
+    if (demo && G.akt == "ende" && t - aktT > 6) return demoAn();
     if (G.akt == "ziel" || G.akt == "ende") return;
     const z = t - aktT;
     uhr(z);
@@ -751,10 +780,10 @@
       if (G.karten.zug != null) z > 3.4 && neueRunde();
       else if (z > (isAI() ? 1.5 : frist())) ziehen(Math.random() < 0.5 ? 0 : 1);
     } else if (G.akt == "wertung") {
-      const warten = net && net.run ? [...new Set(net.seats)].filter((id) => live(id) && !G.ok[id]).length : !G.ok.hier;
+      const warten = net && net.run ? [...new Set(net.seats)].filter((id) => live(id) && !G.ok[id]).length : !demo && !G.ok.hier;
       if (z < 1.4 || (warten && z < frist())) return;
       // Beide entscheiden mit demselben Wissen, gespielt wird danach
-      const will = [0, 1].map((k) => (kiTeam(k) ? DFRegeln.kiJoker(G.r, G.w, k, [2, 4, 4][S.lvl]) : G.jok[k]));
+      const will = [0, 1].map((k) => (kiTeam(k) ? DFRegeln.kiJoker(G.r, G.w, k, [2, 4, 4][stufe()]) : G.jok[k]));
       if (!will[0] && !will[1]) return verteilen();
       let r = G.r,
         w = G.w;
@@ -1449,24 +1478,24 @@ th.length > 1
   function ideas() {
     const k = team(),
       s = sgn(k),
-      L = AI[S.lvl],
+      L = AI[stufe()],
       list = [],
       wet = G.ev == "nass" ? 0.62 : 1,
       gl = G.obs.find((o) => o.k == "glas");
     for (const nr of G.dran.korken) {
       const c = caps[nr],
         // räumen, was auf der eigenen Seite für die anderen zählt; Profi auch Korken, die drüben noch warten
-        ziele = S.lvl ? caps.filter((o) => o != c && o.st == "go" && !o.cup && (liegt(o)?.seite == k || (S.lvl > 1 && o.k != k && DFFeld.ecke(o.x, o.z, W.R)?.seite == 1 - k))) : [],
+        ziele = stufe() ? caps.filter((o) => o != c && o.st == "go" && !o.cup && (liegt(o)?.seite == k || (stufe() > 1 && o.k != k && DFFeld.ecke(o.x, o.z, W.R)?.seite == 1 - k))) : [],
         teil = [];
-      for (const e of ziele) for (const b of lanes(e, c)) for (const f of liegt(e) ? (S.lvl > 1 ? [0.4, 0.65, 0.9] : [0.6, 0.85]) : [0.95]) teil.push({ ...b, nr, p: f, sx: 0, sy: f > 0.5 ? -0.8 : 0 });
+      for (const e of ziele) for (const b of lanes(e, c)) for (const f of liegt(e) ? (stufe() > 1 ? [0.4, 0.65, 0.9] : [0.6, 0.85]) : [0.95]) teil.push({ ...b, nr, p: f, sx: 0, sy: f > 0.5 ? -0.8 : 0 });
       const n = Math.min(teil.length, L.n) * 0.6 + L.n / G.dran.korken.length;
       if (teil.length > L.n * 0.8) teil.sort(() => Math.random() - 0.5).splice((L.n * 0.8) | 0);
       for (let i = 0; teil.length < n; i++) {
-        const theke = S.lvl > 1 && i % 5 == 4,
+        const theke = stufe() > 1 && i % 5 == 4,
           X = gauss() * (theke ? 1 : 5),
-          Z = -s * (theke ? W.GZ : L.z + gauss() * (S.lvl ? 5 : 9)),
-          sx = S.lvl && i % 3 == 1 ? (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6) : 0,
-          hop = S.lvl && gl && i % 7 == 6 ? 0.95 : 0,
+          Z = -s * (theke ? W.GZ : L.z + gauss() * (stufe() ? 5 : 9)),
+          sx = stufe() && i % 3 == 1 ? (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6) : 0,
+          hop = stufe() && gl && i % 7 == 6 ? 0.95 : 0,
           f = 0.94 + Math.random() * 0.14;
         teil.push({
           nr,
@@ -1484,7 +1513,7 @@ th.length > 1
   }
   // Wird in jedem Bild aufgerufen, solange der Computer dran ist: denken, Ecke wählen, zielen, ziehen, loslassen
   function ai() {
-    const L = AI[S.lvl] || AI[1];
+    const L = AI[stufe()] || AI[1];
     if (!plan) plan = { list: ideas(), i: 0, done: [], a0: A, until: Math.max(aiT, t + 0.5) };
     const q = plan;
     if (!q.best) {
@@ -1538,6 +1567,38 @@ th.length > 1
     offx = 0,
     lies = 0; // wer die Schrift auf der Matte gerade richtig herum liest
   const ZK = { x: 0.1, h: 108, d: 88, l: 78, f: 62, o: 0.045 }; // Zielkamera
+  // Freier Platz im Startbild, gemessen höchstens zweimal pro Sekunde
+  let freiT = -9,
+    freiR = null;
+  function luecke() {
+    if (freiR && t - freiT < 0.5) return freiR;
+    freiT = t;
+    const q = ["pgnet", "pgmain", "pgopt", "pgrules", "pgspiel"].map($).find((e) => !e.hidden && e.offsetHeight),
+      b = q && q.getBoundingClientRect(),
+      w = innerWidth,
+      h = innerHeight,
+      l = $("logo").hidden ? 0 : Math.min(h * 0.16, $("logo").getBoundingClientRect().bottom),
+      voll = { y: 0, h, w };
+    if (!b) return (freiR = voll);
+    if (h > w * 1.1) return (freiR = b.top - l > h * 0.22 ? { y: l, h: b.top - l, w } : { ...voll, h: h * 0.55 });
+    return (freiR = b.left > w * 0.4 ? { y: 0, h, w: b.left } : voll);
+  }
+  // Kürzester Abstand, bei dem Köpfe und Schultern von beiden in den Platz f passen. x, y = Mitte des Paars im Bild
+  const PAAR = [-1, 1].flatMap((s) => [[0, 72, s * 146], [-30, 26, s * 146], [30, 26, s * 146], [0, 0, s * 100]]); // prettier-ignore
+  function passend(a, n, f, w, h, fov) {
+    const sa = Math.sin(a), ca = Math.cos(a), sn = Math.sin(n), cn = Math.cos(n), k = 0.5 / Math.tan(fov); // prettier-ignore
+    for (let d = 200; ; d += 12) {
+      let x0 = 9, x1 = -9, y0 = 9, y1 = -9; // prettier-ignore
+      for (const [x, y, z] of PAAR) {
+        const v = sa * x + ca * z,
+          r = Math.max(20, d - cn * v - sn * (y - 14)),
+          px = (((ca * x - sa * z) * k) / r) * (h / w),
+          py = ((cn * (y - 14) - sn * v) * k) / r;
+        (x0 = Math.min(x0, px)), (x1 = Math.max(x1, px)), (y0 = Math.min(y0, py)), (y1 = Math.max(y1, py));
+      }
+      if (d > 640 || (x1 - x0 < (f.w / w) * 0.94 && y1 - y0 < (f.h / h) * 0.94)) return { d, x: (x0 + x1) / 2, y: -(y0 + y1) / 2 };
+    }
+  }
   function camera(dt) {
     const c = bar.cam,
       w = innerWidth,
@@ -1548,10 +1609,16 @@ th.length > 1
       rate = 5,
       zoom = 52;
     if (phase == "menu" || !$("setup").hidden) {
-      const a = calm ? 0.7 : 0.7 + Math.sin(t * 0.13) * 0.35;
-      P.set(Math.sin(a) * 250, 95, Math.cos(a) * 250);
-      L.set(0, 22, 0);
-      o = tall > 1.1 ? 0.27 : 0;
+      // Beide Spieler passen in den Platz, den das Fenster frei lässt: hochkant darüber, quer links daneben
+      const f = luecke(),
+        hoch = tall > 1.1,
+        a = (hoch ? 0.42 : 1.12) + (calm ? 0 : Math.sin(t * 0.13) * (hoch ? 0.12 : 0.2)),
+        n = hoch ? 0.55 : 0.3, // Blick von oben
+        q = passend(a, n, f, w, h, ((hoch ? 1 : 0.81) * zoom * Math.PI) / 360);
+      P.set(Math.sin(a) * Math.cos(n) * q.d, 14 + Math.sin(n) * q.d, Math.cos(a) * Math.cos(n) * q.d);
+      L.set(0, 14, 0);
+      o = 0.5 - f.y / h - f.h / 2 / h + q.y;
+      ox = 0.5 - f.w / 2 / w + q.x;
       rate = 1.6;
     } else if (G && G.akt != "ziel" && G.akt != "trinken" && G.akt != "ende") {
       [o, zoom, rate, ox] = aktCam(tall, h);
@@ -1702,7 +1769,7 @@ th.length > 1
         return { ...c, x: c.x + c.vx * l, z: c.z + c.vz * l, l: l * v };
       };
     slo = Math.max(0, slo - dt);
-    if (phase != "move" || !s || calm) slo = 0;
+    if (phase != "move" || !s || calm || demo) slo = 0;
     else {
       const c = s.c,
         e = end(c);
@@ -1751,8 +1818,8 @@ th.length > 1
         fwd = V(0, 0, -s),
         right = V(s, 0, 0);
       // Wer schnippt, rückt hinter seinen Korken: So kommt der Unterarm gerade von unten ins Bild und nicht quer über die Matte
-      st.platz = (st.platz || 0) + ((me ? (phase == "aim" ? cur : shot).x * HND.sx : 0) - (st.platz || 0)) * kf;
-      st.fern = (st.fern || 0) + ((me ? HND.sz : 0) - (st.fern || 0)) * kf;
+      st.platz = (st.platz || 0) + ((me ? (phase == "aim" ? cur : shot).x * HND.sx * (demo ? 0.6 : 1) : 0) - (st.platz || 0)) * kf;
+      st.fern = (st.fern || 0) + ((me && !demo ? HND.sz : 0) - (st.fern || 0)) * kf;
       m.g.position.x = st.platz;
       m.g.position.z = s * (151 + st.fern);
       let q, f, n;
@@ -2034,7 +2101,7 @@ th.length > 1
       m.update();
       m.g.visible = !(placing && cur && team() == k);
       m.beer.visible = m.g.visible;
-      const fp = (me && !trans) || (me && trans && t - trans.t > 1.05);
+      const fp = demo ? false : (me && !trans) || (me && trans && t - trans.t > 1.05);
       m.fp(!!fp);
       // Flasche folgt der Hand
       const B = m.beer,
@@ -2222,7 +2289,7 @@ th.length > 1
   // Bildschirm bleibt an, solange gespielt wird: Wer nur zuschaut, tippt lange nicht
   let wach = null;
   async function wachen() {
-    const an = !document.hidden && (!!R || !!G || !!net);
+    const an = !document.hidden && (!!R || (!!G && !demo) || !!net);
     try {
       if (an && !wach && navigator.wakeLock) {
         wach = true;
@@ -2264,7 +2331,9 @@ th.length > 1
     last = n;
     t += dt;
     perf(raw);
-    if (G && !R && ($("setup").hidden || (net && net.run))) {
+    if (demoSoll()) demoAn();
+    still = demo;
+    if (G && !R && ($("setup").hidden || demo || (net && net.run))) {
       if (phase == "flick" && t - shot.t > 0.045) launch();
       if (phase == "move") {
         acc += dt;
@@ -2283,6 +2352,7 @@ th.length > 1
       // Jubel und Ärger kurz stehen lassen, auch wenn schon der Nächste zielt
       if (phase == "aim") men.forEach((m) => /cheer|sad/.test(m.st.mood) && t - m.st.since > 2.4 && (m.st.mood = "idle"));
     }
+    still = false;
     if (net) pump(), streamAim();
     render(dt);
     coach();
@@ -2446,7 +2516,7 @@ th.length > 1
       $("p1").classList.toggle("solo", S.mode == 3);
       $("p1").hidden = S.mode == 0;
       $("p0").classList.toggle("solo", S.mode == 0);
-      const run = !!G && (!G.over || !!(net && net.run));
+      const run = !!G && !demo && (!G.over || !!(net && net.run));
       $("start").hidden = !!(net && net.run) || !$("err").hidden;
       $("resume").hidden = $("later").hidden = !run;
       $("setup").classList.toggle("paused", run);
@@ -2593,11 +2663,12 @@ th.length > 1
     };
   }
   const pub = () => {
-    if (applying) return;
+    if (applying || demo) return;
     seqn++;
     if (net && net.run) say(pack());
   };
   function apply(m, id) {
+    demoAus();
     const first = !net.run || !G;
     spielZu();
     net.g = DFGames.list[0].id;
@@ -2935,6 +3006,7 @@ th.length > 1
   function spielAuf(gid, pl, rid) {
     const def = DFGames.get(gid);
     spielZu();
+    demoAus();
     if (net.run) (net.run = false), leer();
     if (!def || !def.create) return tell("Neue Spielart!", "Bitte die Seite neu laden, dann bist du dabei.");
     net.g = gid;
