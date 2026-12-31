@@ -2574,6 +2574,7 @@
     try {
       const c = await DFNet.open(at, myId, { msg: got, state: (on) => (($("onoff").hidden = on), on && net && rejoin()) });
       keep = JSON.stringify(S);
+      gaesteLaden();
       net = { c, players: at ? [] : [{ id: myId, name: myName(), k: 0 }], last: {}, q: [], run: false, in: !at, seats: [], g: DFGames.list[0].id, N: 4, t: Date.now(), tb: Date.now() };
       history.replaceState(null, "", c.link);
       history.pushState({ df: 1 }, "", c.link); // „Zurück“ landet erst in der Lobby, siehe popstate
@@ -2674,7 +2675,8 @@
       },
       moods: (a, b) => men.forEach((m, i) => [a, b][i] && ((m.st.mood = [a, b][i]), (m.st.since = t))),
       puff: (...a) => puff(...a),
-      mensch: (k, o) => makePerson(T, leib[k], k, bar.texImg, o),
+      mensch: (k, o) => makePerson(T, leib[k] || leib[0], k === 1 ? 1 : 0, bar.texImg, o),
+      da: (n) => !!leib[n],
     } }; // prettier-ignore
   const endBtn = () => {
     const h = amHost();
@@ -2989,6 +2991,32 @@
   lobby();
   page("pgnet");
 
+  /* Weitere Gäste: kommen erst in der Lobby und im Hintergrund. Wer noch fehlt, wird im Spiel von den beiden ersten vertreten */
+  const GAST = ["rosi", "kalle", "gerda", "inge", "pit", "elke", "moni", "schorsch"];
+  let gaesteDa = null;
+  async function holeGast(n) {
+    const r = await fetch(`leute/${n}.bin`);
+    if (!r.ok) throw new Error(n);
+    const ab = await r.arrayBuffer(),
+      k = new DataView(ab).getUint32(0, true),
+      d = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 4, k)));
+    let o = 4 + k + d.form;
+    d.buf = new Uint8Array(await new Response(new Blob([ab.slice(4 + k, o)]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+    d.tex = {};
+    for (const b in d.bilder) d.tex[b] = URL.createObjectURL(new Blob([ab.slice(o, (o += d.bilder[b]))], { type: "image/webp" }));
+    delete d.bilder;
+    d.basis = leib[0];
+    leib[n] = d;
+  }
+  function gaesteLaden() {
+    if (gaesteDa || !leib.length || typeof DecompressionStream == "undefined" || navigator.connection?.saveData) return;
+    const q = GAST.slice(),
+      zug = async () => {
+        for (let n; (n = q.shift()); ) await holeGast(n).catch((e) => console.warn("Gast fehlt", e));
+      };
+    gaesteDa = Promise.all([zug(), zug()]);
+  }
+
   /* Laden */
   async function get(u, on) {
     const r = await fetch(u);
@@ -3050,6 +3078,7 @@
         bar.raum("kneipe").catch((e) => console.error("Raum fehlt", e)),
       ]);
       leib = ds;
+      if (net) gaesteLaden();
       ds.forEach((d, k) => {
         const m = makePerson(T, d, k, bar.texImg);
         m.handN = (i, n, u) => m.bottleQ(i, n, u);

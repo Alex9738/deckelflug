@@ -3,14 +3,19 @@
      farbe  Hemd in dieser Farbe (Stoff und Falten bleiben)   haut, haar  Farbton   bart 0…1   gross  Körpergröße   einfach  weniger Netze für die Ferne
      fern  grob vereinfacht für Figuren, die im Bild nur daumengroß sind   Körperhaltung über st: steh (Beine), sitz (Sitzhöhe in m) */
 function makePerson(T, d, k, tex, o = {}) {
+  // Neue Gäste (leute/*.bin) teilen sich Zähne, Wimpern und Schuhe mit p0 und bringen ihre Form schon ausgepackt mit
   if (o.fern) o.einfach = true;
   const S = (1000 / 6) * (o.gross || 1),
     B = d.bones,
     id = {};
   B.forEach((b, i) => (id[b.n] = i));
-  const raw = atob(d.bin),
-    buf = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) buf[i] = raw.charCodeAt(i);
+  if (!d.buf) {
+    const raw = atob(d.bin);
+    d.buf = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) d.buf[i] = raw.charCodeAt(i);
+    d.bin = null;
+  }
+  const buf = d.buf;
   const view = (C, [o, n]) => new C(buf.buffer, o, n);
   const V = (x, y, z) => new T.Vector3(x, y, z),
     Q = () => new T.Quaternion();
@@ -38,23 +43,36 @@ function makePerson(T, d, k, tex, o = {}) {
     uK = { value: 0 }; // Lidschluss
   let eyes = null;
   const bild = (n, srgb) => {
-    d.bilder = d.bilder || {};
-    const q = d.bilder[n + srgb] || (d.bilder[n + srgb] = tex(d.tex[n], srgb));
+    const e = d.tex[n] ? d : d.basis;
+    e.bilder = e.bilder || {};
+    const q = e.bilder[n + srgb] || (e.bilder[n + srgb] = tex(e.tex[n], srgb, e.basis && !/^haut/.test(n)));
     q.fest = true;
     return q;
   };
   const LIN = (c) => new T.Color(c).convertSRGBToLinear();
+  // Gegenstück zu nachricht() in tools/menschen/bau.py: Unterschiede zum Nachbarn, Bytes getrennt
+  const eng = ([o, n], c) => {
+    const a = new Uint16Array(n),
+      z = n / c;
+    for (let j = 0; j < c; j++)
+      for (let i = 0, v = 0; i < z; i++) {
+        const q = o + j * z + i;
+        a[i * c + j] = v += buf[q] + (buf[q + n] << 8);
+      }
+    return a;
+  };
   const bauen = (m) => {
     const G = new T.BufferGeometry(),
-      q = view(Uint16Array, m.pos),
+      q = m.eng ? eng(m.pos, 3) : view(Uint16Array, m.pos),
       P = new Float32Array(q.length);
     for (let i = 0; i < q.length; i++) P[i] = m.lo[i % 3] + q[i] * m.s[i % 3];
     G.setAttribute("position", new T.BufferAttribute(P, 3));
     G.setAttribute("normal", new T.BufferAttribute(view(Int8Array, m.nor), 3, true));
-    G.setAttribute("uv", new T.BufferAttribute(view(Float32Array, m.uv), 2));
+    G.setAttribute("uv", new T.BufferAttribute(m.eng ? Float32Array.from(eng(m.uv, 2), (v, i) => m.ul[i % 2] + v * m.us[i % 2]) : view(Float32Array, m.uv), 2));
     G.setAttribute("skinIndex", new T.BufferAttribute(view(Uint8Array, m.ji), 4));
     G.setAttribute("skinWeight", new T.BufferAttribute(view(Uint8Array, m.wt), 4, true));
-    G.setIndex(new T.BufferAttribute(view(Uint16Array, m.idx), 1));
+    if (m.hm) G.setAttribute("hemd", new T.BufferAttribute(view(Uint8Array, m.hm), 1, true));
+    G.setIndex(new T.BufferAttribute(m.eng ? eng(m.idx, 1) : view(Uint16Array, m.idx), 1));
     if (m.mo) {
       G.morphTargetsRelative = true;
       G.morphAttributes.position = m.mo.map(([a, b, s]) => {
@@ -121,14 +139,14 @@ function makePerson(T, d, k, tex, o = {}) {
       side: m.ds ? T.DoubleSide : T.FrontSide,
       envMapIntensity: m.kind == "eyes" ? 1.5 : hair ? 0.35 : m.kind == "body" ? 0.85 : 0.5,
     });
-    if (m.nrm) mat.normalScale.set(1.5, -1.5); // Falten der Kleidung (Y wie in glTF)
+    if (m.nrm) mat.normalScale.set(m.eng ? 2.6 : 1.5, m.eng ? -2.6 : -1.5); // Falten der Kleidung (Y wie in glTF)
     if (m.kind == "body" && o.haut) mat.color.multiply(LIN(o.haut));
-    if (m.kind == "clothes" && o.farbe && m.n > 2600) {
+    if (m.kind == "clothes" && o.farbe && (m.hm || (!m.eng && m.n > 2600))) {
       // Hemd umfärben: Webmuster und Falten kommen aus der Helligkeit des Stoffs. Hose und Schuhe bleiben
       mat.onBeforeCompile = (s) => {
         s.uniforms.uF = { value: LIN(o.farbe) };
-        s.uniforms.uG = { value: k ? 2.6 : 6.5 };
-        s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vO;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvO = smoothstep(.93, .97, position.y);");
+        s.uniforms.uG = { value: m.hm ? 1.15 : 6.5 };
+        s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nvarying float vO; ${m.hm ? "attribute float hemd;" : ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvO = ${m.hm ? "hemd" : "smoothstep(.93, .97, position.y)"};`);
         s.fragmentShader = s.fragmentShader
           .replace("#include <common>", "#include <common>\nvarying float vO; uniform vec3 uF; uniform float uG;")
           .replace(
@@ -139,7 +157,7 @@ function makePerson(T, d, k, tex, o = {}) {
             diffuseColor.rgb = mix(diffuseColor.rgb, mix(uF, vec3(dot(uF, vec3(.3, .59, .11))), .22) * .72 * (.12 + .88 * min(hl, 1.6)), vO);`,
           );
       };
-      mat.customProgramCacheKey = () => "hemd" + k;
+      mat.customProgramCacheKey = () => "hemd" + k + !!m.hm;
     }
     if (m.kind == "eyes") {
       // Lidschatten: Augapfel oben und in den Winkeln abdunkeln
@@ -186,6 +204,9 @@ function makePerson(T, d, k, tex, o = {}) {
         s.uniforms.uA = { value: o.licht == null ? 0.3 : o.licht };
         s.uniforms.uB = { value: new T.Vector4(...bc) };
         s.uniforms.uZ = { value: m.cz };
+        s.uniforms.uS = { value: new T.Vector2(...(m.us2 || [1, 1])) };
+        s.uniforms.uF2 = { value: m.eng ? 1 : 0.84 };
+        s.uniforms.uN = { value: B[id.Head].h[1] * 420 };
         s.uniforms.uH = { value: new T.Color(o.haar || m.hc).convertSRGBToLinear().multiplyScalar(0.55) };
         s.vertexShader = s.vertexShader
           .replace("#include <common>", "#include <common>\nattribute vec3 beard; attribute float tipm; varying vec3 vB; varying vec2 vF; uniform float uZ; uniform float uK; varying float vT;")
@@ -195,16 +216,16 @@ function makePerson(T, d, k, tex, o = {}) {
           .replace(
             "#include <common>",
             `#include <common>
-          varying vec3 vB; varying vec2 vF; varying float vT; uniform float uT, uA; uniform vec4 uB; uniform vec3 uH; float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+          varying vec3 vB; varying vec2 vF; varying float vT; uniform vec2 uS; uniform float uT, uA, uN, uF2; uniform vec4 uB; uniform vec3 uH; float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
           float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }`,
           )
           .replace(
             "#include <map_fragment>",
             `#include <map_fragment>
           // Poren und Härchen blenden aus, bevor sie in der Ferne flimmern
-          diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), diffuseColor.rgb, .84);
-          vec2 px = fwidth(vUv); float fine = 1. - smoothstep(.25, .8, max(px.x, px.y) * 1500.), fw = max(fwidth(vF.x), fwidth(vF.y)) * 2., fib = 1. - smoothstep(.4, 1.3, fw);
-          float pore = mix(.5, vn(vUv * 1500.), fine), strand = mix(.5, vn(vF * 2.), fib) * .5 + .5 * mix(.5, vn(vF * .9 + 7.), 1. - smoothstep(.4, 1.3, fw * .45)), blot = vn(vUv * 34.);
+          diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), diffuseColor.rgb, uF2);
+          vec2 hu = vUv * uS, px = fwidth(hu); float fine = 1. - smoothstep(.25, .8, max(px.x, px.y) * 1500.), fw = max(fwidth(vF.x), fwidth(vF.y)) * 2., fib = 1. - smoothstep(.4, 1.3, fw);
+          float pore = mix(.5, vn(hu * 1500.), fine), strand = mix(.5, vn(vF * 2.), fib) * .5 + .5 * mix(.5, vn(vF * .9 + 7.), 1. - smoothstep(.4, 1.3, fw * .45)), blot = vn(hu * 34.);
           float bA = clamp(smoothstep(0., 1., vB.x) * uB.a * (.62 + .22 * blot + .55 * strand), 0., .93), sA = smoothstep(.05, .95, vB.y + (strand - .5) * .5 * fib) * .9;
           diffuseColor.rgb *= mix(vec3(1.), vec3(.8, .66, .62), vB.z); diffuseColor.rgb *= .95 + .1 * pore; diffuseColor.rgb *= mix(vec3(1.), vec3(1.02, .8 - .22 * uT, .76 - .24 * uT), vT); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .25 + uB.rgb * uB.rgb * .75, bA); diffuseColor.rgb = mix(diffuseColor.rgb, uH * (.75 + .5 * strand), sA);`,
           )
@@ -215,7 +236,7 @@ function makePerson(T, d, k, tex, o = {}) {
           .replace(
             "#include <lights_fragment_end>",
             // Der beleuchtete Tisch wirft warmes Licht von unten ins Gesicht
-            "#include <lights_fragment_end>\nfloat un = .62 - .38 * inverseTransformDirection(normal, viewMatrix).y; reflectedLight.indirectDiffuse += material.diffuseColor * vec3(1., .84, .66) * un * uA * smoothstep(560., 610., vF.y);",
+            "#include <lights_fragment_end>\nfloat un = .62 - .38 * inverseTransformDirection(normal, viewMatrix).y; reflectedLight.indirectDiffuse += material.diffuseColor * vec3(1., .84, .66) * un * uA * smoothstep(uN - 95., uN - 45., vF.y);",
           )
           .replace(
             "#include <lights_physical_pars_fragment>",

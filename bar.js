@@ -1085,10 +1085,18 @@ function makeBar(T, W) {
     di.visible = n > 0;
     if (n) di.instanceMatrix.needsUpdate = true;
   };
-  const texImg = (url, srgb) => {
+  const texImg = (url, srgb, halb) => {
     const im = new Image(),
       q = new T.Texture(im);
     im.onload = () => {
+      if (halb && klein) {
+        // Handys: halbe Kantenlänge, ein Viertel des Speichers
+        const c = document.createElement("canvas");
+        c.width = im.width / 2;
+        c.height = im.height / 2;
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        q.image = c;
+      }
       q.needsUpdate = true;
     };
     im.src = url;

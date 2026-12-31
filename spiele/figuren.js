@@ -98,10 +98,12 @@ DFGames.figuren = (a) => {
       V = (x, y, z) => new T.Vector3(x, y, z),
       auf = V(0, 1, 0),
       LOOK = [[0, "#fff", null, 1], [1, "#fff", null, 1], [0, "#a87858", "#15100d", 0.4], [1, "#efc9b4", "#8a5a2c", 0], [0, "#e8c8b0", "#7a3418", 0.7], [1, "#7c5440", "#0d0a09", 0.8], [0, "#f2d6c4", "#a8804a", 0], [1, "#c89a78", "#2a1a12", 0.2]]; // prettier-ignore
+    const NEU = [null, null, "rosi", "kalle", "moni", "schorsch", "elke", "pit"];
     const becher = bar.lathe([[0, 0.05], [0.4, 0.05], [0.44, 0], [0.55, 1.35], [0.6, 1.38], [0.57, 1.42], [0.5, 1.3], [0.4, 0.12], [0, 0.12]], 16);
     const gast = (c, i, q = {}) => {
-      const [k, haut, haar, bart] = LOOK[i % LOOK.length],
-        schl = [c, i % LOOK.length].join(),
+      const neu = NEU[i % LOOK.length],
+        [k, haut, haar, bart] = neu && a.da(neu) ? [neu] : LOOK[i % LOOK.length],
+        schl = [c, k, i % LOOK.length].join(),
         P = (DFGames.puppen = DFGames.puppen || {}),
         L = (P[schl] = P[schl] || []),
         m = L.find((m) => !m.g.parent) || L[L.push(a.mensch(k, { farbe: c, haut, haar, bart, gross: 0.06 * (0.96 + ((i * 37) % 9) / 100), fern: true })) - 1],

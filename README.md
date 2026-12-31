@@ -64,6 +64,16 @@ python3 packe.py wg0
 
 Ändert sich die Lage der Hindernisse in `spiele/golf.js` oder `spiele/kellner.js`, muss sie in `stuben.py` gleich mitgeändert werden, sonst passen Bild und Physik nicht zusammen.
 
+## Menschen
+
+`p0.json` und `p1.json` sind die beiden ersten Figuren. Acht weitere Gäste (`leute/*.bin`, je unter 1 MB) lädt das Spiel erst in der Lobby im Hintergrund. Fehlt einer noch, vertreten ihn die ersten beiden. Gebaut werden sie mit `tools/menschen/bau.py`; wer wie aussieht, steht dort oben in `LEUTE`, wer am Tisch wen darstellt, in `leute.js` unter `WER`.
+
+```sh
+python3 -I tools/menschen/bau.py <Ordner mpfb> <Ordner systemassets>   # braucht numpy und Pillow
+```
+
+Beide Quellpakete liegen nicht im Repo: [MPFB 2.0.18](https://extensions.blender.org/add-ons/mpfb/) (46 MB) und [MakeHuman System Assets](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip) (281 MB).
+
 ## Online
 
 Raum und Schlüssel stehen nur im Link. Namen und Spielzüge laufen verschlüsselt über öffentliche MQTT-Testserver (HiveMQ, EMQX, Mosquitto). Die kosten nichts, garantieren aber keine Verfügbarkeit. Fällt einer aus, wird der nächste genommen.
@@ -86,4 +96,4 @@ Einrichten steht oben in `tools/play.py`. Alles auf einmal: `sh tools/alles.sh`.
 
 ## Fremde Teile
 
-three.js r128 (MIT), MQTT.js (MIT), Lilita One und Manrope (SIL OFL 1.1), Menschen in allen Spielen aus MakeHuman-Daten (CC0). Alles andere, auch Räume, Dinge, Tiere und Klänge, ist selbst gebaut.
+three.js r128 (MIT), MQTT.js (MIT), Lilita One und Manrope (SIL OFL 1.1), Menschen in allen Spielen aus MakeHuman-Daten (CC0): Grundfigur, Körperformen und Gewichte aus dem Datenordner von MPFB 2.0.18, Haut, Haare, Augen und Kleidung aus den MakeHuman System Assets. Der Programmcode von MPFB (GPL) wird nicht benutzt und nicht mitgeliefert. Alles andere, auch Räume, Dinge, Tiere und Klänge, ist selbst gebaut.
