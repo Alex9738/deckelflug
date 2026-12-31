@@ -36,11 +36,14 @@ Dauer und Treffer, gemessen mit echter Physik (`tools/sim.js`, je 30 bis 300 Par
 | zwei Anfänger | 9,3 | 8,5 (6,5 bis 11,0) | 27 / 17 / 10 % | 1,4 % |
 | zwei mittlere Spieler | 7,3 | 6,8 (4,8 bis 8,4) | 14 / 31 / 24 % | 1,6 % |
 | zwei gute Spieler | 7,2 | 6,7 (4,6 bis 10,2) | 1 / 19 / 50 % | 4,4 % |
-| Computer Locker | 8,7 | 8,2 (5,9 bis 11,5) | 14 / 19 / 19 % | 3,3 % |
-| Computer Schwer | 7,1 | 6,7 (4,7 bis 9,5) | 6 / 23 / 35 % | 3,9 % |
-| Computer Profi | 9,3 | 8,9 (5,0 bis 14,4) | 1 / 14 / 53 % | 11,1 % |
+| Computer Mittel | 7,3 | 7,1 (4,8 bis 10,8) | 9 / 23 / 29 % | 4,0 % |
+| Computer Gut | 6,1 | 5,9 (3,9 bis 7,8) | 2 / 25 / 45 % | 4,7 % |
+| Computer Sehr gut | 5,3 | 5,1 (3,9 bis 6,8) | 0 / 15 / 68 % | 4,0 % |
+| Computer Extrem gut | 5,6 | 5,3 (3,8 bis 7,8) | 0 / 1 / 85 % | 7,7 % |
 
-Ein mittlerer Spieler gewinnt gegen Locker 80 %, gegen Schwer 42 % und gegen Profi 20 % der Partien.
+Ein mittlerer Spieler gewinnt gegen Mittel 60 %, gegen Gut 30 %, gegen Sehr gut 8 % und gegen Extrem gut 3 % der Partien (je 60 Partien, also nur grob).
+
+Die 20 Computer mit Namen, Stärke und Spielweise stehen in `bots.js`. Solo sitzen dir zwei davon gegenüber, in der Lobby holt sie der Gastgeber dazu. Kommt vor dem Start ein Mensch in eine volle Lobby, macht ein Computer Platz.
 
 ## Große Runde
 
