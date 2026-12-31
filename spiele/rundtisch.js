@@ -304,9 +304,9 @@ window.DFRundtisch = (() => {
       if (k == weltK) return;
       weltK = k;
       welt = weltMit([
-          ...s.da.flatMap((i, j) => [0, 1].map((f) => stange(P.flasche(j, f), { i, f }))),
-          ...s.da.map((i, j) => ({ ...M.ort(j, TR + 28), y0: -70, y1: 62, r: 15, e: 0.12, art: "leib", i })),
-          ...s.hi.map(([x, z, art], h) => ({ x, z, y0: 0, y1: DING[art].h, r: DING[art].r, e: DING[art].e, deckel: true, art: "ding", h })),
+        ...s.da.flatMap((i, j) => [0, 1].map((f) => stange(P.flasche(j, f), { i, f }))),
+        ...s.da.map((i, j) => ({ ...M.ort(j, TR + 28), y0: -70, y1: 62, r: 15, e: 0.12, art: "leib", i })),
+        ...s.hi.map(([x, z, art], h) => ({ x, z, y0: 0, y1: DING[art].h, r: DING[art].r, e: DING[art].e, deckel: true, art: "ding", h })),
       ]);
     }
     const echt = (i) => !pl[i].bot && a.here(pl[i].id),
@@ -436,16 +436,17 @@ window.DFRundtisch = (() => {
     function step(dt) {
       if (s.ph == "ziel") {
         zeit -= dt;
-        let offen = 0;
+        let offen = 0,
+          denkt = false;
         denke();
         for (let i = 0; i < n; i++) {
           if (!wirft(i)) s.g[i] = 0;
           else if (!echt(i)) {
             if ((bt[i] -= dt) < 0 && (wunsch[i] || (kopf[i] && kopf[i].fertig))) s.g[i] = 1;
-            else if (bt[i] < 0) offen++; // überlegt noch
+            else denkt = denkt || bt[i] < 0;
           } else if (!wunsch[i]) (s.g[i] = 0), offen++;
         }
-        if (!offen && pl.some((_, i) => echt(i)) && !(regel.haelt && regel.haelt(zeit))) zeit = Math.min(zeit, 0.8); // alle fertig: kurz Luft, falls einer noch einmal zieht
+        if (!offen && pl.some((_, i) => echt(i)) && !(regel.haelt && regel.haelt(zeit))) zeit = Math.min(zeit, denkt ? 2.5 : 0.8); // alle fertig: kurz Luft, falls einer noch einmal zieht. Langsame Handys lassen ihre Computer noch etwas überlegen
         s.z = Math.max(0, Math.ceil(zeit));
         if (zeit < -0.7) abflug(); // Zugabe für Züge, die noch unterwegs sind
       } else if (s.ph == "flug") {
