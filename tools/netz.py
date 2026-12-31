@@ -1,6 +1,8 @@
 """Misst Verzögerung und Verlust zwischen zwei Browsern: python3 tools/netz.py [lokal|0|1|2] [Sekunden=20] [Byte=300] [ms=100]
 0..2 = öffentlicher Vermittler aus net.js. Verschickt werden nur Zufallszeichen in einem Wegwerf-Raum."""
 import subprocess,time,os,sys,threading,http.server,functools,json
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from play import GPU
 from playwright.sync_api import sync_playwright
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));arg=lambda i,d:sys.argv[i] if len(sys.argv)>i else d
 wo,dauer,byte,ms=arg(1,'lokal'),float(arg(2,20)),int(arg(3,300)),int(arg(4,100));port=18700+os.getpid()%200
@@ -14,7 +16,7 @@ br=None
 if wo=='lokal':br=subprocess.Popen(['node',ROOT+'/tools/broker.js',str(port)],stdout=subprocess.PIPE,text=True);br.stdout.readline()
 try:
   with sync_playwright() as p:
-    b=p.chromium.launch(executable_path=os.environ.get('DF_CHROME') or None);P=[];link=None
+    b=p.chromium.launch(executable_path=os.environ.get('DF_CHROME') or None,args=GPU);P=[];link=None
     for n in 'ab':
         g=b.new_context().new_page();g.on('console',lambda m,n=n:print(n,m.text))
         if br:g.add_init_script(f"window.DF_BROKER=['ws://127.0.0.1:{port}/mqtt']")

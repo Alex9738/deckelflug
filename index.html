@@ -8,6 +8,11 @@
       content="Deckelflug is a realistic 3D party game about flicking bottle caps across a mat on a bar table. Two lifelike players sit opposite each other; you pull a cap back, aim and let the hand flick it at the other side's rings and bottles, then pass the phone on. Caps slide, bounce, hop and fall off the table with real physics. Also known as a bottle cap flicking game, Kronkorken schnippen, Trinkspiel; plays like curling or shuffleboard."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#120b08" />
+    <!-- Die Figuren sind das Größte: gleich mitladen statt erst nach allen Skripten -->
+    <link rel="preload" href="p0.json" as="fetch" crossorigin />
+    <link rel="preload" href="p1.json" as="fetch" crossorigin />
+    <link rel="prefetch" href="mqtt.min.js" />
     <style>
       @font-face { font-family: "Lilita One"; src: url(fonts/lilita.woff2) format("woff2"); font-display: swap }
       @font-face { font-family: Manrope; font-weight: 200 800; src: url(fonts/manrope.woff2) format("woff2"); font-display: swap }
@@ -1145,7 +1150,7 @@
         </svg>
         <h1>Deckelflug</h1>
       </div>
-      <div id="pgmain">
+      <div id="pgmain" hidden>
       <button class="go" id="resume" hidden>Weiterspielen</button>
       <div id="fresh">
       <div class="seg" id="mode"><button data-v="1">1 gegen 1</button><button data-v="3">2 gegen 1</button><button data-v="2">2 gegen 2</button><button data-v="0">Solo</button></div>
@@ -1183,7 +1188,7 @@
       <ul id="rgl" class="rules"></ul>
       <button class="go" data-back>Alles klar</button>
       </div>
-      <div id="pgnet" hidden>
+      <div id="pgnet">
       <h2 id="onhead">Kneipenspiele für euch</h2>
       <div id="onjoin">
         <p>Einer macht die Lobby auf und verschickt den Link. Jeder spielt an seinem Handy.</p>
@@ -1191,7 +1196,8 @@
         <p id="onwait" role="status" hidden>Verbunden. Suche die Lobby …</p>
         <p id="onweb" hidden>Online geht es nur in der Web-Version: <a href="https://alex9738.github.io/deckelflug/" target="_blank" rel="noopener">alex9738.github.io/deckelflug</a></p>
       </div>
-      <button class="go" id="ongo">Lobby erstellen</button>
+      <button class="alt2" id="onneu" hidden>Lobby selbst aufmachen<small>Der Link bleibt derselbe</small></button>
+      <button class="go" id="ongo" disabled>Lobby erstellen</button>
       <button id="local" class="alt2">An einem Handy spielen<small>Deckelflug, auch solo</small></button>
       <div id="onroom" hidden>
         <button class="alt2 link" id="onlink"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12.5V2.5M6.5 5.5 10 2l3.5 3.5M4 10v6.5h12V10" /></svg><span id="onlt">Link verschicken</span></button>
@@ -1281,6 +1287,7 @@
         $("et").textContent = text;
         $("err").hidden = false;
         $("start").hidden = true;
+        $("ongo").textContent = "Bar fehlt noch";
         $("again").onclick = () => {
           $("err").hidden = true;
           $("start").hidden = false;
@@ -1288,17 +1295,18 @@
         };
       };
     </script>
-    <script src="three.min.js"></script>
-    <script src="person.js"></script>
-    <script src="bar.js"></script>
-    <script src="net.js"></script>
-    <script src="spiele.js"></script>
-    <script src="spiele/curling.js"></script>
-    <script src="spiele/turm.js"></script>
-    <script src="spiele/figuren.js"></script>
-    <script src="spiele/golf.js"></script>
-    <script src="spiele/kellner.js"></script>
-    <script src="game.js"></script>
+    <!-- v hochzählen (sh tools/version.sh), sobald sich ein Skript ändert: Sonst mischt der Browser nach einem Update neue Seite und alte Skripte -->
+    <script src="three.min.js?v=2"></script>
+    <script src="person.js?v=2"></script>
+    <script src="bar.js?v=2"></script>
+    <script src="net.js?v=2"></script>
+    <script src="spiele.js?v=2"></script>
+    <script src="spiele/curling.js?v=2"></script>
+    <script src="spiele/turm.js?v=2"></script>
+    <script src="spiele/figuren.js?v=2"></script>
+    <script src="spiele/golf.js?v=2"></script>
+    <script src="spiele/kellner.js?v=2"></script>
+    <script src="game.js?v=2"></script>
     <script>
       (function check() {
         if (document.getElementById("start").dataset.boot) return;
@@ -1306,7 +1314,7 @@
           const add = (u) =>
             new Promise((ok) => {
               const e = document.createElement("script");
-              e.src = u;
+              e.src = u + "?v=2";
               e.onload = e.onerror = ok;
               document.body.append(e);
             });

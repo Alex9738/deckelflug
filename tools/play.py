@@ -32,7 +32,7 @@ class Game:
         g.on('pageerror',lambda e:s.errors.append(str(e)+(e.stack or '')[:400]));g.on('console',lambda m:s.errors.append(m.text[:300]) if m.type in('warning','error') and 'GL Driver' not in m.text and 'ERR_FAILED' not in m.text else 0)
         g.add_init_script("let q=[],now=0,id=0;window.requestAnimationFrame=f=>{q.push(f);return ++id};window.__tick=(sec,r)=>{const n=Math.max(1,Math.round(sec*60));for(let i=0;i<n;i++){now+=1000/60;window.__r=r&&i==n-1;const a=q;q=[];a.forEach(f=>f(now))}}")
         if not s.tips:g.add_init_script("try{localStorage.setItem('deckelflug-tipp','1')}catch(e){}")
-        g.route('**/*googleapis*/**',lambda r:r.abort());g.route('**/game.js',lambda r:r.fulfill(body=src,content_type='text/javascript'))
+        g.route('**/*googleapis*/**',lambda r:r.abort());g.route('**/game.js*',lambda r:r.fulfill(body=src,content_type='text/javascript'))
         g.goto(f'http://127.0.0.1:{s.srv.server_port}/index.html');g.wait_for_function("!document.getElementById('start').disabled",polling=200);s.step(.5);return s
     def __exit__(s,*a):
         s.b.close();s.pw.stop();s.srv.shutdown()

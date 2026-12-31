@@ -1962,6 +1962,7 @@
     }
   }
   function size() {
+    if (!bar) return;
     bar.setQ(ST[qs][0]);
     bar.rd.setPixelRatio(Math.min(ST[qs][1], devicePixelRatio || 1));
     bar.rd.setSize(innerWidth, innerHeight, false);
@@ -1969,6 +1970,31 @@
     bar.cam.fov = innerWidth >= innerHeight ? 42 : 52;
     bar.cam.updateProjectionMatrix();
   }
+  // Safari meldet nach dem Drehen und beim Ein- und Ausfahren der Adressleiste erst alte, dann neue Maße
+  let gr = "";
+  const passt = () => {
+      const k = innerWidth + "x" + innerHeight;
+      if (k != gr) (gr = k), size();
+    },
+    spaeter = () => [0, 120, 400, 900].forEach((ms) => setTimeout(passt, ms));
+  ["resize", "orientationchange", "pageshow"].forEach((n) => addEventListener(n, spaeter));
+  if (window.visualViewport) visualViewport.addEventListener("resize", spaeter);
+  // Bildschirm bleibt an, solange gespielt wird: Wer nur zuschaut, tippt lange nicht
+  let wach = null;
+  async function wachen() {
+    const an = !document.hidden && (!!R || !!G || !!net);
+    try {
+      if (an && !wach && navigator.wakeLock) {
+        wach = true;
+        wach = await navigator.wakeLock.request("screen");
+        wach.addEventListener("release", () => (wach = null));
+      } else if (!an && wach && wach.release) wach.release();
+    } catch (e) {
+      wach = null; // Stromsparmodus oder verboten
+    }
+  }
+  setInterval(() => wachen(), 5000);
+  document.addEventListener("visibilitychange", () => wachen());
   const pause = () => {
     const p = document.hidden || lost;
     if (p == paused) return;
@@ -2230,8 +2256,17 @@
     }
   });
   // Kein Zoomen und kein Kontextmenü beim Spielen
-  for (const n of ["gesturestart", "dblclick", "contextmenu"])
+  for (const n of ["gesturestart", "gesturechange", "dblclick", "contextmenu"])
     document.addEventListener(n, (e) => e.target.tagName != "INPUT" && e.preventDefault(), { passive: false });
+  // Safari: Wischen vom Rand blättert sonst mitten im Schuss zur vorigen Seite. Zwei Finger zoomen nie.
+  document.addEventListener(
+    "touchstart",
+    (e) => {
+      const x = e.touches[0].clientX;
+      if (e.cancelable && (e.touches.length > 1 || (e.target == $("c") && (x < 24 || x > innerWidth - 24)))) e.preventDefault();
+    },
+    { passive: false },
+  );
   $("evt").onclick = () => EV[G.ev] && toast(...EV[G.ev]);
   $("nm").onclick = () => (net && amHost() ? ende() : $("menu").click());
   let old = null;
@@ -2410,7 +2445,7 @@
         if (!locked()) Object.assign(S, m.S);
         if (m.g) net.g = m.g;
         cards();
-      }
+      } else if (net.in && !locked() && (id < myId || net.players.some((p) => p.id == id))) say({ m: "hi", name: myName() }); // zwei Lobbys unter einem Link, oder ich war zu lange weg
     } else if (m.m == "team") {
       const p = net.players.find((q) => q.id == id);
       if (amHost() && p && !locked() && count(1 - p.k) < 2) {
@@ -2511,9 +2546,10 @@
     $("one").textContent = x;
     $("one").hidden = !x;
   }
+  let binde = false; // Verbindung wird gerade aufgebaut
   async function enter(at) {
     netErr("");
-    $("ongo").disabled = true;
+    $("ongo").disabled = binde = true;
     $("ongo").textContent = "Verbinde …";
     try {
       sessionStorage.dfName = myName();
@@ -2523,13 +2559,14 @@
       keep = JSON.stringify(S);
       net = { c, players: at ? [] : [{ id: myId, name: myName(), k: 0 }], last: {}, q: [], run: false, in: !at, seats: [], g: DFGames.list[0].id, t: Date.now(), tb: Date.now() };
       history.replaceState(null, "", c.link);
+      history.pushState({ df: 1 }, "", c.link); // „Zurück“ landet erst in der Lobby, siehe popstate
       net.timer = setInterval(beat, 3000);
       beat();
     } catch (e) {
       console.error(e);
       netErr("Keine Verbindung zum Spielserver. Prüfe dein Internet und versuch es nochmal.");
     }
-    $("ongo").disabled = false;
+    binde = false;
     lobby();
   }
   let keep = null;
@@ -2551,6 +2588,13 @@
     lobby();
   }
   addEventListener("pagehide", () => net && say({ m: "bye" }));
+  addEventListener("pageshow", (e) => e.persisted && net && rejoin());
+  // Zurück-Taste oder Zurückwischen wirft niemanden aus der Runde: Es öffnet die Lobby, verlassen geht nur dort
+  addEventListener("popstate", () => {
+    if (!net) return;
+    history.pushState({ df: 1 }, "", net.c.link);
+    if ($("setup").hidden) lobbyShow();
+  });
   document.addEventListener("visibilitychange", () => {
     if (!net || !R) return;
     if (document.hidden) say({ m: "weg" });
@@ -2735,6 +2779,9 @@
     $("ongo").hidden = !canNet || on;
     $("onwait").hidden = !on || inn;
     if (!on) $("ongo").textContent = at ? "Lobby beitreten" : "Lobby erstellen";
+    $("ongo").disabled = !men.length || binde;
+    if (binde || !men.length) $("ongo").textContent = binde ? "Verbinde …" : "Bar wird geladen …";
+    $("onneu").hidden = !on || inn || Date.now() - net.t < 8000;
     $("onleave").hidden = !on;
     $("local").hidden = on || !!at;
     $("onbt").textContent = on ? "Zur Lobby" : "Online mit Freunden spielen";
@@ -2798,6 +2845,13 @@
   };
   $("ongo").onclick = () => enter(DFNet.parse(location.hash));
   $("onleave").onclick = leave;
+  // Alter Link, aber niemand da: die Lobby unter demselben Link selbst wieder aufmachen
+  $("onneu").onclick = () => {
+    if (!net || net.in) return;
+    net.players = [{ id: myId, name: myName(), k: 0 }];
+    net.in = true;
+    lobbySend();
+  };
   $("onset").onclick = () => page("pgopt");
   $("onlink").onclick = async () => {
     const u = WEB.replace(/.*/, location.origin + location.pathname) + net.c.link,
@@ -2888,7 +2942,6 @@
         })),
     );
     size();
-    addEventListener("resize", size);
     tick = requestAnimationFrame(loop);
     load(d);
   }
@@ -2902,6 +2955,10 @@
           const p = Math.min(99, ((n[0] + n[1]) / (all[0] + all[1])) * 100) | 0;
           $("start").style.setProperty("--p", p);
           $("start").textContent = `Bar wird geladen … ${p} %`;
+          if (!net) {
+            $("ongo").style.setProperty("--p", p);
+            $("ongo").textContent = $("start").textContent;
+          }
         };
       on(0)(0);
       const ds = await Promise.all(["p0.json", "p1.json"].map((u, k) => get(u, on(k))));

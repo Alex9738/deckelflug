@@ -12,7 +12,7 @@ try:
     def mk(url,name):
         p=g.b.new_context(viewport={'width':390,'height':800},has_touch=True).new_page();p.set_default_timeout(30000)
         p.on('pageerror',lambda e:g.errors.append(name+': '+str(e)+(e.stack or '')[:500]));p.on('console',lambda m:g.errors.append(name+': '+m.text[:300]) if m.type=='error' and 'GL Driver' not in m.text else 0)
-        p.add_init_script(INIT+RAF);p.route('**/game.js',lambda r:r.fulfill(body=SRC,content_type='text/javascript'))
+        p.add_init_script(INIT+RAF);p.route('**/game.js*',lambda r:r.fulfill(body=SRC,content_type='text/javascript'))
         p.goto(url);p.wait_for_function("window.__ev&&!document.getElementById('start').disabled",polling=200);return p
     import re
     SRC=open('game.js').read();SRC=re.sub(r'bar\.rd\.render\(bar\.sn, bar\.cam\)','(window.__r&&bar.rd.render(bar.sn,bar.cam))',SRC);i=SRC.rindex('}');SRC=SRC[:i]+'\nwindow.__ev=c=>eval(c);\n}'

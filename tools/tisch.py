@@ -10,8 +10,10 @@ sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from play import H,GPU,OUT
 from playwright.sync_api import sync_playwright
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RAF="let q=[],now=1000,id=0;performance.now=()=>now;window.requestAnimationFrame=f=>{q.push(f);return ++id};window.__tick=(sec,r)=>{const n=Math.max(1,Math.round(sec*60));for(let i=0;i<n;i++){now+=1000/60;window.__r=r&&i==n-1;const a=q;q=[];a.forEach(f=>f(now))}};try{localStorage.setItem('deckelflug-tipp','1')}catch(e){}"
-NAMEN=['Alex','Ben','Cem','Dora']
+# Die Netz-Bibliothek braucht die echte Uhr, sonst trennt sie nach 10 s die Verbindung
+MQTT=lambda r:r.fulfill(body=open(ROOT+'/mqtt.min.js').read().replace('performance.now','performance.echt'),content_type='text/javascript')
+RAF="let q=[],now=1000,id=0;performance.echt=performance.now.bind(performance);performance.now=()=>now;window.requestAnimationFrame=f=>{q.push(f);return ++id};window.__tick=(sec,r)=>{const n=Math.max(1,Math.round(sec*60));for(let i=0;i<n;i++){now+=1000/60;window.__r=r&&i==n-1;const a=q;q=[];a.forEach(f=>f(now))}};try{localStorage.setItem('deckelflug-tipp','1')}catch(e){}"
+NAMEN=['Alex','Ben','Cem','Dora','Emil','Fritz','Gina','Hans','Ida','Jan','Kim','Lea','Max','Nina','Otto','Paul','Quirin','Rosa','Sven','Tina','Uwe','Vera','Willi','Xenia']
 class Tisch:
     def __init__(s,n=2,lag=0,jit=0,w=390,h=800,echt=False,netz=False):s.netz=netz;s.n,s.lag,s.jit,s.w,s.h,s.echt=n,lag,jit,w,h,echt
     def __enter__(s):
@@ -33,7 +35,8 @@ class Tisch:
     def dazu(s,name):
         p=s.b.new_context(viewport={'width':s.w,'height':s.h},has_touch=True).new_page();p.set_default_timeout(15000);p.name=name
         p.on('pageerror',lambda e:s.err.append(name+': '+str(e)+(e.stack or '')[:500]));p.on('console',lambda m:s.err.append(name+': '+m.text[:300]) if m.type=='error' and 'GL Driver' not in m.text else 0)
-        p.add_init_script(('' if s.netz else f"window.DF_BROKER=['ws://127.0.0.1:{s.port}/mqtt'];")+('' if s.echt else RAF));p.route('**/game.js',lambda r:r.fulfill(body=s.src,content_type='text/javascript'))
+        p.add_init_script(('' if s.netz else f"window.DF_BROKER=['ws://127.0.0.1:{s.port}/mqtt'];")+('' if s.echt else RAF));p.route('**/game.js*',lambda r:r.fulfill(body=s.src,content_type='text/javascript'))
+        if not s.echt:p.route('**/mqtt.min.js',MQTT)
         p.goto(s.link);s.lade(p);p.fill('#onn',name);p.click('#ongo');p.wait_for_selector('#onroom:not([hidden])');s.P.append(p)
         if len(s.P)==1:s.link=p.evaluate('location.href')
         return p
