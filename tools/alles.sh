@@ -24,6 +24,7 @@ run runde8 $PY tools/partie.py runde 8 45 20
 run handy $PY tools/handy.py
 run viele $PY tools/viele.py
 run botlobby $PY tools/bots_lobby.py
+run leer $PY tools/leer.py
 run zuruf $PY tools/zuruf.py
 wait
 run letzter4 $PY tools/partie.py letzter 4

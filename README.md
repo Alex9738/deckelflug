@@ -26,6 +26,7 @@ Jedes Team hat zwei Flaschen mit je 7 Schlücken. Wer zuerst beide leer hat, gew
 4. Liegt ein Korken auf der Theke zwischen den Flaschen, trinkt das Team dort aus und stellt zwei volle hin.
 5. Einmal im Spiel streicht das Freibier dem anderen Team die Schlücke einer Runde.
 6. Die Schlücke verteilt jedes Team frei auf seine zwei Flaschen. Wer mehr hat, trinkt zuerst.
+7. Wer sein echtes Bier schon vorher leer hat, drückt „🍺 Leer“. Sind alle Menschen im Team leer, gewinnt es sofort.
 
 Alle Regeln stehen im Spiel unter „Regeln“. Hindernisse und Überraschungen der Bar gibt es nur, wenn in den Einstellungen „Extras“ an ist.
 

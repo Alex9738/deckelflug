@@ -370,7 +370,7 @@
   function newGame() {
     demoAus();
     const nr = G ? G.nr : 0;
-    G = { nr, r: DFRegeln.neu({ start: 0, spieler: [0, 1].map((k) => (duo(k) ? 2 : 1)) }), dran: { team: 0, spieler: 0, ecke: 0, korken: [], rest: 0 }, obs: [], ev: "", seen: [], wer: sitzplan() };
+    G = { nr, ab: nr + 1, r: DFRegeln.neu({ start: 0, spieler: [0, 1].map((k) => (duo(k) ? 2 : 1)) }), dran: { team: 0, spieler: 0, ecke: 0, korken: [], rest: 0 }, obs: [], ev: "", seen: [], wer: sitzplan() };
     besetze();
     vormerken();
     fresh();
@@ -765,6 +765,62 @@
     snd.win();
     akt("ende", { over: 1 });
   }
+  /* Echt ausgetrunken: Am Tisch steht echtes Bier, und das ist nicht genau dann leer, wenn das Spiel es ausrechnet. Wer fertig ist,
+     drückt „Leer“. Sind alle Menschen im Team leer, hat es sofort gewonnen. Computer im Team zählen dabei nicht mit. */
+  let leerM = null, // meine Meldung, bis sie angekommen ist
+    leerT = 0;
+  const leute = (k) => (net && net.run ? [...new Set([net.seats[k], net.seats[k + 2]])].filter((id) => id && live(id)) : ["hier"]),
+    imFlug = () => phase == "flick" || phase == "move" || phase == "sync",
+    leerGeht = () => !!G && !R && !demo && !G.over && G.akt != "karten" && $("setup").hidden && meine().length > 0;
+  function leerFrage() {
+    const M1 = meine(),
+      ich = M1.length < 2,
+      allein = ich && leute(M1[0]).length < 2;
+    $("fh").textContent = ich ? "Flasche leer?" : "Wer ist leer?";
+    $("fp").textContent = ich && !allein ? "Sind alle im Team leer, gewinnt ihr." : "Wer zuerst leer ist, gewinnt.";
+    $("fk").replaceChildren(
+      ...M1.map((k) => {
+        const b = knopf("", () => {
+          $("fertig").hidden = true;
+          leerM = { m: "leer", nr: G.nr, k, id: net ? myId : "hier" };
+          leerT = 0;
+        }, "go");
+        b.textContent = ich ? "Ja, leer!" : tn(k);
+        if (!ich) b.style.cssText = `background:${COL[k]};color:#fff`;
+        return b;
+      }),
+      knopf("Noch nicht", () => ($("fertig").hidden = true), "alt2"),
+    );
+    $("fertig").hidden = false;
+  }
+  $("leer").onclick = leerFrage;
+  // Läuft in jedem Bild: Knopf zeigen und die Meldung abgeben, aber nie mitten in einen Schuss hinein
+  function leerLauf() {
+    const an = leerGeht();
+    if ($("leer").hidden == an) $("leer").hidden = !an;
+    if (!an) $("fertig").hidden = true;
+    if (!leerM || !G) return;
+    if (G.over || leerM.nr < (G.ab || 0) || (G.leer && G.leer[leerM.id])) return void (leerM = null);
+    if (imFlug() || Date.now() < leerT) return;
+    leerT = Date.now() + 2000;
+    if (far()) say(leerM);
+    else nimmLeer(leerM);
+  }
+  function nimmLeer(m) {
+    if (!G || G.over || R || m.nr < (G.ab || 0) || G.akt == "karten") return;
+    if (net && net.run && ![m.k, m.k + 2].some((i) => net.seats[i] == m.id)) return;
+    const neu = !(G.leer && G.leer[m.id]);
+    G.leer = { ...G.leer, [m.id]: 1 };
+    const fehlt = leute(m.k).filter((id) => !G.leer[id]),
+      name = (id) => (net.players.find((p) => p.id == id) || {}).name || "dein Team";
+    if (fehlt.length) {
+      if (neu) toast(name(m.id) + " ist leer!", "Fehlt noch: " + fehlt.map(name).join(", "));
+      return pub();
+    }
+    const flaschen = G.r.flaschen.map((f, k) => (k == m.k ? f.map(() => 0) : f));
+    snd.win();
+    akt("ende", { over: 1, echt: 1, r: { ...G.r, flaschen, sieger: m.k } });
+  }
   const DAUER = (a) => (a.art == "theke" ? 4.7 : 3.4); // Greifen, trinken und abstellen dauert 3,3 Sekunden
   // Läuft in jedem Bild. Alle zeigen den Abschnitt, weiter schaltet nur, wer rechnet.
   function schritt() {
@@ -826,7 +882,7 @@
     const s = G.r.sieger;
     moods(s ? "sad" : "cheer", s ? "cheer" : "sad");
     $("nt").textContent = tn(s) + vb(s, " gewinnen!", " gewinnt!");
-    $("np").textContent = (G.w.zusatz ? "Zusatzrunde gewonnen" : "Beide Flaschen leer") + ` nach ${G.r.runde + 1} Runden.`;
+    $("np").textContent = (G.echt ? "Echt ausgetrunken" : G.w.zusatz ? "Zusatzrunde gewonnen" : "Beide Flaschen leer") + ` nach ${G.r.runde + 1} ${G.r.runde ? "Runden" : "Runde"}.`;
     $("nm").textContent = net ? "Zur Lobby" : "Menü";
     stats();
     after = newGame;
@@ -2375,6 +2431,7 @@ th.length > 1
     }
     still = false;
     if (net) pump(), streamAim();
+    leerLauf();
     render(dt);
     coach();
     tick = requestAnimationFrame(loop);
@@ -2842,6 +2899,8 @@ th.length > 1
         applying = false;
       } else if (m.m == "wahl") {
         if (!far()) nimm(m);
+      } else if (m.m == "leer") {
+        if (!far()) nimmLeer(m);
       } else if (m.m == "shot" && far() && cur && phase == "aim" && m.nr == G.nr) {
         drag = null;
         cur = caps[m.c];

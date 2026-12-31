@@ -208,6 +208,14 @@
         gap: 7px;
         color: var(--hot);
       }
+      #leer {
+        padding: 0 13px;
+        font-size: 14px;
+      }
+      #fk {
+        display: grid;
+        gap: 8px;
+      }
       #evt svg {
         flex: none;
       }
@@ -495,6 +503,7 @@
             <path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z" /></svg
           ><span id="evn"></span>
         </button>
+        <button id="leer" hidden>🍺 Leer</button>
       </div>
       <div class="side">
         <div class="team" id="tb" style="--t: var(--b)">
@@ -1735,6 +1744,7 @@
       <div class="head"><button data-back aria-label="Zurück"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 4-7 7 7 7" /></svg></button><h2>Regeln</h2></div>
         <ul>
           <li><b>Ziel:</b> Jedes Team hat zwei Flaschen mit je 7 Schlücken. Wer zuerst beide leer hat, gewinnt.</li>
+          <li><b>Leer:</b> Ist dein echtes Bier schon vorher leer, drück oben auf „🍺 Leer“. Sind alle im Team leer, habt ihr sofort gewonnen.</li>
           <li><b>Anfang:</b> Jedes Team zieht eine Karte. Der Stern beginnt. Danach beginnt jede Runde das andere Team.</li>
           <li><b>Schnippen:</b> Korken anfassen, zurückziehen, loslassen. Reihum schnippt jeder Korken einmal, immer abwechselnd.</li>
           <li><b>Zählen:</b> Erst wenn alle dran waren. Korken in den gelben Feldern drüben bringen 1, 2 oder 3 Schlücke, die ihr selbst trinkt. Berühren reicht, das bessere Feld gilt.</li>
@@ -1768,6 +1778,11 @@
       <p id="akp"></p>
       <div id="akc"></div>
       <button class="go" id="akok" hidden><span>Weiter</span></button>
+    </section>
+    <section class="sheet" id="fertig" role="dialog" aria-labelledby="fh" aria-describedby="fp" hidden>
+      <h2 id="fh"></h2>
+      <p id="fp"></p>
+      <div id="fk"></div>
     </section>
     <section class="sheet" id="note" role="dialog" aria-labelledby="nt" aria-describedby="np" hidden>
       <h2 id="nt"></h2>
