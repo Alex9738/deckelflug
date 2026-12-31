@@ -605,10 +605,12 @@ function makeBar(T, W) {
   add("matt", box(W.TX * 2 - 24, 9, 4), SIDE, 0, -12, W.TZ - 10);
   add("matt", box(W.TX * 2 - 24, 9, 4), SIDE, 0, -12, 10 - W.TZ);
   // Gummikante der Matte: umlaufend etwas breiter, liegt auf dem Tisch
-  add("matt", box(W.HX * 2 + 1.1, 0.5, W.HZ * 2 + 1.1), "#0b1512", 0, W.TY + 0.25, 0);
-  add("matt", box(W.HX * 2 + 0.3, 0.7, W.HZ * 2 + 0.3), "#14251f", 0, -0.37, 0);
+  add("gummi", box(W.HX * 2 + 1.1, 0.5, W.HZ * 2 + 1.1), "#0b1512", 0, W.TY + 0.25, 0);
+  add("gummi", box(W.HX * 2 + 0.3, 0.7, W.HZ * 2 + 0.3), "#14251f", 0, -0.37, 0);
   const tb = flush("matt", mat("#fff", { vertexColors: true, roughness: 0.5, envMapIntensity: 0.4 }));
   tb.castShadow = tb.receiveShadow = true;
+  const gu = flush("gummi", mat("#fff", { vertexColors: true, roughness: 0.5, envMapIntensity: 0.4 }));
+  gu.receiveShadow = true;
   // Matte (eigenes Design): zwei Zielseiten mit Ringen
   const mc = document.createElement("canvas"),
     PX = 11;
@@ -831,7 +833,7 @@ function makeBar(T, W) {
   sn.add(tr);
   // Kontaktschatten: weiche Flecken unter allem, was auf dem Tisch steht [Objekt, Radius, Stärke]
   const blobs = [],
-    BM = 20,
+    BM = 32,
     bl = (() => {
       const g = new T.InstancedBufferGeometry(),
         p = new T.PlaneGeometry(2, 2),
@@ -859,6 +861,11 @@ function makeBar(T, W) {
       sn.add(o);
       return { o, g, a, b };
     })();
+  let eben = false; // andere Spiele: eine Fläche auf Höhe 0 statt der Matte
+  const matte = (an) => {
+    eben = !an;
+    mp.visible = gu.visible = an;
+  };
   const schatten = () => {
     let n = 0;
     for (let i = blobs.length - 1; i >= 0; i--) {
@@ -871,7 +878,7 @@ function makeBar(T, W) {
       const e = o.matrixWorld.elements,
         x = e[12],
         z = e[14],
-        on = Math.abs(x) < W.HX && Math.abs(z) < W.HZ,
+        on = eben || (Math.abs(x) < W.HX && Math.abs(z) < W.HZ),
         y = on ? 0 : W.TY,
         h = Math.max(0, e[13] - y);
       if ((!on && (Math.abs(x) > W.TX || Math.abs(z) > W.TZ)) || e[13] < y - 1 || h > 24) continue;
@@ -1346,5 +1353,5 @@ function makeBar(T, W) {
     sun.position.x = an(sun.position.x, w ? -70 + Math.sin(t * 2.6 + 0.6) * 38 : -70, 6);
     partikel(dt);
   }
-  return { mood, T, rd, sn, cam, V, bottle, cap, og, dots, fairy, texImg, FL, puff, setQ, blobs };
+  return { matte, mat, put, tex, lathe, planks, trink, lin, mood, T, rd, sn, cam, V, bottle, cap, og, dots, fairy, texImg, FL, puff, setQ, blobs };
 }

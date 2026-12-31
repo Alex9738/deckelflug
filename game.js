@@ -615,6 +615,7 @@
       });
     $("ok").textContent = btn;
     $("nm").hidden = $("ns").hidden = !G.over;
+    $("nm").textContent = net ? "Zur Lobby" : "Menü";
     if (G.over) stats(!res);
     after = f;
     $("note").hidden = false;
@@ -1393,7 +1394,14 @@
         rate = 4;
       }
     }
-    const k = calm ? 1 : 1 - Math.exp(-dt * rate);
+    camGo(dt, o, ox, rate, zoom);
+  }
+  // Kamera weich zu P/L führen; o, ox verschieben das Bild, damit ein Fenster nichts verdeckt
+  function camGo(dt, o, ox, rate, zoom) {
+    const c = bar.cam,
+      w = innerWidth,
+      h = innerHeight,
+      k = calm ? 1 : 1 - Math.exp(-dt * rate);
     if (trans) {
       const u = Math.min(1, (t - trans.t) / 1.5),
         e = ease(u);
@@ -1815,6 +1823,7 @@
     va = T && V(),
     YY = T && V(0, 1, 0);
   function render(dt) {
+    if (R) return renderR(dt);
     caps.forEach((c) => {
       const m = c.m;
       if (c.st == "fly") {
@@ -1874,6 +1883,28 @@
     people(dt);
     fade(dt);
     camera(dt);
+    bar.rd.render(bar.sn, bar.cam);
+  }
+  // Bild für eines der anderen Spiele: gleiche Bar, gleicher Tisch, aber Inhalt und Kamera kommen vom Spiel
+  function renderR(dt) {
+    for (const k in bar.og) bar.og[k].visible = false;
+    bots.forEach((q) => q.forEach((b) => (b.visible = false)));
+    bar.dots.forEach((m) => (m.visible = false));
+    const c = R.frame(dt);
+    if (!R) return; // Runde hat sich selbst beendet
+    bar.mood("", t, dt, calm);
+    if (R.def.leute) {
+      people(dt);
+      // Wer vor der Kamera sitzt, würde alles verdecken
+      men.forEach((m, k) => sgn(k) * pos.z > 92 && (m.g.visible = m.beer.visible = false));
+    } else men.forEach((m) => (m.g.visible = m.beer.visible = false));
+    if (c) {
+      P.copy(c.P);
+      L.copy(c.L);
+      trans = null;
+      const e = !$("gend").hidden && innerWidth < innerHeight ? 0.16 : 0; // Ergebnis verdeckt unten: Bild nach oben
+      camGo(dt, (c.o || 0) + e, 0, c.rate || 4, c.zoom || 52);
+    }
     bar.rd.render(bar.sn, bar.cam);
   }
   let last = 0,
@@ -1967,7 +1998,7 @@
     last = n;
     t += dt;
     perf(raw);
-    if ($("setup").hidden && G) {
+    if ($("setup").hidden && G && !R) {
       if (phase == "flick" && t - shot.t > 0.045) launch();
       if (phase == "move") {
         acc += dt;
@@ -2164,13 +2195,13 @@
     }
   };
   const page = (n) => {
-    for (const p of ["pgmain", "pgopt", "pgrules", "pgnet"]) $(p).hidden = p != n;
+    for (const p of ["pgmain", "pgopt", "pgrules", "pgnet", "pgspiel"]) $(p).hidden = p != n;
     $("setup").scrollTop = 0;
-    $("logo").hidden = n != "pgmain" && n != "pgnet";
+    $("logo").hidden = n != "pgmain" && (n != "pgnet" || !!(net && net.in));
   };
   $("optb").onclick = () => page("pgopt");
   $("ruleb").onclick = () => page("pgrules");
-  document.querySelectorAll("[data-back]").forEach((b) => (b.onclick = () => page(net && !net.run && !b.closest("#pgnet") ? "pgnet" : "pgmain")));
+  document.querySelectorAll("[data-back]").forEach((b) => (b.onclick = () => page(net || b.closest("#pgmain") ? "pgnet" : "pgmain")));
   $("tour").onclick = () => {
     if (!men.length) return page("pgmain");
     tip = 0;
@@ -2187,12 +2218,14 @@
   addEventListener("keydown", (e) => {
     const s = !$("setup").hidden;
     if (e.key == "Escape") {
-      if (!s) G && $("menu").click();
+      if (!s) (G || R) && $("menu").click();
+      else if (net) $("pgnet").hidden ? page("pgnet") : R || net.run ? weiter() : 0;
       else if ($("pgmain").hidden) page("pgmain");
       else if (!$("resume").hidden) $("resume").click();
     } else if (e.key == "Enter" && !e.repeat && e.target.tagName != "BUTTON") {
       if (e.target.tagName == "INPUT") e.target.blur();
       else if (!s) $("note").hidden || $("ok").click();
+      else if (!$("pgnet").hidden) $(net ? "onstart" : "ongo").click();
       else if (!$("pgmain").hidden) ($("resume").hidden ? $("start") : $("resume")).click();
     }
   });
@@ -2200,9 +2233,10 @@
   for (const n of ["gesturestart", "dblclick", "contextmenu"])
     document.addEventListener(n, (e) => e.target.tagName != "INPUT" && e.preventDefault(), { passive: false });
   $("evt").onclick = () => EV[G.ev] && toast(...EV[G.ev]);
-  $("nm").onclick = () => $("menu").click();
+  $("nm").onclick = () => (net && amHost() ? ende() : $("menu").click());
   let old = null;
   $("menu").onclick = () => {
+    if (R || (net && net.run)) return lobbyShow();
     old = JSON.stringify(S);
     drag = null;
     $("setup").dataset.note = $("note").hidden ? "" : 1;
@@ -2254,8 +2288,10 @@
     owner = () => (net && net.run && G ? net.seats[seat()] : null),
     boss = () => (live(owner()) ? owner() : host()),
     far = () => !!net && !!net.run && !!G && boss() != myId, // jemand anderes ist dran
-    locked = () => !!net && net.run && !!G && !G.over, // Partie läuft: Plätze stehen fest
+    locked = () => !!net && ((net.run && !!G && !G.over) || (!!R && !R.over)), // Partie läuft: Plätze stehen fest
     gone = () => !!owner() && !live(owner()); // Platz verwaist: Computer spielt auf dem Handy des Gastgebers
+  let R = null, // laufende Runde eines der anderen Spiele, siehe spiele.js
+    tot = {}; // beendete Runden: späte Nachrichten daraus öffnen nichts mehr
   const say = (m, fast) => net && net.c.send(m, fast);
   const FN = { next, nextRound, newGame };
   function pack(n) {
@@ -2277,6 +2313,8 @@
   };
   function apply(m, id) {
     const first = !net.run || !G;
+    spielZu();
+    net.g = DFGames.list[0].id;
     if (!first && (m.n < seqn || (m.n == seqn && id > myId))) return;
     seqn = m.n;
     applying = true;
@@ -2323,6 +2361,25 @@
       }
       return;
     }
+    if (m.m == "in" || m.m == "ev") return R && R.got(m, id);
+    if (m.m == "st") {
+      // Runde läuft und ich habe sie noch nicht (Start verpasst oder Seite neu geladen)
+      if ((!R || (R.id != m.r && R.over)) && !tot[m.r] && men.length && m.pl.some((p) => p.id == myId)) spielAuf(m.g, m.pl, m.r);
+      return R && R.got(m, id);
+    }
+    if (m.m == "start") {
+      if (id == host() && men.length && (!R || R.id != m.r) && !tot[m.r]) spielAuf(m.g, m.pl, m.r);
+      return;
+    }
+    if (m.m == "home") {
+      if (id == host()) heim();
+      return;
+    }
+    if (m.m == "weg") {
+      // Seite im Hintergrund: In den anderen Spielen springt sofort der Computer ein, statt 14 Sekunden zu warten
+      if (R) net.last[id] = 1;
+      return;
+    }
     if (m.m == "ping" || m.m == "hi") {
       // Es antwortet der Erste außer dem Absender: Kommt der Gastgeber selbst zurück, kennt er die Runde nicht mehr
       if (id != myId && (net.players.find((q) => q.id != id && live(q.id)) || {}).id == myId) {
@@ -2330,10 +2387,11 @@
         if (p) p.name = m.name;
         else if (net.players.length < 4 && !locked()) net.players.push({ id, name: m.name, k: count(0) > count(1) ? 1 : 0 });
         else if (m.m == "hi") say({ m: "full", to: id });
-        if (m.m == "hi" || back) {
-          lobbySend();
-        }
+        if (m.m == "hi" || back) lobbySend();
       }
+      if (R && id != myId && (m.m == "hi" || back)) R.full();
+      // Wer einen älteren Stand hat (Nachricht ging bei einem Funkloch verloren), bekommt ihn noch einmal
+      if (net.run && G && id != myId && m.sq != null && m.sq < seqn && !R) (net.old = net.old == id ? null : id) || (net.want = id);
       if (net.run && G && id != myId && (m.m == "hi" || back)) net.want = id;
       if (back) hud();
     } else if (m.m == "bye") {
@@ -2350,6 +2408,8 @@
         net.in = true;
         net.players = m.players;
         if (!locked()) Object.assign(S, m.S);
+        if (m.g) net.g = m.g;
+        cards();
       }
     } else if (m.m == "team") {
       const p = net.players.find((q) => q.id == id);
@@ -2413,8 +2473,9 @@
     say(m, true);
   }
   const count = (k) => net.players.filter((p) => p.k == k).length;
-  const lobbySend = () => (say({ m: "lobby", players: net.players, S: { num: S.num, lvl: S.lvl } }), lobby());
+  const lobbySend = () => (say({ m: "lobby", players: net.players, S: { num: S.num, lvl: S.lvl }, g: net.g }), lobby());
   const rejoin = () => {
+    if (R) R.nap();
     net.players.forEach((p) => net.last[p.id] && (net.last[p.id] = Date.now()));
     say({ m: "hi", name: myName() });
   };
@@ -2424,12 +2485,12 @@
     const nap = Date.now() - net.tb > 9000;
     if (nap) rejoin();
     net.tb = Date.now();
-    if (!nap) say({ m: net.in ? "ping" : "hi", name: myName() }, net.in);
+    if (!nap) say({ m: net.in ? "ping" : "hi", name: myName(), sq: net.run ? seqn : undefined }, net.in);
     const h = host(),
       on = net.players.map((p) => live(p.id)).join();
     if (on != net.on) {
       const was = (net.on || "").split(",");
-      net.players.forEach((p, i) => was[i] == "true" && !live(p.id) && net.run && toast(p.name + " ist weg", "Der Computer übernimmt, bis die Verbindung wieder da ist."));
+      net.players.forEach((p, i) => was[i] == "true" && !live(p.id) && (net.run || (R && !R.over)) && (R ? tell : toast)(p.name + " ist weg", "Der Computer übernimmt, bis die Verbindung wieder da ist."));
       net.on = on;
       if (net.run && G) hud();
           }
@@ -2460,7 +2521,7 @@
     try {
       const c = await DFNet.open(at, myId, { msg: got, state: (on) => (($("onoff").hidden = on), on && net && rejoin()) });
       keep = JSON.stringify(S);
-      net = { c, players: at ? [] : [{ id: myId, name: myName(), k: 0 }], last: {}, q: [], run: false, in: !at, seats: [], t: Date.now(), tb: Date.now() };
+      net = { c, players: at ? [] : [{ id: myId, name: myName(), k: 0 }], last: {}, q: [], run: false, in: !at, seats: [], g: DFGames.list[0].id, t: Date.now(), tb: Date.now() };
       history.replaceState(null, "", c.link);
       net.timer = setInterval(beat, 3000);
       beat();
@@ -2478,39 +2539,218 @@
     net.c.close();
     clearInterval(net.timer);
     const run = net.run;
+    spielZu();
     net = null;
     S = Object.assign(JSON.parse(keep), { sound: S.sound });
-    if (run) {
-      G = null;
-      cur = shot = drag = null;
-      phase = "menu";
-      caps.forEach((c) => bar.sn.remove(c.m));
-      caps = [];
-      $("note").hidden = true;
-    }
+    if (run) leer();
     $("ok").disabled = false;
+    page("pgnet");
     history.replaceState(null, "", location.pathname);
     form();
     hud();
     lobby();
   }
   addEventListener("pagehide", () => net && say({ m: "bye" }));
+  document.addEventListener("visibilitychange", () => {
+    if (!net || !R) return;
+    if (document.hidden) say({ m: "weg" });
+    else rejoin();
+  });
+  // Tisch von Deckelflug abräumen
+  function leer() {
+    G = null;
+    cur = shot = drag = null;
+    placing = false;
+    phase = "menu";
+    caps.forEach((c) => bar.sn.remove(c.m));
+    caps = [];
+    $("note").hidden = true;
+    hud();
+  }
+  // Meldung nur auf diesem Handy
+  const tell = (h, p) => {
+    const a = applying;
+    applying = true;
+    toast(h, p);
+    applying = a;
+  };
+  /* Die anderen Spiele: starten, zeigen, beenden. Der Ablauf selbst steht in spiele.js. */
+  const EIN = { $, get T() { return T; }, get bar() { return bar; }, me: myId, live, say, toast: tell, menu: () => !$("setup").hidden, // prettier-ignore
+    end: (res) => {
+      const b = $("grows");
+      $("gh").textContent = res.title;
+      $("gp").textContent = res.text || "";
+      b.replaceChildren(
+        ...(res.rows || []).map((q) => {
+          const tr = document.createElement("tr"),
+            a = document.createElement("th"),
+            v = document.createElement("td");
+          a.textContent = q.name;
+          a.style.setProperty("--t", q.col);
+          v.textContent = q.val;
+          tr.append(a, v);
+          return tr;
+        }),
+      );
+      $("gend").hidden = false;
+      $("gui").hidden = true;
+      endBtn();
+      lobby();
+    },
+    tools: { V: (x, y, z) => new T.Vector3(x, y, z), calm, clamp, lerp, ease, snd, noise, ring, buzz, any, W, // prettier-ignore
+      pick: (e, y = 0) => {
+        sv.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2, 0.5)
+          .unproject(bar.cam)
+          .sub(bar.cam.position);
+        if (Math.abs(sv.y) < 0.001) return null;
+        const k = (y - bar.cam.position.y) / sv.y;
+        return k > 0 ? { x: bar.cam.position.x + sv.x * k, z: bar.cam.position.z + sv.z * k } : null;
+      },
+      proj: (v) => {
+        sv.copy(v).project(bar.cam);
+        return { x: ((sv.x + 1) / 2) * innerWidth, y: ((1 - sv.y) / 2) * innerHeight };
+      },
+      moods: (a, b) => men.forEach((m, i) => [a, b][i] && ((m.st.mood = [a, b][i]), (m.st.since = t))),
+      puff: (...a) => puff(...a),
+    } }; // prettier-ignore
+  const endBtn = () => {
+    const h = amHost();
+    $("gagain").disabled = !h;
+    $("gagain").textContent = h ? "Nochmal" : "Warte auf den Gastgeber";
+    $("ghome").textContent = h ? "Anderes Spiel" : "Zur Lobby";
+  };
+  function spielAuf(gid, pl, rid) {
+    const def = DFGames.get(gid);
+    spielZu();
+    if (net.run) (net.run = false), leer();
+    if (!def || !def.create) return tell("Neues Spiel!", "Bitte die Seite neu laden, dann bist du dabei.");
+    net.g = gid;
+    net.players.forEach((p) => p.id != myId && net.last[p.id] > 1 && (net.last[p.id] = Date.now()));
+    bar.matte(false);
+    men.forEach((m) => (m.st.mood = "idle"));
+    $("setup").hidden = $("gui").hidden = $("ghud").hidden = false;
+    $("setup").hidden = $("gend").hidden = true;
+    $("toast").className = $("say").className = "";
+    $("hud").hidden = true;
+    R = DFGames.runde(EIN, def, pl, rid);
+    lobby();
+  }
+  function spielZu() {
+    if (!R) return;
+    tot[R.id] = 1;
+    R.end();
+    R = null;
+    bar.matte(true);
+    bots.forEach((q) => q.forEach((b) => (b.visible = true)));
+    men.forEach((m) => (m.st.mood = "idle"));
+    $("ghud").hidden = $("gui").hidden = $("gend").hidden = true;
+    $("toast").className = "";
+  }
+  // Alle zurück in die Lobby, mit denselben Leuten
+  function heim() {
+    spielZu();
+    if (net.run) (net.run = false), leer();
+    lobbyShow();
+  }
+  function lobbyShow() {
+    old = JSON.stringify(S);
+    drag = null;
+    $("setup").dataset.note = $("note").hidden ? "" : 1;
+    $("note").hidden = true;
+    $("gend").hidden = true;
+    form();
+    page("pgnet");
+    lobby();
+    $("toast").className = "";
+    $("setup").hidden = false;
+    hud();
+  }
+  // Vom Menü zurück ins laufende Spiel
+  function weiter() {
+    if (R) {
+      $("setup").hidden = true;
+      $("gend").hidden = !R.over;
+    } else if (net.run) $("resume").click();
+  }
+  const ende = () => {
+    if (!amHost()) return;
+    say({ m: "home" });
+    heim();
+  };
+  $("onend").onclick = ende;
+  $("gagain").onclick = () => los();
+  $("ghome").onclick = () => (amHost() ? ende() : lobbyShow());
+  $("gmenu").onclick = lobbyShow;
+  $("onrules").onclick = () => {
+    const d = DFGames.get(net.g);
+    if (!d.regeln) return page("pgrules");
+    $("rgh").textContent = d.name;
+    $("rgl").replaceChildren(
+      ...d.regeln.map((x) => {
+        const e = document.createElement("li");
+        e.textContent = x;
+        return e;
+      }),
+    );
+    page("pgspiel");
+  };
+  // Spielkarten
+  function cards() {
+    const e = $("ongames"),
+      h = amHost() && !locked();
+    if (e.children.length != DFGames.list.length)
+      e.replaceChildren(
+        ...DFGames.list.map((d) => {
+          const b = document.createElement("button"),
+            n = document.createElement("span");
+          b.className = "card";
+          b.innerHTML = `<svg viewBox="0 0 48 48" fill="none" aria-hidden="true">${d.icon}</svg>`;
+          n.textContent = d.name;
+          b.append(n);
+          b.onclick = () => {
+            if (!amHost() || locked()) return;
+            net.g = d.id;
+            lobbySend();
+            snd.tick(1);
+          };
+          return b;
+        }),
+      );
+    [...e.children].forEach((b, i) => {
+      const on = DFGames.list[i].id == net.g;
+      b.setAttribute("aria-pressed", on);
+      b.disabled = !h && !on;
+    });
+    $("onpick").textContent = h ? "Such ein Spiel aus:" : locked() ? "Gerade läuft:" : "Der Gastgeber sucht aus:";
+  }
   function lobby() {
     const on = !!net,
       inn = on && net.in,
       at = DFNet.parse(location.hash);
     $("onjoin").hidden = on && inn;
     $("onroom").hidden = !inn;
+    $("pgnet").classList.toggle("inn", inn);
+    if (!$("pgnet").hidden) $("logo").hidden = inn;
     $("onweb").hidden = canNet;
     $("ongo").hidden = !canNet || on;
     $("onwait").hidden = !on || inn;
     if (!on) $("ongo").textContent = at ? "Lobby beitreten" : "Lobby erstellen";
     $("onleave").hidden = !on;
+    $("local").hidden = on || !!at;
     $("onbt").textContent = on ? "Zur Lobby" : "Online mit Freunden spielen";
+    if (!inn) $("onhead").textContent = at ? "Du bist eingeladen" : "Kneipenspiele für euch";
+    $("onleave").textContent = inn ? "Verlassen" : "Abbrechen";
     if (on && !inn) $("onwait").textContent = Date.now() - net.t < 12000 ? "Verbunden. Suche die Lobby …" : "Noch niemand da. Der Gastgeber muss das Spiel offen haben, dann bist du sofort drin.";
     if (!inn) return;
     const h = host(),
-      ok = count(0) && count(1);
+      D = DFGames.get(net.g) || DFGames.list[0],
+      deckel = !D.create,
+      teams = deckel || D.teams,
+      ok = !deckel || (count(0) && count(1));
+    cards();
+    $("onhead").textContent = "Lobby";
+    $("onteams").classList.toggle("solo", !teams);
+    $("onkurz").textContent = D.kurz;
     for (const k of [0, 1]) {
       const e = $("on" + k);
       e.replaceChildren(
@@ -2537,13 +2777,20 @@
         }),
       );
     }
-    const n = net.players.length;
-    $("oninfo").textContent =
-      n < 2 ? "Schick den Link an deine Freunde. Los geht es ab zwei Spielern." : !ok ? "In jedem Team muss jemand sitzen." : `${Math.max(count(0), count(1))} gegen ${Math.min(count(0), count(1))}, ${S.num} ${S.num == 1 ? "Flasche" : "Flaschen"}, ${["Locker", "Schwer", "Profi"][S.lvl]}`;
-    $("onset").hidden = h != myId || locked();
-    $("onstart").hidden = locked();
-    $("onstart").disabled = h != myId || !ok || !men.length;
-    $("onstart").textContent = h == myId ? "Spiel starten" : "Warte auf den Gastgeber";
+    const n = net.players.length,
+      auf = !!R || net.run; // es läuft etwas, in das man zurückkann
+    $("oninfo").textContent = !deckel
+      ? n < 2
+        ? "Schick den Link an deine Freunde. Zum Ausprobieren geht es auch allein, dann spielt der Computer mit."
+        : D.teams && !(count(0) && count(1))
+          ? "Ein Team ist leer, dort spielt der Computer."
+          : n + " Spieler sind dabei."
+      : n < 2 ? "Schick den Link an deine Freunde. Los geht es ab zwei Spielern." : !ok ? "In jedem Team muss jemand sitzen." : `${Math.max(count(0), count(1))} gegen ${Math.min(count(0), count(1))}, ${S.num} ${S.num == 1 ? "Flasche" : "Flaschen"}, ${["Locker", "Schwer", "Profi"][S.lvl]}`;
+    $("onset").hidden = h != myId || auf || !deckel;
+    $("onend").hidden = h != myId || !auf;
+    $("onstart").disabled = !auf && (h != myId || !ok || !men.length);
+    $("onstart").textContent = auf ? "Weiterspielen" : !men.length ? "Bar wird geladen …" : h == myId ? "Spiel starten" : "Warte auf den Gastgeber";
+    if (R && R.over) endBtn();
   }
   $("onb").onclick = () => {
     lobby();
@@ -2559,7 +2806,7 @@
         setTimeout(() => ($("onlt").textContent = "Link verschicken"), 2200);
       };
     try {
-      if (navigator.share && /Mobi|Android|iP/.test(navigator.userAgent)) return await navigator.share({ title: "Deckelflug", text: "Komm an den Tisch, wir schnippen Kronkorken:", url: u });
+      if (navigator.share && /Mobi|Android|iP/.test(navigator.userAgent)) return await navigator.share({ title: "Deckelflug", text: "Komm an den Tisch, wir spielen in der Kneipe:", url: u });
       await navigator.clipboard.writeText(u);
       done("Link kopiert");
     } catch (e) {
@@ -2570,24 +2817,40 @@
       done("Link unten markieren und kopieren");
     }
   };
-  $("onstart").onclick = () => {
+  $("local").onclick = () => page("pgmain");
+  $("onstart").onclick = () => (R || net.run ? weiter() : los());
+  function los() {
+    if (!amHost() || !men.length) return;
+    const D = DFGames.get(net.g);
+    if (D.create) {
+      const pl = net.players.slice(0, D.max).map(({ id, name, k }) => ({ id, name, k })),
+        r = DFNet.id();
+      say({ m: "start", g: D.id, pl, r });
+      return spielAuf(D.id, pl, r);
+    }
+    if (!count(0) || !count(1)) return;
+    spielZu();
     const a = net.players.filter((p) => p.k == 0),
       b = net.players.filter((p) => p.k == 1);
     S.mode = a.length > 1 && b.length > 1 ? 2 : a.length > 1 ? 3 : b.length > 1 ? 4 : 1;
     net.seats = [a[0], b[0], a[1] || a[0], b[1] || b[0]].map((p) => p.id);
     S.names = [a[0], b[0], a[1] || a[0], b[1] || b[0]].map((p) => p.name);
     net.run = true;
-    page("pgmain");
+    page("pgnet");
     newGame();
-  };
+  }
   try {
     $("onn").value = sessionStorage.dfName || (S.names[0] == "Alex" ? "" : S.names[0]);
   } catch (e) {}
   addEventListener("hashchange", () => !net && DFNet.parse(location.hash) && (lobby(), page("pgnet")));
-  if (invite) {
-    lobby();
-    page("pgnet");
-  }
+  DFGames.list.unshift({
+    id: "deckel",
+    name: "Deckelflug",
+    kurz: "Kronkorken über den Tisch schnippen, die anderen rauskicken, zuerst leer sein. Zwei Teams.",
+    icon: '<circle cx="24" cy="25" r="17" stroke="#8f1d2e" stroke-width="6" stroke-dasharray="3.2 2.14"/><circle cx="24" cy="25" r="16" fill="#c92f45"/><path d="m24 15 2.9 6.1 6.6.9-4.8 4.7 1.2 6.7-5.9-3.2-5.9 3.2 1.2-6.7-4.8-4.7 6.6-.9z" fill="#fbf3e4"/>',
+  });
+  lobby();
+  page("pgnet");
 
   /* Laden */
   async function get(u, on) {

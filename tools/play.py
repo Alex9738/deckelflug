@@ -9,11 +9,15 @@ with Game() as g:            # optional Game(w=390,h=800,tips=True,reduce=True):
     g.js('ausdruck mit G, caps, S, cur, phase, bar, men, bots, t ...')   # läuft im Spiel-Scope
     print(g.errors)
 Vorspulen ist schnell (kein Rendern), nur shot() rendert . Bilder landen in tools/out (oder DF_OUT). Einrichten: cd tools; npm install; python3 -m venv .venv; .venv/bin/pip install playwright; .venv/bin/playwright install chromium. Eigener Browser: DF_CHROME=Pfad"""
-import sys,http.server,threading,functools,re,os
+import sys,http.server,threading,functools,re,os,glob
 from playwright.sync_api import sync_playwright
 OUT=os.environ.get('DF_OUT') or os.path.join(os.path.dirname(os.path.abspath(__file__)),'out');os.makedirs(OUT,exist_ok=True)
 # Auf dem Mac rechnet die echte Grafikkarte, sonst die langsame Software-Ausgabe
 GPU=['--use-angle=metal','--ignore-gpu-blocklist'] if sys.platform=='darwin' and not os.environ.get('DF_SOFT') else ['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']
+# Neuester schon vorhandener Testbrowser, falls Playwright gerade einen anderen erwartet
+if sys.platform=='darwin' and not os.environ.get('DF_CHROME'):
+    c=sorted(glob.glob(os.path.expanduser('~/Library/Caches/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell')))
+    if c:os.environ['DF_CHROME']=c[-1]
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a):pass
 class Game:
@@ -21,7 +25,7 @@ class Game:
     def __enter__(s):
         s.srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=s.root));threading.Thread(target=s.srv.serve_forever,daemon=True).start()
         src=open(s.root+'/game.js').read()
-        src,n=re.subn(r'bar\.rd\.render\(bar\.sn, bar\.cam\)','(window.__cam&&(bar.cam.clearViewOffset(),bar.cam.position.set(...window.__cam[0]),bar.cam.lookAt(...window.__cam[1])),window.__r&&bar.rd.render(bar.sn,bar.cam))',src);assert n==1,'render-Aufruf in game.js nicht gefunden'
+        src,n=re.subn(r'bar\.rd\.render\(bar\.sn, bar\.cam\)','(window.__cam&&(bar.cam.clearViewOffset(),bar.cam.position.set(...window.__cam[0]),bar.cam.lookAt(...window.__cam[1])),window.__r&&bar.rd.render(bar.sn,bar.cam))',src);assert n==2,'render-Aufruf in game.js nicht gefunden'
         i=src.rindex('}');src=src[:i]+'\nwindow.__ev=c=>eval(c);\n}'
         s.pw=sync_playwright().start();s.b=s.pw.chromium.launch(executable_path=os.environ.get('DF_CHROME') or None,args=GPU)
         s.errors=[];g=s.p=s.b.new_page(viewport={'width':s.w,'height':s.h},has_touch=True,reduced_motion='reduce' if s.red else 'no-preference');g.set_default_timeout(60000)
@@ -37,6 +41,7 @@ class Game:
     def shot(s,path):s.p.evaluate('__tick(1/60,true)');s.p.screenshot(path=path)
     def cam(s,pos,look=None):s.p.evaluate('v=>{window.__cam=v}',[pos,look] if pos else None)
     def start(s,mode=1,lvl=1,num=2):
+        if s.p.is_visible('#local'):s.p.click('#local')
         s.p.click(f'#mode [data-v="{mode}"]');s.p.click('#optb')
         for k,v in(('lvl',lvl),('num',num)):s.p.click(f'#{k} [data-v="{v}"]')
         s.p.click('#pgopt .head button')

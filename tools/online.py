@@ -19,7 +19,7 @@ try:
     RAF="let q=[],now=0,id=0;window.requestAnimationFrame=f=>{q.push(f);return ++id};window.__tick=(sec,r)=>{const n=Math.max(1,Math.round(sec*60));for(let i=0;i<n;i++){now+=1000/60;window.__r=r&&i==n-1;const a=q;q=[];a.forEach(f=>f(now))}};try{localStorage.setItem('deckelflug-tipp','1')}catch(e){}"
     ev=lambda p,c:p.evaluate('c=>__ev(c)',c)
     def snap(p,f):p.evaluate('__tick(1/60,true)');p.screenshot(path=f)
-    A=mk(base,'A');A.click('#onb');A.fill('#onn','Alex');snap(A,OUT+'/o0.png');A.click('#ongo');A.wait_for_selector('#onroom:not([hidden])')
+    A=mk(base,'A');A.fill('#onn','Alex');snap(A,OUT+'/o0.png');A.click('#ongo');A.wait_for_selector('#onroom:not([hidden])')
     link=ev(A,"location.href");print('Link',link)
     P=[A]
     for n in ('Ben','Cem'):
@@ -81,7 +81,7 @@ try:
     if act=='over':
         Q=P
         D=mk(link,'Dora');D.fill('#onn','Dora');D.click('#ongo');D.wait_for_selector('#onroom:not([hidden])');P.append(D)
-        for q in P[:2]:q.click('#menu2') if q.is_visible('#menu2') else q.click('#note button:last-child');q.click('#onb')
+        A.click('#note button:last-child')
         time.sleep(3.5);snap(A,OUT+'/o4.png');print('Lobby danach',ev(A,"JSON.stringify(net.players.map(p=>[p.name,p.k,live(p.id)]))"))
         A.click('#onstart');time.sleep(.6);tick(2);time.sleep(.4);tick(2)
         print('Neue Partie gleich',len({st(q) for q in P})==1,st(D),ev(D,'S.names+""'),'Menü zu',[not q.is_visible('#setup') for q in P])

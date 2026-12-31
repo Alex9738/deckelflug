@@ -17,10 +17,11 @@ const box = {
   makePerson: () => ({ st: {}, g: {} }), fetch: async () => ({ ok: true, json: async () => ({}) }),
 };
 box.window = box;
+vm.createContext(box);
+vm.runInContext(fs.readFileSync(root + "/spiele.js", "utf8"), box);
 let src = fs.readFileSync(root + "/game.js", "utf8");
 const i = src.lastIndexOf("}");
 src = src.slice(0, i) + "\nwindow.__ev=c=>eval(c);\n}";
-vm.createContext(box);
 vm.runInContext(src, box);
 setTimeout(() => {
   box.__ev(fs.readFileSync(__dirname + "/sim.js", "utf8"));
