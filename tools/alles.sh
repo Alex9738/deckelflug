@@ -12,6 +12,7 @@ run online2 $PY tools/online.py 2 1 18092
 run curling $PY tools/partie.py curling 3
 run turm $PY tools/partie.py turm 3
 run golf $PY tools/partie.py golf 3
+run kellner $PY tools/partie.py kellner 4 45 20
 wait
 for f in "$O"/*.code; do n=$(basename "$f" .code); c=$(cat "$f"); rm "$f"; echo "$n: $([ "$c" = 0 ] && echo gut || { echo FEHLER; })"; [ "$c" = 0 ] || { bad=1; tail -12 "$O/$n.txt" | cut -c1-400; }; done
 exit $bad

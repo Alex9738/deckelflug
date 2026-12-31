@@ -34,7 +34,17 @@ def golf(t,i):
     tip=t.P[i].inner_text('#gtip') if not t.P[i].locator('#gtip').is_hidden() else ''
     if not(tip.startswith('Schlag') or tip.startswith('Ziehen')):return
     zieh(t.P[i],200,420,random.uniform(-70,70),random.uniform(20,140))
-SPIELER={'curling':curling,'turm':turm,'golf':golf}
+def kellner(t,i):
+    # Alle ziehen zum selben Ziel, jeder ein bisschen anders. Der Daumen bleibt unten, bis die Partie vorbei ist
+    q=json.loads(t.js(i,"JSON.stringify([R.g.state(),R.g.nums()])"));s,n=q;T=[(-40,-40),(40,-26),(-40,40),(40,54),(0,108)]
+    if len(n)<10:return
+    voll=sum(s['gl']);of=[T[k] for k in range(5) if s['t'][k][0]];z=(0,-80)
+    if voll>2 or voll and n[1]>-60:
+        z=(0,-20)
+        if of:v=min(of,key=lambda v:math.dist(v,n[:2]));z=(7*(v[0]>0)-7*(v[0]<0),v[1] if v[0] else 76)
+    dx,dz=z[0]-n[0],z[1]-n[1];d=math.hypot(dx,dz) or 1;w=min(.6,d/40)*50+5;m=t.P[i].mouse
+    m.up();m.move(195,560);m.down();m.move(195+dx/d*w+random.uniform(-9,9),560+dz/d*w+random.uniform(-9,9))
+SPIELER={'curling':curling,'turm':turm,'golf':golf,'kellner':kellner}
 def gleich(t,was):
     # Alle müssen auf denselben Rechner hören und fast denselben Stand haben (er läuft weiter, darum etwas Spielraum)
     def f():

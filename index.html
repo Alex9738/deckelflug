@@ -1295,7 +1295,9 @@
     <script src="spiele.js"></script>
     <script src="spiele/curling.js"></script>
     <script src="spiele/turm.js"></script>
+    <script src="spiele/figuren.js"></script>
     <script src="spiele/golf.js"></script>
+    <script src="spiele/kellner.js"></script>
     <script src="game.js"></script>
     <script>
       (function check() {
@@ -1314,7 +1316,8 @@
           if (window.THREE && window.makePerson && window.makeBar) {
             if (!window.DFNet) await add("net.js");
             if (!window.DFGames) await add("spiele.js");
-            for (const n of ["curling", "turm", "golf"]) if (!DFGames.get(n)) await add("spiele/" + n + ".js");
+            if (!DFGames.figuren) await add("spiele/figuren.js");
+            for (const n of ["curling", "turm", "golf", "kellner"]) if (!DFGames.get(n)) await add("spiele/" + n + ".js");
             await add("game.js");
           }
           check();
