@@ -464,8 +464,8 @@ function makeBar(T, W) {
   add("matt", box(W.TX * 2 - 24, 9, 4), SIDE, 0, -12, W.TZ - 10);
   add("matt", box(W.TX * 2 - 24, 9, 4), SIDE, 0, -12, 10 - W.TZ);
   // Gummikante der Matte: umlaufend etwas breiter, liegt auf dem Tisch
-  add("gummi", box(W.HX * 2 + 1.1, 0.5, W.HZ * 2 + 1.1), "#0b1512", 0, W.TY + 0.25, 0);
-  add("gummi", box(W.HX * 2 + 0.3, 0.7, W.HZ * 2 + 0.3), "#14251f", 0, -0.37, 0);
+  add("gummi", box(W.HX * 2 + 1.1, 0.5, W.HZ * 2 + 1.1), "#0d0c0c", 0, W.TY + 0.25, 0);
+  add("gummi", box(W.HX * 2 + 0.3, 0.7, W.HZ * 2 + 0.3), "#1b1819", 0, -0.37, 0);
   const tb = flush("matt", mat("#fff", { vertexColors: true, roughness: 0.5, envMapIntensity: 0.4 }));
   tb.castShadow = tb.receiveShadow = true;
   // Hocker am Tisch: eigene Netze, damit sie mit dem Tisch verschwinden können
@@ -482,139 +482,12 @@ function makeBar(T, W) {
   };
   const gu = flush("gummi", mat("#fff", { vertexColors: true, roughness: 0.5, envMapIntensity: 0.4 }));
   gu.receiveShadow = true;
-  // Matte (eigenes Design): zwei Zielseiten mit Ringen
+  // Matte: gezeichnet von feld.js aus denselben Umrissen, nach denen gewertet wird
   const mc = document.createElement("canvas"),
-    PX = 11;
+    PX = 13;
   mc.width = W.HX * 2 * PX;
   mc.height = W.HZ * 2 * PX;
-  const mg = mc.getContext("2d");
-  mg.scale(PX, PX);
-  mg.translate(W.HX, W.HZ);
-  function mat2d() {
-    const g = mg,
-      CR = "#efe2c6",
-      DK = "#12302a",
-      f = (n) => n + 'px "Lilita One",Impact,sans-serif',
-      c = (x, y, r) => {
-        g.beginPath();
-        g.arc(x, y, r, 0, 7);
-      },
-      crown = (r) => {
-        g.beginPath();
-        for (let i = 0; i <= 420; i++) {
-          const a = (i / 420) * PI * 2,
-            q = W.edge(r, a);
-          g.lineTo(Math.cos(a) * q, Math.sin(a) * q);
-        }
-        g.closePath();
-      };
-    g.fillStyle = "#153a30";
-    g.fillRect(-W.HX, -W.HZ, W.HX * 2, W.HZ * 2);
-    let v = g.createRadialGradient(0, 0, 20, 0, 0, 118);
-    v.addColorStop(0, "rgba(50,110,88,.2)");
-    v.addColorStop(0.6, "rgba(0,0,0,0)");
-    v.addColorStop(1, "rgba(0,0,0,.34)");
-    g.fillStyle = v;
-    g.fillRect(-W.HX, -W.HZ, W.HX * 2, W.HZ * 2);
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    // Mittellinie, für den Schriftzug unterbrochen
-    g.strokeStyle = CR;
-    g.globalAlpha = 0.3;
-    g.lineWidth = 0.5;
-    g.beginPath();
-    for (const k of [-1, 1]) {
-      g.moveTo(k * 11, 0);
-      g.lineTo(k * (W.HX - 4), 0);
-    }
-    g.stroke();
-    g.globalAlpha = 1;
-    for (const s of [0, 1]) {
-      g.save();
-      if (s) g.rotate(PI);
-      // Ablagebögen der Ecken zuerst, damit die Felder darüberliegen
-      [-1, 1].forEach((k) => {
-        g.fillStyle = "#efe2c60f";
-        c(k * W.HX, W.HZ, W.CR);
-        g.fill();
-        g.strokeStyle = CR;
-        g.globalAlpha = 0.8;
-        g.lineWidth = 0.5;
-        g.setLineDash([2, 1.5]);
-        g.stroke();
-        g.setLineDash([]);
-        g.globalAlpha = 1;
-      });
-      g.translate(0, W.GZ);
-      g.save();
-      g.shadowColor = "rgba(0,0,0,.5)";
-      g.shadowBlur = 1.6 * PX;
-      g.fillStyle = "#000";
-      crown(W.RINGS[0][0]);
-      g.fill();
-      g.restore();
-      W.RINGS.forEach(([r, col]) => {
-        g.fillStyle = col;
-        crown(r);
-        g.fill();
-        v = g.createRadialGradient(0, 0, r * 0.55, 0, 0, r * 1.05); // gedruckte Tiefe zum Rand
-        v.addColorStop(0, "rgba(60,20,0,0)");
-        v.addColorStop(1, "rgba(60,20,0,.26)");
-        g.fillStyle = v;
-        g.fill();
-        g.strokeStyle = CR;
-        g.lineWidth = 0.6;
-        g.stroke();
-      });
-      g.fillStyle = CR;
-      g.beginPath();
-      g.ellipse(0, 0, 6, 7.5, 0, 0, 7);
-      g.fill();
-      g.strokeStyle = "#6e1b13";
-      g.lineWidth = 0.8;
-      g.stroke();
-      // Zahlen: in Blickrichtung gestreckt wie Straßenmarkierungen, aufrecht für den Schützen gegenüber
-      g.rotate(PI);
-      const zahl = (t, x, y, n, col) => {
-        g.save();
-        g.translate(x, y);
-        g.scale(1, 1.45);
-        g.font = f(n);
-        g.fillStyle = col;
-        g.fillText(t, 0, n * 0.03);
-        g.restore();
-      };
-      zahl("+1", 0, 0, 6.2, "#6e1b13");
-      zahl("3", 0, 10.4, 4, "#fff3da");
-      zahl("2", 0, 18, 6.6, DK);
-      zahl("1", 0, 28.4, 7.4, DK);
-      for (const k of [-1, 1]) {
-        zahl("2", k * 14.6, 10.6, 5, DK);
-        zahl("1", k * 23, 17, 5.8, DK);
-      }
-      g.restore();
-    }
-    g.save();
-    g.rotate(-PI / 2);
-    g.font = f(13);
-    g.fillStyle = "rgba(0,0,0,.4)";
-    g.fillText("Deckelflug", 0.35, 0.35);
-    g.fillStyle = CR;
-    g.fillText("Deckelflug", 0, 0);
-    g.restore();
-    // Rand: dunkle Kante, Goldlinie, Naht
-    g.strokeStyle = "rgba(5,16,13,.75)";
-    g.lineWidth = 1.6;
-    g.strokeRect(-W.HX + 0.6, -W.HZ + 0.6, W.HX * 2 - 1.2, W.HZ * 2 - 1.2);
-    g.strokeStyle = "#b9853a";
-    g.lineWidth = 0.6;
-    g.strokeRect(-W.HX + 2.3, -W.HZ + 2.3, W.HX * 2 - 4.6, W.HZ * 2 - 4.6);
-    g.strokeStyle = "#7d9a86";
-    g.lineWidth = 0.26;
-    g.setLineDash([1, 0.6]);
-    g.strokeRect(-W.HX + 1.35, -W.HZ + 1.35, W.HX * 2 - 2.7, W.HZ * 2 - 2.7);
-    g.setLineDash([]);
-  }
+  const mat2d = () => window.DFFeld && window.DFFeld.male(mc.getContext("2d"), mc.width, mc.height);
   mat2d();
   const mt = new T.CanvasTexture(mc);
   mt.encoding = T.sRGBEncoding;
@@ -928,8 +801,96 @@ function makeBar(T, W) {
         }),
       }),
   );
-  const cap = (k) => {
-    const m = put(capGeo, capMat[k], 0, 0, 0, null, 1);
+  // Umgedreht: offene Seite oben. Außen und an den Zacken Teamfarbe, innen helle Dichtung mit Wulst und Aufdruck.
+  // Ein Netz, ein Material: Blech und Dichtung teilen sich ein Bild (links Blech, rechts Dichtung), Glanz steht im zweiten
+  const offenGeo = (() => {
+      const H = 1.86,
+        p = [
+          [0, 0],
+          [0.5, 0],
+          [0.72, 0.06],
+          [0.84, 0.28],
+          [0.9, 0.76],
+          [0.985, 1.74],
+          [0.99, H], // Kante der Zacken
+          [0.94, H],
+          [0.905, 1.72],
+          [0.835, 0.95],
+          [0.79, 0.5], // ab hier Dichtung
+          [0.79, 0.5],
+          [0.755, 0.6],
+          [0.7, 0.58],
+          [0.66, 0.44],
+          [0.62, 0.4],
+          [0, 0.4],
+        ],
+        n = p.length,
+        geo = lathe(
+          p.map((q) => [q[0] * R, q[1]]),
+          126,
+        ),
+        a = geo.attributes.position,
+        u = geo.attributes.uv;
+      for (let i = 0; i < a.count; i++) {
+        const j = i % n,
+          x = a.getX(i),
+          y = a.getY(i),
+          z = a.getZ(i),
+          zack = Math.cos(Math.atan2(z, x) * 21),
+          f = j < 10 && y > 0.3 ? 1 + 0.055 * (y / H) * zack : 1;
+        if (j > 10) u.setXY(i, 0.75 + (x / R / 0.8) * 0.235, 0.5 - (z / R / 0.8) * 0.47);
+        else u.setXY(i, 0.04 + 0.4 * (j / 10), 0.5);
+        a.setXYZ(i, x * f, y > 1.6 ? y + 0.09 * (zack - 1) : y, z * f);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    })(),
+    offenBild = (f, data) => tex(512, 256, f, 1, 1, data),
+    offenGlanz = offenBild((g) => {
+      g.fillStyle = "rgb(0,84,205)"; // G Rauheit, B Metall
+      g.fillRect(0, 0, 256, 256);
+      g.fillStyle = "rgb(0,120,0)";
+      g.fillRect(256, 0, 256, 256);
+    }, 1),
+    offenMat = ["#2f6be6", "#cf2a3f"].map(
+      (col) =>
+        new T.MeshStandardMaterial({
+          metalness: 1,
+          roughness: 1,
+          metalnessMap: offenGlanz,
+          roughnessMap: offenGlanz,
+          envMapIntensity: 1.1,
+          map: offenBild((g) => {
+            g.fillStyle = col;
+            g.fillRect(0, 0, 256, 256);
+            g.fillStyle = "#e9e4d6";
+            g.fillRect(256, 0, 256, 256);
+            // Aufdruck: Ring und die drei Felder als Winkel
+            g.translate(384, 128);
+            g.strokeStyle = col;
+            g.globalAlpha = 0.6;
+            g.lineWidth = 5;
+            g.beginPath();
+            g.arc(0, 0, 76, 0, 7);
+            g.stroke();
+            g.lineWidth = 9;
+            for (const [y, b] of [
+              [-30, 40],
+              [-4, 28],
+              [20, 16],
+            ]) {
+              g.beginPath();
+              g.moveTo(-b, y);
+              g.lineTo(0, y + b * 0.62);
+              g.lineTo(b, y);
+              g.stroke();
+            }
+          }),
+        }),
+    );
+  // cap(k) liegt mit der Oberseite nach oben, cap(k, true) umgedreht
+  const cap = (k, offen) => {
+    const m = put(offen ? offenGeo : capGeo, (offen ? offenMat : capMat)[k], 0, 0, 0, null, 1);
     blobs.push([m, 6.2, 0.62]);
     return m;
   };
