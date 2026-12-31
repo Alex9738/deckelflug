@@ -2873,6 +2873,7 @@ th.length > 1
     caps.forEach((c) => bar.sn.remove(c.m));
     caps = [];
     $("note").hidden = true;
+    bogen(); // Karten und Wertung schließen
     $("dock").classList.add("off"); // sonst liegen die Knöpfe über der nächsten Spielart
     hud();
   }

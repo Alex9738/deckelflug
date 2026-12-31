@@ -13,5 +13,5 @@ with Tisch(3) as t:
         if art=='runde':assert not any(t.P[i].is_visible('#put') and t.js(i,"!$('dock').classList.contains('off')") for i in range(3)),'Knöpfe des klassischen Spiels liegen noch da'
         t.bild(0,art+'_ruf');time.sleep(3);assert t.P[0].inner_text('#blasen')==''
         t.P[0].evaluate("__ev('heim?.();0')") if art=='runde' else None
-        if art=='deckel':t.js(0,'ende()');t.warte(lambda:all(t.js(i,'!net.run') for i in range(3)),'zurück in der Lobby')
+        if art=='deckel':t.js(0,'ende()');t.warte(lambda:all(t.js(i,'!net.run') for i in range(3)),'zurück in der Lobby');assert not any(t.P[i].is_visible('#akt') or t.P[i].is_visible('#pkt') for i in range(3)),'Karten des klassischen Spiels liegen noch da'
     assert not t.err,t.err;print('gut')
