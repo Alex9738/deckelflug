@@ -243,6 +243,12 @@ window.DFGames = (() => {
         if (o.geometry && !o.geometry.fest) o.geometry.dispose();
         if (o.material) [].concat(o.material).forEach((m) => !m.fest && (m.map && !m.map.fest && m.map.dispose(), m.dispose()));
       });
+      // Schatten der entfernten Teile mitnehmen
+      for (let i = bar.blobs.length - 1; i >= 0; i--) {
+        let o = bar.blobs[i][0];
+        while (o && o != root) o = o.parent;
+        if (o) bar.blobs.splice(i, 1);
+      }
       bar.sn.remove(root);
       ui.remove();
       api.hud([]);

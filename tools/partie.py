@@ -29,13 +29,17 @@ def turm(t,i):
     for k in range(36):
         m.move(x+(k+1)*(4 if x>195 else -4),y+(k+1)*1.5);t.tick(.09)
     m.up()
-SPIELER={'curling':curling,'turm':turm}
+def golf(t,i):
+    # Grob in Richtung Schuh oder nächster Lücke; die Technik zählt, nicht das Können
+    tip=t.P[i].inner_text('#gtip') if not t.P[i].locator('#gtip').is_hidden() else ''
+    if not(tip.startswith('Schlag') or tip.startswith('Ziehen')):return
+    zieh(t.P[i],200,420,random.uniform(-70,70),random.uniform(20,140))
+SPIELER={'curling':curling,'turm':turm,'golf':golf}
 def gleich(t,was):
-    # Alle müssen denselben Stand haben, sobald Ruhe ist
-    import re
+    # Alle müssen auf denselben Rechner hören und fast denselben Stand haben (er läuft weiter, darum etwas Spielraum)
     def f():
-        z=[t.js(i,'JSON.stringify([R.n,R.boss,R.g.state()])') for i in range(len(t.P))]
-        return len({json.dumps(json.loads(x)[:2]) for x in z})==1
+        z=[json.loads(t.js(i,'JSON.stringify([R.n,R.boss])')) for i in range(len(t.P))]
+        return len({x[1] for x in z})==1 and max(x[0] for x in z)-min(x[0] for x in z)<=3+LAG/20
     t.warte(f,'gleicher Stand: '+was)
 with Tisch(N,LAG,JIT) as t:
     t.spiel(ID);t.tick(1);assert t.boss()==[True]+[False]*(N-1),t.boss()
