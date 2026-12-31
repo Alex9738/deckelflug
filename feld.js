@@ -7,7 +7,8 @@
    start(s,i)      Startplatz des Korkens {x,z};  flasche(s,i) Standplatz der Flasche {x,z}
    aufMatte(x,z,r) berührt der Korken die Matte noch?
    umriss(n,s)     Eckpunkte [[x,z],…] von Feld n (1, 2, 3, 4 = Theke) auf Seite s
-   male(g,b,h)     zeichnet die ganze Matte auf eine Leinwand b × h Pixel: rechts = +x, unten = +z (Blau) */
+   male(g,b,h)     zeichnet die ganze Matte auf eine Leinwand b × h Pixel: rechts = +x, unten = +z (Blau).
+                   Alle Schrift steht für Blau aufrecht. Rot sieht dasselbe Bild um 180 Grad gedreht, die Eckfelder bleiben (bar.js) */
 const DFFeld = (() => {
   const MASS = {
       HX: 35, // halbe Breite und Länge der Matte, 3 zu 1
@@ -123,11 +124,12 @@ const DFFeld = (() => {
       if (zier) linie(zier, 0.28);
       g.restore();
     };
-    // Aufrecht für den Schützen gegenüber und in Blickrichtung gestreckt wie auf der Straße
+    // Beide Hälften aufrecht für Blau und in Blickrichtung gestreckt wie auf der Straße
+    let rot = false; // Hälfte von Rot: dort ist die Leinwand schon gedreht
     const text = (t, x, z, n, f, streck) => {
       g.save();
       g.translate(x, z);
-      g.rotate(PI);
+      if (rot) g.rotate(PI);
       g.scale(1, streck);
       g.font = schrift(n);
       g.fillStyle = f;
@@ -144,6 +146,7 @@ const DFFeld = (() => {
     g.fill("evenodd");
     for (const s of [0, 1]) {
       g.save();
+      rot = !!s;
       if (s) g.rotate(PI);
       for (const k of [-1, 1]) {
         g.save();

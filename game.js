@@ -359,6 +359,7 @@
     placing = false;
     zeig.stufe = -1;
     $("msgs").classList.toggle("unten", G.akt == "trinken"); // Gesicht frei lassen
+    $("msgs").classList.toggle("ziel", G.akt == "ziel");
     if (G.akt == "ziel" && !G.r.schuss) $("toast").className = "";
     if (G.akt == "ziel") return richte();
     cur = shot = null;
@@ -1533,7 +1534,9 @@ th.length > 1
     P = V(),
     L = V();
   let off = 0,
-    offx = 0;
+    offx = 0,
+    lies = 0; // wer die Schrift auf der Matte gerade richtig herum liest
+  const ZK = { x: 0.1, h: 108, d: 88, l: 78, f: 62, o: 0.045 }; // Zielkamera
   function camera(dt) {
     const c = bar.cam,
       w = innerWidth,
@@ -1583,17 +1586,19 @@ th.length > 1
     } else if (cur || phase == "flick") {
       // Beim Anspannen rückt die Kamera etwas näher an die Hand
       const q = cur,
-        a = A,
-        cx = Math.cos(a),
-        cz = Math.sin(a),
+        k = phase == "flick" ? shot.k : team(),
+        s = sgn(k),
         te = calm ? 0 : phase == "flick" ? shot.p : drag && drag.pull ? drag.p : 0,
-        b = 68,
-        l = 62,
-        m = 2 + te * 3.5; // seitlich mit, damit die ganze Hand im Bild bleibt
-      zoom = (tall < 1 ? 74 : 62) - te * 5;
-      P.set(q.x - cx * b + cz * (11 - m), 60, q.z - cz * b - cx * (11 - m));
-      L.set(q.x + cx * l - cz * m, 0, q.z + cz * l + cx * m);
-      o = tall < 1 ? 0.03 : 0;
+        g0 = (-s * Math.PI) / 2,
+        d = Math.atan2(Math.sin(A - g0), Math.cos(A - g0)),
+        // Die Kamera steht mittig hinter der Matte und schaut gerade darüber. Erst bei schrägem Zielen dreht sie sanft mit.
+        w = Math.sign(d) * Math.max(0, Math.abs(d) - 0.2) * 0.45,
+        x = q.x * ZK.x,
+        z = s * (W.HZ - 9.5);
+      zoom = (tall < 1 ? 74 : ZK.f) - te * 3;
+      P.set(x - Math.sin(w) * s * 60, ZK.h - te * 6, z + s * (ZK.d - te * 6));
+      L.set(x + Math.sin(w) * s * 90, 0, z - s * ZK.l);
+      o = tall < 1 ? 0 : ZK.o + clamp(700 - h, 0, 140) * 0.0004; // Platz für die Knöpfe unten
       rate = 7;
     } else if (shot) {
       const q = shot.foc || shot.c,
@@ -1651,6 +1656,10 @@ th.length > 1
     offx += (ox - offx) * k;
     c.position.copy(pos);
     c.lookAt(look);
+    // Die Schrift wendet sich, während die Kamera zur anderen Seite schwenkt
+    const nach = look.z > pos.z ? 1 : 0;
+    lies = calm ? nach : clamp(lies + Math.sign(nach - lies) * Math.min(Math.abs(nach - lies), dt * 2.2), 0, 1);
+    bar.leser(ease(lies));
     if (Math.abs(off) + Math.abs(offx) > 0.002) c.setViewOffset(w, h, offx * w, off * h, w, h);
     else c.clearViewOffset();
   }
@@ -1712,7 +1721,7 @@ th.length > 1
     CT = [0.34, 0.5, 0.22],
     CE = [0.02, 0.08, 0.04],
     mixv = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
-  const HND = { yaw: 0.5, roll: 0.55, up: 0, dy: 0.05, dr: -0.05, du: 0.12, back: 8.5, lift: 1.6 };
+  const HND = { sx: 1.9, sz: 20, ly: 0.8, lr: -0.25, lb: 2, yaw: 0.5, roll: 0.55, up: 0, dy: 0.05, dr: -0.05, du: 0.12, back: 8.5, lift: 1.6 };
   const FLK = (m, te, x) => {
     m.p0 = m.p0 || m.pinch(0, C0);
     m.p1 = m.p1 || m.pinch(0, C1);
@@ -1739,6 +1748,11 @@ th.length > 1
           (phase == "move" && shot && shot.k == k && t - shot.t < 0.75),
         fwd = V(0, 0, -s),
         right = V(s, 0, 0);
+      // Wer schnippt, rückt hinter seinen Korken: So kommt der Unterarm gerade von unten ins Bild und nicht quer über die Matte
+      st.platz = (st.platz || 0) + ((me ? (phase == "aim" ? cur : shot).x * HND.sx : 0) - (st.platz || 0)) * kf;
+      st.fern = (st.fern || 0) + ((me ? HND.sz : 0) - (st.fern || 0)) * kf;
+      m.g.position.x = st.platz;
+      m.g.position.z = s * (151 + st.fern);
       let q, f, n;
       const act = me ? "idle" : st.mood,
         tt = t - (st.since || 0),
@@ -1802,8 +1816,9 @@ th.length > 1
           sd = V(-d.z, 0, d.x); // sd = rechts vom Schuss
         // yw = Hand schräg zum Schuss, rl = zur Kamera gekippt: So sieht man durch den Ring aus Daumen und Zeigefinger
         const pu = dt2 < 0 ? te : 0,
-          yw = HND.yaw + pu * HND.dy,
-          rl = HND.roll + pu * HND.dr;
+          li = clamp((-s * src.x) / 20, 0, 1), // linke Ecke: Die Kamera steht rechts, die Hand kommt mehr von hinten
+          yw = HND.yaw + pu * HND.dy - li * HND.ly,
+          rl = HND.roll + pu * HND.dr - li * HND.lr;
         f = d
           .clone()
           .multiplyScalar(Math.cos(yw))
@@ -1817,7 +1832,7 @@ th.length > 1
         q = m.handQ(0, f, n);
         const o = m.off(m.tip(0, CT), q),
           rt = V(src.x, 1.9, src.z)
-            .addScaledVector(d, -W.R - 1.1 - pu * HND.back)
+            .addScaledVector(d, -W.R - 1.1 - pu * HND.back - (dt2 < 0 ? li * (1 - pu) * HND.lb : 0))
             .sub(o),
           away = dt2 > 0.3 ? ease(clamp((dt2 - 0.3) / 0.45, 0, 1)) : 0;
         rt.addScaledVector(d, -14 * away);

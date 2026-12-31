@@ -231,6 +231,9 @@
       #msgs {
         transition: opacity 0.2s;
       }
+      #msgs.ziel {
+        top: calc(54% - 121px); /* auf dem Schriftzug, nicht auf den Feldern */
+      }
       #msgs.unten {
         top: 74%;
       }
@@ -292,9 +295,8 @@
         bottom: 0;
         padding: 0 0 calc(12px + var(--sb)) calc(12px + var(--sl));
         display: flex;
-        flex-direction: column-reverse;
-        gap: 12px;
-        align-items: flex-start;
+        gap: 6px;
+        align-items: flex-end;
         pointer-events: none;
         transition: opacity 0.25s;
       }
@@ -312,7 +314,7 @@
         pointer-events: auto;
       }
       #spinbox {
-        width: 132px;
+        width: 108px;
         display: grid;
         justify-items: center;
         gap: 6px;
@@ -470,10 +472,6 @@
         }
       }
       @media (orientation: landscape) and (max-height: 480px) {
-        #dock {
-          flex-direction: row;
-          align-items: flex-end;
-        }
         .stack {
           flex-direction: column;
         }
