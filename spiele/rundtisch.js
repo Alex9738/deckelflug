@@ -889,9 +889,9 @@ window.DFRundtisch = (() => {
       e.style.setProperty("--t", a.COL[i]);
       e.append(m, b);
       if (p.bot) {
-        const z = document.createElement("i"); // Zeichen für Computer, vor dem Namen
+        const z = document.createElement("i"); // Zeichen für Computer, auf der Ecke: So wird das Schild am vollen Tisch nicht breiter
         z.textContent = DFBots.ZEICHEN;
-        z.style.cssText = "font:11px/16px sans-serif;margin:0 3px 0 -3px";
+        z.style.cssText = "position:absolute;left:-3px;top:-9px;font:12px/14px sans-serif";
         e.prepend(z);
       }
       ui.append(e);
