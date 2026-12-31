@@ -4,6 +4,21 @@
      farbe  Hemd in dieser Farbe (Stoff und Falten bleiben)   haut, haar  Farbton   bart 0…1   gross  Körpergröße   einfach  weniger Netze für die Ferne
      sparsam  true: für Runden mit vielen: auf Handys auch die Haut der Gäste halb so groß, Zähne nur bei offenem Mund   schatten  false: wirft keinen Schatten (später mit .schatten(an)) */
 // Schuhe je Person: Turnschuh?, Schaft, Sohle, Senkel, Socke
+/* So sitzt jeder, wenn nichts los ist. kipp Becken nach hinten, rund runder Rücken, dreh und seit Oberkörper gedreht und geneigt,
+   sch Schultern rechts/links höher, kopf Neigung, bein je Seite [Knie nach außen, Unterschenkel vor (+) oder zurück (-)] links/rechts,
+   kreuz Knöchel gekreuzt, hand rechts/links: flach, auf (Unterarm aufgelegt), falt (Hände ineinander), kinn (aufgestützt), bein (auf dem Oberschenkel, ober = Höhe des Handgelenks darüber) */
+const HALTUNG = {
+  0: { kipp: 0.072, rund: 0.23, dreh: 0.1, seit: 0.05, sch: [0.05, -0.03], kopf: -0.05, bein: [[0.2, 0.34], [0.3, -0.42]], hand: ["auf", "bein"] },
+  1: { kipp: 0.09, rund: 0.28, dreh: -0.05, seit: -0.03, sch: [-0.02, 0.04], kopf: 0.05, bein: [[0.36, 0.1], [0.4, -0.12]], hand: ["falt", "falt"] },
+  elke: { kipp: 0.19, rund: 0.24, dreh: -0.1, seit: -0.06, sch: [-0.03, 0.07], kopf: -0.09, bein: [[0.1, 0.3], [0.12, 0.05]], kreuz: 1, hand: ["auf", "kinn"] },
+  inge: { kipp: 0.036, rund: 0.17, dreh: 0.06, seit: 0.03, sch: [0.03, -0.02], kopf: 0.07, bein: [[0.03, -0.3], [0.05, -0.1]], hand: ["falt", "falt"] },
+  rosi: { kipp: 0.059, rund: 0.22, dreh: 0.12, seit: 0.06, sch: [0.05, -0.04], kopf: 0.08, bein: [[0.14, -0.5], [0.2, 0.3]], hand: ["auf", "bein"], ober: 16 },
+  gerda: { kipp: 0.063, rund: 0.29, dreh: -0.04, seit: -0.02, sch: [0.02, 0.03], kopf: -0.06, bein: [[0.06, 0.12], [0.03, -0.16]], hand: ["falt", "falt"] },
+  moni: { kipp: 0.045, rund: 0.16, dreh: -0.12, seit: -0.05, sch: [-0.03, 0.05], kopf: 0.06, bein: [[0.12, 0.08], [0.1, 0.32]], kreuz: -1, hand: ["bein", "auf"], ober: 14.5 },
+  kalle: { kipp: 0.099, rund: 0.26, dreh: 0.05, seit: 0.03, sch: [0.04, 0.01], kopf: -0.04, bein: [[0.42, -0.1], [0.38, 0.22]], hand: ["auf", "auf"] },
+  pit: { kipp: 0.2, rund: 0.22, dreh: 0.1, seit: 0.06, sch: [0.07, -0.03], kopf: 0.09, bein: [[0.28, -0.48], [0.22, 0.26]], hand: ["kinn", "auf"] },
+  schorsch: { kipp: 0.09, rund: 0.3, dreh: -0.06, seit: -0.03, sch: [0, 0.04], kopf: 0.04, bein: [[0.44, 0.16], [0.42, -0.2]], hand: ["flach", "bein"] },
+};
 const SCHUHE = {
   0: [0, "#87664f", "#4a3b31", "#5a4638", "#3d4350"],
   1: [0, "#5c4f47", "#3a332f", "#463d37", "#4b4a4a"],
@@ -141,7 +156,7 @@ function makePerson(T, d, k, tex, o = {}) {
       color: LIN((hair || m.kind == "eyebrows") && o.haar ? o.haar : m.col || "#fff"),
       roughness: hair ? 0.62 : m.rough,
       side: m.ds ? T.DoubleSide : T.FrontSide,
-      envMapIntensity: m.kind == "eyes" ? 1.5 : hair ? 0.35 : m.kind == "body" ? 0.85 : 0.5,
+      envMapIntensity: m.kind == "eyes" ? 1.2 : hair ? 0.14 : m.kind == "body" ? 0.62 : 0.34,
     });
     mat.defines.STUFE = stufe;
     stoffe.push(mat);
@@ -350,7 +365,7 @@ const j = (i / 3) * 4;
             vec3 haarGlanz(vec3 l, vec3 v, vec3 n) {
               vec3 h = normalize(l + v), a = normalize(haT + n * (.1 + .16 * (haS - .5))), b = normalize(haT - n * (.16 + .3 * (haS - .5)));
               float x = dot(a, h), y = dot(b, h);
-              return (vec3(.03) * pow(max(1. - x * x, 0.), 60.) + (haF * .55 + .012) * pow(max(1. - y * y, 0.), 14.) * .55) * haK * (.1 + 2.2 * haS * haS);
+              return (vec3(.018) * pow(max(1. - x * x, 0.), 60.) + (haF * .5 + .006) * pow(max(1. - y * y, 0.), 14.) * .55) * haK * (.1 + 2.2 * haS * haS);
             }
             ${T.ShaderChunk.lights_physical_pars_fragment.replace(/BRDF_Specular_GGX\(\s*directLight, geometry\.viewDir, geometry\.normal, material\.specularColor, material\.specularRoughness\s*\)/, "haarGlanz(directLight.direction, geometry.viewDir, geometry.normal)")}`,
           )
@@ -481,7 +496,8 @@ const j = (i / 3) * 4;
   });
   const h = (n) => V(...B[id[n]].h);
   // Schuhe und Socken: Form und Bilder aus Schuh (unten), Farben und Machart je Person
-  const SITZ = 84, // Höhe der Hüfte über dem Boden, passend zum Hocker
+  const HA = HALTUNG[d.name || k] || HALTUNG[0],
+    SITZ = 84, // Höhe der Hüfte über dem Boden, passend zum Hocker
     fuss = d.fuss || { sohle: -0.025 },
     gk = (B[id.LeftToeBase].h[2] - B[id.LeftFoot].h[2]) / 0.148;
   {
@@ -612,7 +628,7 @@ const j = (i / 3) * 4;
     return v1.clone();
   };
   const dirLocal = (w) => w.clone().applyAxisAngle(Y, -g.rotation.y);
-  const st = { lean: 0.12, yaw: 0, pitch: 0.1, face: [0, 0, 0, 0, 0, 0, 0, 0], mood: "idle", sip: 0, roll: 0, sway: 0, shift: 0, shrug: 0 };
+  const st = { lean: 0.12, yaw: 0, pitch: 0.1, face: [0, 0, 0, 0, 0, 0, 0, 0], mood: "idle", sip: 0, roll: 0, sway: 0, shift: 0, shrug: 0, halt: 1 }; // halt: wie stark die eigene Haltung gilt (0 = gerade)
   const curls = {
     relax: [
       [0.25, 0.35, 0.2],
@@ -627,6 +643,20 @@ const j = (i / 3) * 4;
       [0.85, 1, 0.5],
       [0.85, 1, 0.55],
       [0.35, 0.35, 0.3],
+    ],
+    glatt: [
+      [0.1, 0.16, 0.1],
+      [0.12, 0.2, 0.12],
+      [0.12, 0.22, 0.12],
+      [0.1, 0.2, 0.12],
+      [0.05, 0.1, 0.1],
+    ],
+    halb: [
+      [1.15, 1.2, 0.5],
+      [1.2, 1.25, 0.5],
+      [1.25, 1.3, 0.5],
+      [1.3, 1.3, 0.5],
+      [0.3, 0.3, 0.3],
     ],
     fist: [
       [1.4, 1.65, 0.4],
@@ -797,7 +827,7 @@ const j = (i / 3) * 4;
       f = id[H.s + "ForeArm"],
       n = id[H.s + "Hand"];
     follow(sh);
-    rel(sh, Z, (H.s == "Right" ? -1 : 1) * (st.shrug + uAt.value * 0.014)); // Schultern heben
+    rel(sh, Z, (H.s == "Right" ? -1 : 1) * (st.shrug + uAt.value * 0.014 + HA.sch[H.s == "Right" ? 0 : 1] * hw)); // Schultern heben
     follow(a);
     const L1 = H.up.distanceTo(H.el),
       L2 = H.el.distanceTo(H.w),
@@ -826,6 +856,47 @@ const j = (i / 3) * 4;
       }
       pole.lerp(hin.lerp(tief, u).normalize(), auf).normalize();
     }
+    if (H.ruh > 0.01) {
+      // Ruhehaltung: Punkt auf dem Ellbogenkreis suchen, der neben dem Rumpf, nicht beim Nachbarn und nicht in der Tischplatte liegt
+      const qu = V(-dir.z, 0, dir.x).normalize(),
+        qv = V().crossVectors(dir, qu),
+        E = V(),
+        wo = (w) =>
+          E.copy(dir)
+            .multiplyScalar(L1 * c)
+            .addScaledVector(qu, Math.cos(w) * quer)
+            .addScaledVector(qv, Math.sin(w) * quer)
+            .add(p[a]),
+        preis = (w) => {
+          wo(w).multiplyScalar(S);
+          const x = E.x * sx,
+            y = E.y - 125,
+            z = E.z,
+            hz = H.wp.z * S,
+            hy = H.wp.y * S - 125,
+            m = (v) => Math.max(0, v) ** 2;
+          let k = m(x - 32) * 5 + m(24 - x) * 4;
+          if (H.art == "kinn") return k + m(6 - y) * 3 + m(y - 6) + m(25 - z) * 0.3;
+          if (H.art == "bein") return k + m(z - 8) + m(y + 12) * 0.1;
+          if (hz > 17) k += m(3.5 - (z < 17 ? y + ((hy - y) * (17 - z)) / (hz - z) : y)) * 6;
+          return k + (y - 1) ** 2 * 0.2 + m(z) * 0.2;
+        };
+      let b = 0,
+        bk = 1e9;
+      for (let i = 0; i < 24; i++) {
+        const k = preis((i * Math.PI) / 12);
+        if (k < bk) (bk = k), (b = (i * Math.PI) / 12);
+      }
+      for (let d = Math.PI / 24; d > 0.004; d /= 2) {
+        if (preis(b - d) < bk) bk = preis((b -= d));
+        else if (preis(b + d) < bk) bk = preis((b += d));
+      }
+      v1.copy(qu).multiplyScalar(Math.cos(b)).addScaledVector(qv, Math.sin(b));
+      // weich nachführen, falls die beste Lage springt
+      H.pol = H.pol ? H.pol.lerp(v1, 0.15) : v1.clone();
+      v1.copy(H.pol).addScaledVector(dir, -H.pol.dot(dir)).normalize();
+      pole.lerp(v1, H.ruh).normalize();
+    } else H.pol = null;
     const e = dir
       .clone()
       .multiplyScalar(L1 * c)
@@ -874,14 +945,15 @@ const j = (i / 3) * 4;
       L1 = hh.distanceTo(kk),
       L2 = kk.distanceTo(ff),
       z = Math.sin(B[id.Head].h[1] * 977 + i * 2.1),
-      nei = i ? -0.2 - 0.05 * z : 0.12 + 0.05 * z, // Neigung des Unterschenkels
-      aus = 0.13 + 0.04 * z,
+      nei = HA.bein[i][1], // Neigung des Unterschenkels
+      aus = Math.min(HA.bein[i][0], "haar" in o ? 0.12 : 1), // Knie nach außen, in der großen Runde sitzen die Nachbarn enger
       hu = hh.clone().sub(h("Hips")).add(V(0, SITZ / S, 0)),
-      hoch = Math.max(-0.5, Math.min(0.42, (ff.y - fuss.sohle + L2 * Math.cos(nei) - hu.y) / L1)),
+      hoch = Math.max(-0.5, Math.min(0.36, (ff.y - fuss.sohle + L2 * Math.cos(nei) - hu.y) / L1)),
       w = Math.sqrt(1 - hoch * hoch) * L1,
       knie = hu.clone().add(V(x * Math.sin(aus) * w, hoch * L1, Math.cos(aus) * w)),
-      ziel = V(knie.x + x * 0.012, ff.y - fuss.sohle, knie.z + Math.sin(nei) * L2);
-    return { ob, un, fu, ze, L1, L2, knie, ziel, r1: kk.clone().sub(hh).normalize(), r2: ff.clone().sub(kk).normalize(), dreh: x * (0.12 + 0.05 * z) };
+      ziel = V(HA.kreuz ? -x * 0.045 : knie.x * 0.94, ff.y - fuss.sohle, Math.max(0.12, knie.z + Math.sin(nei) * L2));
+    if (HA.kreuz) ziel.z = (i ? -1 : 1) * HA.kreuz * 0.062 + 0.36;
+    return { ob, un, fu, ze, L1, L2, knie, ziel, r1: kk.clone().sub(hh).normalize(), r2: ff.clone().sub(kk).normalize(), dreh: HA.kreuz ? -x * 0.12 : x * (0.1 + aus * 0.45 + 0.05 * z) };
   });
   function bein(b) {
     follow(b.ob);
@@ -901,7 +973,10 @@ const j = (i / 3) * 4;
     D[b.fu].setFromAxisAngle(Y, b.dreh);
     follow(b.ze);
   }
-  let fpv = null,
+  const RUHIG = typeof matchMedia == "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let hw = 1, // Anteil der eigenen Haltung, in der Ich-Sicht 0
+    fpv = null,
+    sohlen = [],
     offen = true;
   // Eigenes Leben: Atem ohne festen Takt, winzige Kopfbewegungen, unruhiger Blick, Lider öffnen langsamer als sie schließen
   const n0 = Math.random() * 99,
@@ -967,7 +1042,38 @@ const j = (i / 3) * 4;
     },
     handQ: (i, f, n) => handQ(sides[i], f, n),
     S,
-    aim: (i, w, q, c, k) => aim(sides[i], w, q, c, k),
+    aim: (i, w, q, c, k) => ((sides[i].ruh = (sides[i].ruh || 0) * (1 - k)), aim(sides[i], w, q, c, k)),
+    // Ruhelage der Hand i (0 rechts, 1 links) nach HALTUNG, statt aim() aufrufen. k wie bei aim, finger ersetzt die Fingerhaltung
+    ruhe(i, k, finger) {
+      const H = sides[i],
+        x = i ? 1 : -1,
+        art = HA.hand[i],
+        beide = HA.hand[0] == HA.hand[1],
+        welt = (v) => v.applyAxisAngle(Y, g.rotation.y),
+        ruh = H.ruh || 0;
+      let w,
+        f,
+        n = V(0, -1, 0),
+        c = finger || curls.relax;
+      if (art == "auf") (w = V(x * (beide ? 16 : 19), 129.8, beide ? (i ? 27 : 33) : 31)), (f = V(-x * 0.93, -0.03, 0.36));
+      else if (art == "falt") (w = V(x * 14, i ? 132.8 : 129.4, 28)), (f = V(-x * 0.86, i ? -0.1 : 0, 0.5));
+      else if (art == "kinn") {
+        w = this.mouth().sub(g.position).applyAxisAngle(Y, -g.rotation.y).add(V(x * 4, -17, -5));
+        f = V(-x * 0.2, 1, -0.22);
+        n = V(-x * 0.45, 0.1, -1);
+        c = curls.halb;
+      } else if (art == "bein") {
+        const b = beine[1 - i];
+        f = b.knie.clone().sub(p[b.ob]).normalize();
+        w = p[b.ob].clone().lerp(b.knie, 0.52).multiplyScalar(S).add(V(-x * 1, HA.ober || 17.5, 0));
+        f.add(V(-x * 0.3, -0.05, 0));
+        n = V(-x * 0.12, -1, -0.1);
+        if (!finger) c = curls.glatt;
+      } else (w = V(x * 22, 128.8, 30)), (f = V(-x * 0.75, -0.06, 0.6));
+      aim(H, welt(w).add(g.position), handQ(H, welt(f), welt(n)), c, k);
+      H.art = art;
+      H.ruh = ruh + (1 - ruh) * k;
+    },
     // Versatz vom Handgelenk (Ruhehaltung) in die Szene drehen
     off: (o, q) => o.clone().applyQuaternion(q).multiplyScalar(S).applyAxisAngle(Y, g.rotation.y),
     wrist: (i) => p[id[sides[i].s + "Hand"]].clone().multiplyScalar(S).applyAxisAngle(Y, g.rotation.y).add(g.position),
@@ -993,6 +1099,18 @@ const j = (i / 3) * 4;
       e.y -= 0.09;
       const r = e.clone().applyQuaternion(D[id.Head].clone().invert());
       return { yaw: Math.atan2(e.x, e.z), pitch: Math.atan2(-e.y, Math.hypot(e.x, e.z)), ex: Math.atan2(r.x, r.z), ey: Math.atan2(-r.y, Math.hypot(r.x, r.z)) };
+    },
+    // Weiche Schatten unter den Schuhen: schuhSchatten(bar) beim Hinsetzen, schuhSchatten() beim Entfernen
+    schuhSchatten(bar) {
+      sohlen.forEach((q) => q.parent && q.parent.remove(q)); // Flecken ohne Elternteil räumt bar.js selbst ab
+      if (!bar) return;
+      sohlen = ["Left", "Right"].map((n) => {
+        const q = new T.Object3D(),
+          f = B[id[n + "Foot"]].h;
+        q.position.set(0, fuss.sohle - f[1], 0.055 * gk);
+        bones[id[n + "Foot"]].add(q);
+        return bar.bodenschatten(q, 7, 0.7, 2);
+      });
     },
     gaze(x, y) {
       if (eyes) {
@@ -1022,27 +1140,36 @@ const j = (i / 3) * 4;
     },
     update() {
       lebe();
+      hw = fpv ? 0 : st.halt;
+      // Gewicht verlagern: langsam von einer Seite auf die andere, dazwischen lange still
+      const vl = RUHIG ? 0 : Math.tanh(2.2 * Math.sin(leb.t * 0.11 + n0) + 1.1 * Math.sin(leb.t * 0.067 + n0 * 2.3)) * hw,
+        vr = RUHIG ? 0 : welle(0.083, 0.137) * hw,
+        ki = HA.kipp * hw + vr * 0.025,
+        ru = HA.rund * hw + vr * 0.045,
+        dr = HA.dreh * hw + vl * 0.035,
+        se = HA.seit * hw + vl * 0.035;
       D[0].identity();
-      p[0].set(st.shift, SITZ / S, 0);
-      rel(0, X, st.lean * 0.3);
-      rel(0, Z, st.sway * 0.25);
+      p[0].set(st.shift + vl * 0.009, SITZ / S, 0);
+      rel(0, Y, dr * 0.3);
+      rel(0, X, st.lean * 0.3 - ki);
+      rel(0, Z, st.sway * 0.25 - se * 0.35);
       B.forEach((b, i) => {
         if (!i) return;
         const n = b.n;
         if (/^(Right|Left)(Shoulder|Arm|ForeArm|Hand|UpLeg|Leg|Foot|Toe)/.test(n)) return;
         follow(i);
         if (/^Spine/.test(n)) {
-          rel(i, X, st.lean / 3);
-          rel(i, Y, st.yaw * 0.1);
-          rel(i, Z, st.sway * 0.25);
+          rel(i, X, st.lean / 3 + ru * 0.34 + ki * (n == "Spine" ? 0.6 : 0.2));
+          rel(i, Y, st.yaw * 0.1 + dr * 0.24);
+          rel(i, Z, st.sway * 0.25 + se * (n == "Spine" ? 0.9 : 0.25));
         } else if (n == "Neck") {
-          rel(i, Y, st.yaw * 0.35);
-          rel(i, X, st.pitch * 0.4 - st.lean * 0.4);
-          rel(i, Z, st.roll * 0.4 - st.sway * 0.5);
+          rel(i, Y, st.yaw * 0.35 - dr * 0.5);
+          rel(i, X, st.pitch * 0.4 - st.lean * 0.4 - ru * 0.4);
+          rel(i, Z, st.roll * 0.4 - st.sway * 0.5 - se * 0.6 + HA.kopf * hw * 0.4);
         } else if (n == "Head") {
-          rel(i, Y, st.yaw * 0.55 + leb.x);
-          rel(i, X, st.pitch * 0.6 - st.lean * 0.4 + leb.y);
-          rel(i, Z, st.roll * 0.6 - st.sway * 0.5 + leb.z);
+          rel(i, Y, st.yaw * 0.55 + leb.x - dr * 0.5);
+          rel(i, X, st.pitch * 0.6 - st.lean * 0.4 + leb.y - ru * 0.5);
+          rel(i, Z, st.roll * 0.6 - st.sway * 0.5 + leb.z - se * 0.4 + HA.kopf * hw * 0.6);
         }
       });
       sides.forEach(arm);
