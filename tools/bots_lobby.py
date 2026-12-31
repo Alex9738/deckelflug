@@ -23,7 +23,7 @@ with Tisch(2,w=390,h=800) as t:
     ok(len(dran)==4 and sum(k for _,k in dran)==2,f'alle vier waren dran {sorted(dran)}')
     t.tick(2);ok(t.js(0,'G.nr')==t.js(1,'G.nr'),'beide Handys zeigen denselben Stand');ok(not t.err,f'keine Fehler {t.err}')
 with Game(w=390,h=800) as g:
-    g.p.click('#local');g.p.click('#mode [data-v="0"]');g.p.click('#gst [data-v="4"]')
+    g.p.click('#solo');g.p.click('#gst [data-v="4"]')
     ok(g.js('S.geg.every(b=>DFBots.von({bot:b}).stufe==4)'),'Stärke wählt zwei Gegner')
     g.p.select_option('#g0','gerda');g.p.select_option('#g1','schorsch');g.p.click('#start');g.wait_turn();dran=set()
     ok(g.js('G.wer[1]+G.wer[3]+tn(1)')=='gerdaschorschOma Gerda + Schorsch','die Ausgesuchten sitzen gegenüber')

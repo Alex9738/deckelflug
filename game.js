@@ -3203,7 +3203,7 @@ th.length > 1
     if (binde || !men.length) $("ongo").textContent = binde ? "Verbinde …" : "Bar wird geladen …";
     $("onneu").hidden = !on || inn || Date.now() - net.t < 8000;
     $("onleave").hidden = !on;
-    $("local").hidden = on || !!at;
+    $("local").hidden = $("solo").hidden = on || !!at;
     $("onbt").textContent = on ? "Zur Lobby" : "Online mit Freunden spielen";
     if (!inn) $("onhead").textContent = at ? "Du bist eingeladen" : "Deckelflug mit Freunden";
     $("onleave").textContent = inn ? "Verlassen" : "Abbrechen";
@@ -3385,7 +3385,15 @@ th.length > 1
       done("Link unten markieren und kopieren");
     }
   };
-  $("local").onclick = () => page("pgmain");
+  const lokal = (mode) => {
+    names();
+    S.mode = mode;
+    form();
+    save();
+    page("pgmain");
+  };
+  $("solo").onclick = () => lokal(0);
+  $("local").onclick = () => lokal(S.mode || 1);
   $("onstart").onclick = () => (R || net.run ? weiter() : los());
   function los() {
     if (!amHost() || !men.length) return;
