@@ -16,7 +16,7 @@ const HALTUNG = {
   gerda: { kipp: 0.063, rund: 0.29, dreh: -0.04, seit: -0.02, sch: [0.02, 0.03], kopf: -0.06, bein: [[0.06, 0.12], [0.03, -0.16]], hand: ["falt", "falt"] },
   moni: { kipp: 0.045, rund: 0.16, dreh: -0.12, seit: -0.05, sch: [-0.03, 0.05], kopf: 0.06, bein: [[0.12, 0.08], [0.1, 0.32]], kreuz: -1, hand: ["bein", "auf"], ober: 14.5 },
   kalle: { kipp: 0.099, rund: 0.26, dreh: 0.05, seit: 0.03, sch: [0.04, 0.01], kopf: -0.04, bein: [[0.42, -0.1], [0.38, 0.22]], hand: ["auf", "auf"] },
-  pit: { kipp: 0.2, rund: 0.22, dreh: 0.1, seit: 0.06, sch: [0.07, -0.03], kopf: 0.09, bein: [[0.28, -0.48], [0.22, 0.26]], hand: ["kinn", "auf"] },
+  pit: { kipp: 0.2, rund: 0.22, dreh: -0.1, seit: -0.06, sch: [-0.03, 0.07], kopf: -0.09, bein: [[0.28, -0.48], [0.22, 0.26]], hand: ["auf", "kinn"] },
   schorsch: { kipp: 0.09, rund: 0.3, dreh: -0.06, seit: -0.03, sch: [0, 0.04], kopf: 0.04, bein: [[0.44, 0.16], [0.42, -0.2]], hand: ["flach", "bein"] },
 };
 const SCHUHE = {
@@ -170,6 +170,9 @@ function makePerson(T, d, k, tex, o = {}) {
         s.uniforms.uF = { value: LIN(o.farbe || d.hemd) };
         s.uniforms.uG = { value: m.hm ? 1.15 : 6.5 };
         s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nvarying float vO; ${m.hm ? "attribute float hemd;" : ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvO = ${m.hm ? "hemd" : "smoothstep(.93, .97, position.y)"};`);
+        // Hemd liegt für die Tiefe 1,2 cm weiter vorn: Haut und Rockbund drücken nicht durch. Bei Schorsch liegt der Latz darüber
+        if (m.hm && d.name != "schorsch") s.vertexShader = s.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+          vec4 vz = projectionMatrix * (mvPosition + vec4(0., 0., 2. * hemd, 0.)); gl_Position.z = vz.z / vz.w * gl_Position.w;`);
         s.fragmentShader = s.fragmentShader
           .replace("#include <common>", "#include <common>\nvarying float vO; uniform vec3 uF; uniform float uG; float gh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); } float gv(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(gh(i),gh(i+vec2(1,0)),f.x), mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x), f.y); }")
           .replace(
@@ -198,7 +201,7 @@ function makePerson(T, d, k, tex, o = {}) {
           )
           .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>${m.fal ? "\nreflectedLight.indirectDiffuse *= 1. + .9 * vO * pow(1. - saturate(dot(normal, geometry.viewDir)), 3.);" : ""}`); // Flaum am Rand
       };
-      mat.customProgramCacheKey = () => "hemd" + k + !!m.hm + !!m.fal;
+      mat.customProgramCacheKey = () => "hemd" + k + !!m.hm + !!m.fal + (d.name == "schorsch");
     }
     if (m.kind == "eyes") {
       // Lidschatten: Augapfel oben und in den Winkeln abdunkeln
@@ -397,7 +400,7 @@ const j = (i / 3) * 4;
     me.renderOrder = soft ? (m.kind == "eyes" ? 2 : 3) : 0;
     me.bind(skel, new T.Matrix4());
     g.add(me);
-    if (hair && !o.einfach) {
+    if (hair && !o.einfach && !(HANDY && o.sparsam)) {
       const s2 = mat.clone();
       s2.defines.STUFE = stufe;
       stoffe.push(s2);
@@ -555,6 +558,7 @@ const j = (i / 3) * 4;
       me = new T.SkinnedMesh(G, new T.MeshStandardMaterial({ skinning: true, vertexColors: true, map: bi.map, normalMap: bi.nor, roughness: sport ? 0.8 : 0.42, envMapIntensity: 0.6 }));
     me.frustumCulled = false;
     me.castShadow = o.schatten !== false;
+    me.userData.schuh = 1;
     me.receiveShadow = true;
     me.bind(skel, new T.Matrix4());
     werfer.push(me);
@@ -876,7 +880,7 @@ const j = (i / 3) * 4;
             hy = H.wp.y * S - 125,
             m = (v) => Math.max(0, v) ** 2;
           let k = m(x - 32) * 5 + m(24 - x) * 4;
-          if (H.art == "kinn") return k + m(6 - y) * 3 + m(y - 6) + m(25 - z) * 0.3;
+          if (H.art == "kinn") return m(x - 34) + m(22 - x) + (y - 5) ** 2 * 12 + m(20 - z) * 0.3;
           if (H.art == "bein") return k + m(z - 8) + m(y + 12) * 0.1;
           if (hz > 17) k += m(3.5 - (z < 17 ? y + ((hy - y) * (17 - z)) / (hz - z) : y)) * 6;
           return k + (y - 1) ** 2 * 0.2 + m(z) * 0.2;
@@ -1058,7 +1062,7 @@ const j = (i / 3) * 4;
       if (art == "auf") (w = V(x * (beide ? 16 : 19), 129.8, beide ? (i ? 27 : 33) : 31)), (f = V(-x * 0.93, -0.03, 0.36));
       else if (art == "falt") (w = V(x * 14, i ? 132.8 : 129.4, 28)), (f = V(-x * 0.86, i ? -0.1 : 0, 0.5));
       else if (art == "kinn") {
-        w = this.mouth().sub(g.position).applyAxisAngle(Y, -g.rotation.y).add(V(x * 4, -17, -5));
+        w = this.mouth().sub(g.position).applyAxisAngle(Y, -g.rotation.y).add(V(x * 1, -20, -1));
         f = V(-x * 0.2, 1, -0.22);
         n = V(-x * 0.45, 0.1, -1);
         c = curls.halb;
@@ -1103,6 +1107,7 @@ const j = (i / 3) * 4;
     // Weiche Schatten unter den Schuhen: schuhSchatten(bar) beim Hinsetzen, schuhSchatten() beim Entfernen
     schuhSchatten(bar) {
       sohlen.forEach((q) => q.parent && q.parent.remove(q)); // Flecken ohne Elternteil räumt bar.js selbst ab
+      if (HANDY) werfer.forEach((q) => q.userData.schuh && (q.castShadow = !bar && o.schatten !== false)); // der weiche Fleck genügt dort
       if (!bar) return;
       sohlen = ["Left", "Right"].map((n) => {
         const q = new T.Object3D(),
@@ -1127,7 +1132,7 @@ const j = (i / 3) * 4;
       leb.lt = t;
       uK.value = Math.max(0, Math.min(1, leb.lid));
       // Sparsam: hinter geschlossenen Lippen kosten Zähne und Zunge nur Dreiecke. Von Nahem sieht man sie durch den Lippenspalt
-      const auf = !o.sparsam || a[1] > 0.04 || a[0] > 0.3 || a[7] > 0.2;
+      const auf = (!o.sparsam && !HANDY) || a[1] > 0.04 || a[0] > 0.3 || a[7] > 0.2;
       if (auf !== offen) {
         offen = auf;
         if (!fpv) mund.forEach((h) => (h.visible = auf));
@@ -1148,10 +1153,12 @@ const j = (i / 3) * 4;
         ru = HA.rund * hw + vr * 0.045,
         dr = HA.dreh * hw + vl * 0.035,
         se = HA.seit * hw + vl * 0.035;
+      // Wer das Kinn aufstützt, sitzt aufrechter, sonst müsste der Ellbogen zum Nachbarn hinaus
+      const le = st.lean - 0.28 * sides.reduce((a, H) => a + (H.art == "kinn" ? H.ruh || 0 : 0), 0) * hw;
       D[0].identity();
       p[0].set(st.shift + vl * 0.009, SITZ / S, 0);
       rel(0, Y, dr * 0.3);
-      rel(0, X, st.lean * 0.3 - ki);
+      rel(0, X, le * 0.3 - ki);
       rel(0, Z, st.sway * 0.25 - se * 0.35);
       B.forEach((b, i) => {
         if (!i) return;
@@ -1159,16 +1166,16 @@ const j = (i / 3) * 4;
         if (/^(Right|Left)(Shoulder|Arm|ForeArm|Hand|UpLeg|Leg|Foot|Toe)/.test(n)) return;
         follow(i);
         if (/^Spine/.test(n)) {
-          rel(i, X, st.lean / 3 + ru * 0.34 + ki * (n == "Spine" ? 0.6 : 0.2));
+          rel(i, X, le / 3 + ru * 0.34 + ki * (n == "Spine" ? 0.6 : 0.2));
           rel(i, Y, st.yaw * 0.1 + dr * 0.24);
           rel(i, Z, st.sway * 0.25 + se * (n == "Spine" ? 0.9 : 0.25));
         } else if (n == "Neck") {
           rel(i, Y, st.yaw * 0.35 - dr * 0.5);
-          rel(i, X, st.pitch * 0.4 - st.lean * 0.4 - ru * 0.4);
+          rel(i, X, st.pitch * 0.4 - le * 0.4 - ru * 0.4);
           rel(i, Z, st.roll * 0.4 - st.sway * 0.5 - se * 0.6 + HA.kopf * hw * 0.4);
         } else if (n == "Head") {
           rel(i, Y, st.yaw * 0.55 + leb.x - dr * 0.5);
-          rel(i, X, st.pitch * 0.6 - st.lean * 0.4 + leb.y - ru * 0.5);
+          rel(i, X, st.pitch * 0.6 - le * 0.4 + leb.y - ru * 0.5);
           rel(i, Z, st.roll * 0.6 - st.sway * 0.5 + leb.z - se * 0.4 + HA.kopf * hw * 0.6);
         }
       });
