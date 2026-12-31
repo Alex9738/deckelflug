@@ -1,10 +1,8 @@
 /* Person: baut einen Menschen aus p0.json / p1.json und bewegt ihn über Gelenke. Einheiten der Szene: 1 = 6 mm.
    Formen und Bilder werden je Datei nur einmal angelegt, viele Gäste teilen sie sich. o macht aus derselben Datei jemand anderen:
-     farbe  Hemd in dieser Farbe (Stoff und Falten bleiben)   haut, haar  Farbton   bart 0…1   gross  Körpergröße   einfach  weniger Netze für die Ferne
-     fern  grob vereinfacht für Figuren, die im Bild nur daumengroß sind   Körperhaltung über st: steh (Beine), sitz (Sitzhöhe in m) */
+     farbe  Hemd in dieser Farbe (Stoff und Falten bleiben)   haut, haar  Farbton   bart 0…1   gross  Körpergröße   einfach  weniger Netze für die Ferne */
 function makePerson(T, d, k, tex, o = {}) {
   // Neue Gäste (leute/*.bin) teilen sich Zähne, Wimpern und Schuhe mit p0 und bringen ihre Form schon ausgepackt mit
-  if (o.fern) o.einfach = true;
   const S = (1000 / 6) * (o.gross || 1),
     B = d.bones,
     id = {};
@@ -87,41 +85,10 @@ function makePerson(T, d, k, tex, o = {}) {
     }
     return { G, P };
   };
-  // Punkte im selben Würfel (und am selben Fleck der Textur) zusammenlegen: etwa ein Fünftel der Dreiecke
-  const grob = ({ G, P }, c) => {
-    const A = G.attributes,
-      n = P.length / 3,
-      neu = new Uint32Array(n),
-      M = new Map(),
-      alt = [];
-    for (let i = 0; i < n; i++) {
-      const s = [0, 1, 2].map((j) => Math.floor(P[i * 3 + j] / c)).join() + "," + Math.floor(A.uv.getX(i) * 14) + "," + Math.floor(A.uv.getY(i) * 14);
-      if (!M.has(s)) M.set(s, alt.push(i) - 1);
-      neu[i] = M.get(s);
-    }
-    const H = new T.BufferGeometry(),
-      ix = [],
-      I = G.index.array;
-    for (let i = 0; i < I.length; i += 3) {
-      const [a, b, e] = [neu[I[i]], neu[I[i + 1]], neu[I[i + 2]]];
-      if (a != b && b != e && a != e) ix.push(a, b, e);
-    }
-    for (const k in A) {
-      const q = A[k],
-        z = q.itemSize,
-        f = new q.array.constructor(alt.length * z);
-      alt.forEach((v, i) => {
-        for (let j = 0; j < z; j++) f[i * z + j] = q.array[v * z + j];
-      });
-      H.setAttribute(k, new T.BufferAttribute(f, z, q.normalized));
-    }
-    H.setIndex(ix);
-    return { G: H, P: H.attributes.position.array };
-  };
   d.meshes.forEach((m) => {
     if (m.kind == "teeth") g.userData.mouth = V(m.lo[0] + m.s[0] * 32767, m.lo[1] + m.s[1] * 32767, m.lo[2] + m.s[2] * 65535);
     if (o.einfach && /teeth|tongue|eyelashes/.test(m.kind)) return;
-    const { G: G0, P } = o.fern ? m.formF || (m.formF = grob(m.form || (m.form = bauen(m)), m.kind == "eyes" ? 0.006 : m.kind == "clothes" ? 0.022 : 0.015)) : m.form || (m.form = bauen(m)),
+    const { G: G0, P } = m.form || (m.form = bauen(m)),
       G = new T.BufferGeometry(); // eigene Hülle, gemeinsame Daten: Die Ich-Sicht tauscht nur den Index
     for (const n in G0.attributes) G.setAttribute(n, G0.attributes[n]);
     G.setIndex(G0.index);
@@ -756,8 +723,7 @@ function makePerson(T, d, k, tex, o = {}) {
     },
     update() {
       D[0].identity();
-      const sb = st.steh;
-      p[0].set(st.shift, sb ? B[0].h[1] + sb.y : (st.sitz || 84 / S) + (st.auf || 0), 0);
+      p[0].set(st.shift, 84 / S, 0);
       rel(0, X, st.lean * 0.3);
       rel(0, Z, st.sway * 0.25);
       B.forEach((b, i) => {
@@ -777,11 +743,6 @@ function makePerson(T, d, k, tex, o = {}) {
           rel(i, Y, st.yaw * 0.55);
           rel(i, X, st.pitch * 0.6 - st.lean * 0.4);
           rel(i, Z, st.roll * 0.6 - st.sway * 0.5);
-        } else if (sb && /(UpLeg|(Right|Left)Leg|Foot)/.test(n)) {
-          const q = sb[n[0]],
-            w = /UpLeg/.test(n) ? 0 : /Leg/.test(n) ? 1 : 2;
-          rel(i, X, w == 1 ? q[1] : w ? q[2] : -q[0]);
-          if (!w) rel(i, Z, (n[0] == "R" ? 1 : -1) * 0.1);
         } else if (/UpLeg/.test(n)) {
           rel(i, X, -1.48 - st.lean * 0.3);
           rel(i, Y, n[0] == "R" ? -0.12 : 0.12);

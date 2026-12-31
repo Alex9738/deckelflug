@@ -1,7 +1,7 @@
 """Mehrere getrennte Browser an einem lokalen Vermittler, mit virtueller Uhr.
 from tisch import Tisch            # Tisch(…, echt=True) echte Uhr, netz=True öffentliche Vermittler statt lokal
 with Tisch(3,lag=0) as t:          # t.P = Seiten, t.P[0] ist Gastgeber
-    t.spiel('curling'); t.tick(2)  # Karte wählen, starten, 2 Sekunden Spielzeit
+    t.spiel('runde'); t.tick(2)  # Karte wählen, starten, 2 Sekunden Spielzeit
     t.js(0,'R.g')                  # Ausdruck im Spiel-Scope der Seite 0
     t.neu(1)                       # Seite neu laden und wieder beitreten
     t.bilder('name')               # Bildschirmfotos nach tools/out"""
@@ -56,7 +56,8 @@ class Tisch:
     def spiel(s,id):
         s.P[0].click(f'#ongames .card:nth-child({s.js(0,"DFGames.list.findIndex(d=>d.id==%r)"%id)+1})')
         s.warte(lambda:all(s.js(i,'net.g')==id for i in range(len(s.P))),'Wahl kommt an')
-        s.P[0].click('#onstart');s.warte(lambda:all(s.js(i,'!!R&&!!R.n') for i in range(len(s.P))),'Spiel startet überall')
+        s.P[0].click('#onstart');s.warte(lambda:all(s.js(i,'!!R&&!!R.n' if s.js(i,'!!DFGames.get(net.g).create') else '!!net.run&&!R') for i in range(len(s.P))),'Spiel startet überall')
+    def menue(s,i=0):s.P[i].click('#gmenu' if s.js(i,'!!R') else '#menu');s.tick(.2) # beide Spielarten haben einen eigenen Menüknopf
     def neu(s,i):
         p=s.P[i];p.reload();s.lade(p);p.click('#ongo');s.warte(lambda:s.js(i,'!!net&&net.in'),'wieder in der Lobby')
     def weg(s,i):s.P.pop(i).close()

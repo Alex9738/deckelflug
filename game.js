@@ -43,7 +43,7 @@
     calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
   let bar = null,
     men = [],
-    leib = [], // Körperdaten der beiden Menschen, daraus entstehen auch alle Gäste
+    leib = [], // Körperdaten: 0 und 1 von Anfang an, weitere Gäste unter ihrem Namen
     G = null,
     caps = [],
     cur = null,
@@ -384,7 +384,9 @@
     for (const c of caps) if (c.cup) (c.x = c.cup.x), (c.z = c.cup.z); // Korken im Glas fährt mit
   }
   function newGame() {
-    G = { left: [S.num * SIP, S.num * SIP], drunk: [0, 0], shot: 0, first: 0, round: 1, side: [1, 1], obs: table(), ev: "", gates: [0, 0], max: LAST[S.num], seen: [] };
+    G = { left: [S.num * SIP, S.num * SIP], drunk: [0, 0], shot: 0, first: 0, round: 1, side: [1, 1], obs: table(), ev: "", gates: [0, 0], max: LAST[S.num], seen: [], wer: naechste };
+    besetze();
+    vormerken();
     fresh();
     stat();
     hud.k = hud.w = "";
@@ -791,6 +793,7 @@
     G.obs = table(G.ev);
     G.wind = Math.random() < 0.5 ? -1 : 1;
     G.told = 0;
+    besetze();
     moods("idle", "idle");
     turn();
     if (G.ev && G.ev != "zug") toast(...EV[G.ev]);
@@ -1442,15 +1445,9 @@
         b.vis = Math.abs(v - z) < 0.01 ? z : lerp(v, z, calm ? 1 : 1 - Math.exp(-dt * 6));
         b.traverse((m) => {
           if (!m.isMesh) return;
-          if (!m.own) {
-            m.own = m.material;
-            m.material = m.own.clone();
-          }
-          const o = m.own,
-            c = m.material;
-          c.opacity = o.opacity * b.vis;
-          c.transparent = o.transparent || b.vis < 1;
-          c.depthWrite = o.depthWrite && b.vis == 1;
+          // Jede Flasche hat ihr eigenes Material. Nicht kopieren: clone() verliert die Glasrechnung aus onBeforeCompile
+          m.material.opacity = b.vis;
+          m.material.depthWrite = b.vis == 1;
         });
       }),
     );
@@ -1888,7 +1885,7 @@
     camera(dt);
     bar.rd.render(bar.sn, bar.cam);
   }
-  // Bild für eines der anderen Spiele: gleiche Bar, gleicher Tisch, aber Inhalt und Kamera kommen vom Spiel
+  // Bild für eine angemeldete Spielart: gleiche Bar, gleicher Tisch, aber Inhalt und Kamera kommen vom Spiel
   function renderR(dt) {
     for (const k in bar.og) bar.og[k].visible = false;
     bots.forEach((q) => q.forEach((b) => (b.visible = false)));
@@ -2328,7 +2325,7 @@
     far = () => !!net && !!net.run && !!G && boss() != myId, // jemand anderes ist dran
     locked = () => !!net && ((net.run && !!G && !G.over) || (!!R && !R.over)), // Partie läuft: Plätze stehen fest
     gone = () => !!owner() && !live(owner()); // Platz verwaist: Computer spielt auf dem Handy des Gastgebers
-  let R = null, // laufende Runde eines der anderen Spiele, siehe spiele.js
+  let R = null, // laufende Runde einer angemeldeten Spielart, siehe spiele.js
     tot = {}; // beendete Runden: späte Nachrichten daraus öffnen nichts mehr
   const say = (m, fast, to) => net && net.c.send(m, fast, to);
   const FN = { next, nextRound, newGame };
@@ -2361,6 +2358,7 @@
       net.seats = m.seats;
       Object.assign(S, m.S);
       G = m.G;
+      besetze();
       if (!caps.length) fresh();
       caps.forEach((c, i) => {
         const q = m.caps[i];
@@ -2414,7 +2412,7 @@
       return;
     }
     if (m.m == "weg") {
-      // Seite im Hintergrund: In den anderen Spielen springt sofort der Computer ein, statt 14 Sekunden zu warten
+      // Seite im Hintergrund: In den anderen Spielarten springt sofort der Computer ein, statt 14 Sekunden zu warten
       if (R) net.last[id] = 1;
       return;
     }
@@ -2450,7 +2448,7 @@
         net.in = true;
         net.players = m.players;
         if (!locked()) Object.assign(S, m.S);
-        if (m.g) net.g = m.g;
+        if (m.g) net.g = DFGames.get(m.g) ? m.g : DFGames.list[0].id; // unbekannte Spielart: andere Version der Seite
         if (m.N) net.N = m.N;
         cards();
       } else if (net.in && !locked() && (id < myId || net.players.some((p) => p.id == id))) say({ m: "hi", name: myName() }); // zwei Lobbys unter einem Link, oder ich war zu lange weg
@@ -2518,7 +2516,7 @@
   const count = (k) => net.players.filter((p) => p.k == k).length,
     platz = () => Math.max(2, Math.ceil(net.players.length / 2)); // so viele dürfen in ein Team
   const lobbySend = () => (say({ m: "lobby", players: net.players, S: { num: S.num, lvl: S.lvl }, g: net.g, N: net.N }), lobby());
-  // Spielerzahl setzen. Ab fünf passt Deckelflug nicht mehr für alle, dann schlägt die Lobby die Große Runde vor
+  // Spielerzahl setzen. Ab fünf passt Klassisch nicht mehr für alle, dann schlägt die Lobby die Große Runde vor
   function zahl(n) {
     const v = net.N;
     net.N = clamp(n, 2, DFPlaetze.MAX);
@@ -2636,7 +2634,7 @@
     toast(h, p);
     applying = a;
   };
-  /* Die anderen Spiele: starten, zeigen, beenden. Der Ablauf selbst steht in spiele.js. */
+  /* Angemeldete Spielarten: starten, zeigen, beenden. Der Ablauf selbst steht in spiele.js. */
   const EIN = { $, get T() { return T; }, get bar() { return bar; }, me: myId, live, host, say, toast: tell, menu: () => !$("setup").hidden, // prettier-ignore
     end: (res) => {
       const b = $("grows");
@@ -2682,13 +2680,13 @@
     const h = amHost();
     $("gagain").disabled = !h;
     $("gagain").textContent = h ? "Nochmal" : "Warte auf den Gastgeber";
-    $("ghome").textContent = h ? "Anderes Spiel" : "Zur Lobby";
+    $("ghome").textContent = h ? "Andere Spielart" : "Zur Lobby";
   };
   function spielAuf(gid, pl, rid) {
     const def = DFGames.get(gid);
     spielZu();
     if (net.run) (net.run = false), leer();
-    if (!def || !def.create) return tell("Neues Spiel!", "Bitte die Seite neu laden, dann bist du dabei.");
+    if (!def || !def.create) return tell("Neue Spielart!", "Bitte die Seite neu laden, dann bist du dabei.");
     net.g = gid;
     net.players.forEach((p) => p.id != myId && net.last[p.id] > 1 && (net.last[p.id] = Date.now()));
     bar.matte(false);
@@ -2763,7 +2761,7 @@
     );
     page("pgspiel");
   };
-  // Spielkarten
+  // Karten zum Aussuchen der Spielart
   function cards() {
     const e = $("ongames"),
       h = amHost() && !locked();
@@ -2792,7 +2790,7 @@
       b.setAttribute("aria-pressed", on);
       b.disabled = !h && !on;
     });
-    $("onpick").textContent = h ? "Such ein Spiel aus:" : locked() ? "Gerade läuft:" : "Der Gastgeber sucht aus:";
+    $("onpick").textContent = h ? "Such eine Spielart aus:" : locked() ? "Gerade läuft:" : "Der Gastgeber sucht aus:";
   }
   function lobby() {
     const on = !!net,
@@ -2812,7 +2810,7 @@
     $("onleave").hidden = !on;
     $("local").hidden = on || !!at;
     $("onbt").textContent = on ? "Zur Lobby" : "Online mit Freunden spielen";
-    if (!inn) $("onhead").textContent = at ? "Du bist eingeladen" : "Kneipenspiele für euch";
+    if (!inn) $("onhead").textContent = at ? "Du bist eingeladen" : "Deckelflug mit Freunden";
     $("onleave").textContent = inn ? "Verlassen" : "Abbrechen";
     if (on && !inn) $("onwait").textContent = Date.now() - net.t < 12000 ? "Verbunden. Suche die Lobby …" : "Noch niemand da. Der Gastgeber muss das Spiel offen haben, dann bist du sofort drin.";
     if (!inn) return;
@@ -2983,17 +2981,57 @@
   addEventListener("hashchange", () => !net && DFNet.parse(location.hash) && (lobby(), page("pgnet")));
   DFGames.list.unshift({
     id: "deckel",
-    name: "Deckelflug",
+    name: "Klassisch",
     max: 4,
-    kurz: "Kronkorken über den Tisch schnippen, die anderen rauskicken, zuerst leer sein. Zwei Teams.",
+    kurz: "1 gegen 1, 2 gegen 1 oder 2 gegen 2: Kronkorken über den Tisch schnippen, die anderen rauskicken, zuerst leer sein.",
     icon: '<circle cx="24" cy="25" r="17" stroke="#8f1d2e" stroke-width="6" stroke-dasharray="3.2 2.14"/><circle cx="24" cy="25" r="16" fill="#c92f45"/><path d="m24 15 2.9 6.1 6.6.9-4.8 4.7 1.2 6.7-5.9-3.2-5.9 3.2 1.2-6.7-4.8-4.7 6.6-.9z" fill="#fbf3e4"/>',
   });
   lobby();
   page("pgnet");
 
-  /* Weitere Gäste: kommen erst in der Lobby und im Hintergrund. Wer noch fehlt, wird im Spiel von den beiden ersten vertreten */
-  const GAST = ["rosi", "kalle", "gerda", "inge", "pit", "elke", "moni", "schorsch"];
-  let gaesteDa = null;
+  /* Weitere Gäste: kommen im Hintergrund. Wer noch fehlt, wird von den beiden ersten vertreten.
+     Online lädt die Lobby alle, sonst kommen nur die beiden, die als Nächste am Tisch sitzen. */
+  const GAST = ["rosi", "kalle", "gerda", "inge", "pit", "elke", "moni", "schorsch"],
+    geholt = {}, // Name -> Versprechen
+    sitzt = [{}, {}], // je Seite: schon gebaute Leute
+    sparsam = typeof DecompressionStream == "undefined" || !!navigator.connection?.saveData;
+  let naechste = [0, 1]; // wer im nächsten klassischen Spiel bei Blau und Rot sitzt
+  const gast = (n) => (geholt[n] = geholt[n] || holeGast(n).then(() => besetze(true), (e) => (delete geholt[n], console.warn("Gast fehlt", e))));
+  function vormerken() {
+    if (sparsam) return;
+    const q = GAST.filter((n) => !naechste.includes(n)),
+      zieh = () => q.splice(Math.floor(Math.random() * q.length), 1)[0];
+    naechste = [zieh(), zieh()];
+    if (leib.length) naechste.forEach(gast);
+  }
+  // Setzt die richtigen Leute an den Tisch. nach = gerade fertig geladen: dann nur tauschen, solange noch keiner spielt
+  function besetze(nach) {
+    if (!men.length || (nach && G && $("setup").hidden && (G.round > 1 || G.shot))) return;
+    ((G && G.wer) || naechste).forEach((n, k) => {
+      const alt = men[k];
+      if (!leib[n]) return void (GAST.includes(n) && !sparsam && gast(n));
+      if (alt.wer === n) return;
+      const m = (sitzt[k][n] = sitzt[k][n] || makePerson(T, leib[n], n === 1 ? 1 : 0, bar.texImg, n === k ? {} : { farbe: DFPlaetze.COL[k] }));
+      m.wer = n;
+      m.g.position.set(0, -125, sgn(k) * 151);
+      m.g.rotation.y = k ? 0 : Math.PI;
+      m.handN = (i, a, u) => m.bottleQ(i, a, u);
+      m.beer = alt.beer;
+      m.st.mood = alt.st.mood;
+      m.st.since = alt.st.since;
+      bar.sn.remove(alt.g);
+      // Grafikspeicher freigeben. Setzt sich derselbe Gast später wieder hin, lädt three.js die Daten von selbst neu hoch
+      alt.g.traverse((o) => {
+        if (!o.isMesh) return;
+        o.geometry.dispose();
+        for (const n of ["map", "normalMap"]) o.material[n] && o.material[n].dispose();
+        o.material.dispose();
+        o.skeleton && o.skeleton.dispose();
+      });
+      bar.sn.add(m.g);
+      men[k] = m;
+    });
+  }
   async function holeGast(n) {
     const r = await fetch(`leute/${n}.bin`);
     if (!r.ok) throw new Error(n);
@@ -3009,12 +3047,13 @@
     leib[n] = d;
   }
   function gaesteLaden() {
-    if (gaesteDa || !leib.length || typeof DecompressionStream == "undefined" || navigator.connection?.saveData) return;
+    if (sparsam || !leib.length) return;
     const q = GAST.slice(),
       zug = async () => {
-        for (let n; (n = q.shift()); ) await holeGast(n).catch((e) => console.warn("Gast fehlt", e));
+        for (let n; (n = q.shift()); ) await gast(n);
       };
-    gaesteDa = Promise.all([zug(), zug()]);
+    zug();
+    zug();
   }
 
   /* Laden */
@@ -3078,7 +3117,6 @@
         bar.raum("kneipe").catch((e) => console.error("Raum fehlt", e)),
       ]);
       leib = ds;
-      if (net) gaesteLaden();
       ds.forEach((d, k) => {
         const m = makePerson(T, d, k, bar.texImg);
         m.handN = (i, n, u) => m.bottleQ(i, n, u);
@@ -3086,8 +3124,12 @@
         m.beer.fill(0.7);
         m.beer.position.set(sgn(k) * 47, W.TY, sgn(k) * 118);
         bar.sn.add(m.g);
+        m.wer = k;
+        sitzt[k][k] = m;
         men.push(m);
       });
+      vormerken();
+      if (net) gaesteLaden();
       $("start").disabled = false;
       form();
       lobby();

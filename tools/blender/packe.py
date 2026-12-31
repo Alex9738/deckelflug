@@ -1,4 +1,4 @@
-"""Fertig gebackene Räume ins Spiel übernehmen: python3 packe.py kneipe   (PNG -> WebP in voller und halber Größe)"""
+"""Die fertig gebackene Kneipe ins Spiel übernehmen: python3 packe.py kneipe   (PNG -> WebP in voller und halber Größe)"""
 import sys,os,shutil,json,struct
 import numpy as np
 from PIL import Image
@@ -13,7 +13,7 @@ def eng(ab):
 D=os.path.dirname(os.path.abspath(__file__));I=os.path.join(D,'../out/blender/');O=os.path.join(D,'../../raum/');os.makedirs(O,exist_ok=True)
 for n in sys.argv[1:]:
     open(O+n+'.bin','wb').write(eng(open(I+n+'.bin','rb').read()))
-    if n=='kneipe':shutil.copy(I+n+'_licht.png',O+n+'_licht.png')
-    for t in('raum','ding') if n=='kneipe' else('raum',):
-        im=Image.open(I+(t if n=='kneipe' else n+'_'+t)+'.png').convert('RGB');im.save(O+f'{n}_{t}.webp',quality=78,method=6);k=im.resize((im.width//2,)*2,Image.LANCZOS);k.save(O+f'{n}_{t}_k.webp',quality=80,method=6)
+    shutil.copy(I+n+'_licht.png',O+n+'_licht.png')
+    for t in('raum','ding'):
+        im=Image.open(I+t+'.png').convert('RGB');im.save(O+f'{n}_{t}.webp',quality=78,method=6);k=im.resize((im.width//2,)*2,Image.LANCZOS);k.save(O+f'{n}_{t}_k.webp',quality=80,method=6)
 os.system('ls -la '+O)

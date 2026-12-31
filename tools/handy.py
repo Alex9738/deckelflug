@@ -9,7 +9,7 @@ for w,h in((320,568),(375,667),(430,932)):
         p,q=t.P;eng=[p.evaluate(KLEIN)]
         # Zurück-Taste: bleibt in der Lobby, dann im Spiel
         p.evaluate('history.back()');time.sleep(.3);t.tick(.2);assert t.js(0,'!!net&&net.in'),'Zurück verlässt die Lobby'
-        t.spiel('golf');t.tick(1);q.evaluate('history.back()');time.sleep(.3);t.tick(.2);assert t.js(1,'!!R&&!document.getElementById("setup").hidden'),'Zurück im Spiel öffnet die Lobby';q.click('#onstart');assert t.js(1,'document.getElementById("setup").hidden')
+        t.spiel('runde');t.tick(1);q.evaluate('history.back()');time.sleep(.3);t.tick(.2);assert t.js(1,'!!R&&!document.getElementById("setup").hidden'),'Zurück im Spiel öffnet die Lobby';q.click('#onstart');assert t.js(1,'document.getElementById("setup").hidden')
         eng.append(p.evaluate(KLEIN))
         # App-Wechsel beim Rechner: der andere übernimmt, danach läuft es weiter
         n=t.js(1,'R.n');p.evaluate(VERSTECKT,True);t.tick(1);assert t.js(1,'R.boss==myId'),'Übernahme bei App-Wechsel';p.evaluate(VERSTECKT,False);t.tick(4);assert sum(t.boss())==1,t.boss();assert t.js(0,'R.n')>n

@@ -779,7 +779,7 @@
         gap: 9px;
         margin: 8px 0 0;
       }
-      /* Spiele ohne Teams: jeder mit seiner Farbe */
+      /* Spielarten ohne Teams: jeder mit seiner Farbe */
       #onleute {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
@@ -909,12 +909,11 @@
       }
       #ongames {
         display: grid;
-        grid-template-columns: repeat(6, 1fr);
+        grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
         gap: 8px;
         margin: 6px 0 8px;
       }
       .card {
-        grid-column: span 2;
         display: grid;
         justify-items: center;
         align-content: start;
@@ -1213,15 +1212,6 @@
       #gui button {
         pointer-events: auto;
       }
-      .gbar {
-        position: absolute;
-        left: calc(12px + var(--sl));
-        right: calc(12px + var(--sr));
-        bottom: calc(66px + var(--sb));
-        display: flex;
-        justify-content: center;
-        gap: 8px;
-      }
       .gbtn {
         flex: 0 1 118px;
         min-height: 62px;
@@ -1359,7 +1349,7 @@
       <button class="go" data-back>Alles klar</button>
       </div>
       <div id="pgnet">
-      <h2 id="onhead">Kneipenspiele für euch</h2>
+      <h2 id="onhead">Deckelflug mit Freunden</h2>
       <div id="onjoin">
         <p>Einer macht die Lobby auf und verschickt den Link. Jeder spielt an seinem Handy.</p>
         <div class="names"><input id="onn" class="solo" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="Dein Name" aria-label="Dein Name" /></div>
@@ -1368,7 +1358,7 @@
       </div>
       <button class="alt2" id="onneu" hidden>Lobby selbst aufmachen<small>Der Link bleibt derselbe</small></button>
       <button class="go" id="ongo" disabled>Lobby erstellen</button>
-      <button id="local" class="alt2">An einem Handy spielen<small>Deckelflug, auch solo</small></button>
+      <button id="local" class="alt2">An einem Handy spielen<small>Zu mehreren oder solo gegen den Computer</small></button>
       <div id="onroom" hidden>
         <button class="alt2 link" id="onlink"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12.5V2.5M6.5 5.5 10 2l3.5 3.5M4 10v6.5h12V10" /></svg><span id="onlt">Link verschicken</span></button>
         <input id="onurl" readonly hidden aria-label="Einladungslink" />
@@ -1468,22 +1458,16 @@
       };
     </script>
     <!-- v hochzählen (sh tools/version.sh), sobald sich ein Skript ändert: Sonst mischt der Browser nach einem Update neue Seite und alte Skripte -->
-    <script src="three.min.js?v=4"></script>
-    <script src="person.js?v=4"></script>
-    <script src="bar.js?v=4"></script>
-    <script src="net.js?v=4"></script>
-    <script src="spiele/plaetze.js?v=4"></script>
-    <script src="spiele.js?v=4"></script>
-    <script src="flug.js?v=4"></script>
-    <script src="leute.js?v=4"></script>
-    <script src="dinge.js?v=4"></script>
-    <script src="spiele/runde.js?v=4"></script>
-    <script src="spiele/curling.js?v=4"></script>
-    <script src="spiele/turm.js?v=4"></script>
-    <script src="spiele/figuren.js?v=4"></script>
-    <script src="spiele/golf.js?v=4"></script>
-    <script src="spiele/kellner.js?v=4"></script>
-    <script src="game.js?v=4"></script>
+    <script src="three.min.js?v=5"></script>
+    <script src="person.js?v=5"></script>
+    <script src="bar.js?v=5"></script>
+    <script src="net.js?v=5"></script>
+    <script src="spiele/plaetze.js?v=5"></script>
+    <script src="spiele.js?v=5"></script>
+    <script src="flug.js?v=5"></script>
+    <script src="leute.js?v=5"></script>
+    <script src="spiele/runde.js?v=5"></script>
+    <script src="game.js?v=5"></script>
     <script>
       (function check() {
         if (document.getElementById("start").dataset.boot) return;
@@ -1491,7 +1475,7 @@
           const add = (u) =>
             new Promise((ok) => {
               const e = document.createElement("script");
-              e.src = u + "?v=4";
+              e.src = u + "?v=5";
               e.onload = e.onerror = ok;
               document.body.append(e);
             });
@@ -1504,9 +1488,7 @@
             if (!window.DFGames) await add("spiele.js");
             if (!window.DFFlug) await add("flug.js");
             if (!window.DFLeute) await add("leute.js");
-            if (!window.DFDinge) await add("dinge.js");
-            if (!DFGames.figuren) await add("spiele/figuren.js");
-            for (const n of ["runde", "curling", "turm", "golf", "kellner"]) if (!DFGames.get(n)) await add("spiele/" + n + ".js");
+            for (const n of ["runde"]) if (!DFGames.get(n)) await add("spiele/" + n + ".js"); // weitere Spielarten hier ergänzen
             await add("game.js");
           }
           check();

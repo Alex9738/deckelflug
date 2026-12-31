@@ -269,25 +269,6 @@ function makeBar(T, W) {
     hofe = r.hofe;
     return r;
   }
-  // Spielfeld eines Spiels: steht zusätzlich zur Kneipe auf dem Tisch. Bleibt geladen, bis stubeWeg() aufräumt
-  const stuben = {};
-  function stube(name) {
-    return (stuben[name] =
-      stuben[name] ||
-      holeRaum(name, null, true).catch((e) => {
-        delete stuben[name];
-        throw e;
-      }));
-  }
-  function stubeWeg() {
-    for (const k in stuben) {
-      stuben[k].then((g) => {
-        sn.remove(g);
-        g.traverse((o) => o.isMesh && (o.geometry.dispose(), o.material.map && o.material.map.dispose(), o.material.dispose()));
-      }, () => {}); // prettier-ignore
-      delete stuben[k];
-    }
-  }
   // Gegenstück zu eng() in tools/blender/packe.py: n Einträge mit c Werten, gespeichert als Unterschiede in getrennten Bytes
   function weit(ab, s, n, c, gross) {
     const N = n * c,
@@ -301,7 +282,7 @@ function makeBar(T, W) {
       }
     return a;
   }
-  async function holeRaum(name, on, solo) {
+  async function holeRaum(name, on) {
     const u = "raum/" + name,
       bild = (d) =>
         new Promise((ja, nein) => {
@@ -320,7 +301,7 @@ function makeBar(T, W) {
       g = new T.Group();
     const fertig = await Promise.all([
       ...H.teile.map((t) => bild(`${u}_${t.name}${klein ? "_k" : ""}.webp`).then((q) => (on && on(1), q))),
-      solo ? null : bild(u + "_licht.png").catch(() => null),
+      bild(u + "_licht.png").catch(() => null),
     ]);
     H.teile.forEach((t, i) => {
       const G = new T.BufferGeometry(),
@@ -861,7 +842,7 @@ function makeBar(T, W) {
             `float dl = saturate(dot(normal, normalize(vViewPosition)));
             totalEmissiveRadiance += (1. - et) * uA * mix(vec3(.035, .011, .002) * (1. - dl), vec3(.075, .019, .001) * dl * dl * dl * (.55 + .45 * smoothstep(0., 26., vO.y)), voll);`,
           )
-          .replace(GO, glanz(".35"));
+          .replace(GO, glanz(".35").replace("0., 1.));", "0., 1.) * opacity);"));
       };
       return m;
     };
@@ -1253,5 +1234,5 @@ function makeBar(T, W) {
     sun.position.x = an(sun.position.x, w ? -70 + Math.sin(t * 2.6 + 0.6) * 38 : -70, 6);
     partikel(dt);
   }
-  return { stufe: () => Q, raum, stube, stubeWeg, matte, tisch, mat, put, tex, lathe, planks, trink, lin, mood, T, rd, sn, cam, V, bottle, cap, og, dots, texImg, FL, puff, setQ, blobs };
+  return { raum, matte, tisch, mat, put, tex, lathe, planks, lin, mood, T, rd, sn, cam, V, bottle, cap, og, dots, texImg, FL, puff, setQ, blobs };
 }

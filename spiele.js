@@ -1,6 +1,6 @@
-/* Spielesammlung: Anmeldung der Spiele und Leitung einer laufenden Runde.
+/* Spielarten: Anmeldung und Leitung einer laufenden Runde. Das klassische Deckelflug selbst steht in game.js.
 
-   Ein Spiel meldet sich in seiner eigenen Datei (spiele/<id>.js) an:
+   Eine Spielart meldet sich in ihrer eigenen Datei (spiele/<id>.js) an:
      DFGames.add({
        id, name, min, max,     // Spielerzahl; fehlende Plätze spielt der Computer
        teams: true,            // zwei Teams (player.k = 0 Blau, 1 Rot) statt jeder für sich

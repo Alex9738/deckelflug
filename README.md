@@ -1,23 +1,19 @@
 # Deckelflug
 
-Kleine Sammlung von Kneipenspielen in 3D, direkt im Browser. Einer erstellt die Lobby und verschickt den Link, alle spielen am eigenen Handy. Bis zu 16 Leute.
+Kronkorken schnippen in der Kneipe, in 3D und direkt im Browser. Einer erstellt die Lobby und verschickt den Link, alle spielen am eigenen Handy. Bis zu 16 Leute.
 
 Spielen: https://alex9738.github.io/deckelflug/
 
-## Spiele
+## Spielarten
 
-| Spiel | Spieler | Worum es geht |
+| Spielart | Spieler | Worum es geht |
 | --- | --- | --- |
-| **Deckelflug** | bis 4 | Kronkorken schnippen, 1 gegen 1 bis 2 gegen 2. Geht auch solo gegen den Computer oder zu mehreren an einem Handy. |
-| **Große Runde** | bis 16 | Kronkorken für viele: Der Tisch wächst mit der Spielerzahl, alle zielen gleichzeitig, dann fliegen alle Korken auf einmal. |
-| **Kneipen-Curling** | bis 8 | Zwei Teams schieben volle Biergläser ins Ziel. Zu fest verschüttet, Reiben auf dem Handy wischt die Bahn frei. |
-| **Wackelturm** | bis 6 | Reihum einen Stein ziehen und oben drauflegen. Die anderen pusten, rütteln oder schicken eine Taube. |
-| **Betrunkenes Minigolf** | bis 8 | Drei Zimmer einer WG-Party. Die Katze klaut Bälle, Leute laufen durchs Bild, das Loch ist ein Hausschuh. |
-| **Kellner-Chaos** | bis 4 | Alle zusammen tragen ein Tablett, jeder steuert eine Ecke. |
+| **Klassisch** | bis 4 | 1 gegen 1 bis 2 gegen 2. Geht auch solo gegen den Computer oder zu mehreren an einem Handy. |
+| **Große Runde** | bis 16 | Der Tisch wächst mit der Spielerzahl, alle zielen gleichzeitig, dann fliegen alle Korken auf einmal. |
 
 Fehlende Mitspieler übernimmt der Computer. Fällt jemand aus, geht es weiter, und wer den Link wieder öffnet, ist wieder dabei. Nach dem Spiel kommen alle zurück in dieselbe Lobby.
 
-Sind mehr Leute da, als ein Spiel Plätze hat, schauen die Übrigen zu. Nach jeder Partie wird durchgewechselt: Wer am seltensten dran war, spielt als Nächstes.
+Sind mehr Leute da, als eine Spielart Plätze hat, schauen die Übrigen zu. Nach jeder Partie wird durchgewechselt: Wer am seltensten dran war, spielt als Nächstes.
 
 ## Große Runde
 
@@ -41,32 +37,24 @@ Gemessen mit getrennten Browsern auf einem Rechner (`tools/messen.py`):
 
 Kein Build nötig, ein einfacher Webserver genügt: `python3 -m http.server 8123`, dann http://localhost:8123 öffnen. Zum Ausprobieren zu zweit zwei Fenster nebeneinander legen, ein verdeckter Tab gilt als abwesend.
 
-- `game.js`: Lobby, Menüs, Ton, Kamera und die Regeln von Deckelflug
-- `spiele.js`: Anmeldung der Spiele und Leitung einer Runde. Oben in der Datei steht, wie sich ein Spiel anmeldet.
-- `spiele/`: je Spiel eine Datei. `figuren.js` lässt für Minigolf und Kellner-Chaos kleine Menschen gehen, tanzen, tragen und sitzen.
+- `game.js`: Lobby, Menüs, Ton, Kamera und die Regeln des klassischen Spiels
+- `spiele.js`: Anmeldung der Spielarten und Leitung einer Runde. Oben in der Datei steht, wie sich eine Spielart anmeldet.
+- `spiele/`: je Spielart eine Datei
 - `spiele/plaetze.js`: Rundensystem. Macht aus einer Spielerzahl Farben, Plätze, Tischgröße und Reihenfolge.
-- `bar.js`: Licht, Spiegelungen und Laden der Räume, `person.js`: Menschen, `leute.js`: Gäste rund um den Tisch, `dinge.js`: Bierkrüge, Holz, Taube, Katze, Golfball, `net.js`: Verbindung
-- `raum/`: Kneipe, WG-Zimmer und Gastraum. Gebaut und beleuchtet in Blender mit den Skripten in `tools/blender/`, das Licht steckt fertig in den Bildern.
+- `bar.js`: Licht, Spiegelungen und Laden der Kneipe, `person.js`: Menschen, `leute.js`: Gäste rund um den Tisch, `flug.js`: räumlicher Flug der Korken, `net.js`: Verbindung
+- `raum/`: die Kneipe. Gebaut und beleuchtet in Blender mit den Skripten in `tools/blender/`, das Licht steckt fertig in den Bildern.
 
-**Neues Spiel:** Datei in `spiele/` anlegen, sich darin mit `DFGames.add({…})` anmelden und die Datei in `index.html` an zwei Stellen eintragen (Skriptliste und Nachladeliste darunter).
+**Neue Spielart:** Datei in `spiele/` anlegen, sich darin mit `DFGames.add({…})` anmelden und die Datei in `index.html` an zwei Stellen eintragen (Skriptliste und Nachladeliste darunter).
 
 **Vor jedem Veröffentlichen:** `sh tools/version.sh` aufrufen. Sonst mischen Handys die neue Seite mit alten Skripten aus dem Zwischenspeicher.
 
-## Räume neu backen
+## Kneipe neu backen
 
-Nur nötig, wenn sich an einem Raum etwas ändert. Blender muss installiert sein. `wg0`, `wg1` und `wg2` sind die drei Zimmer im Minigolf, `saal` gehört zum Kellner-Chaos, die Kneipe entsteht mit `kneipe.py`.
-
-```bash
-cd tools/blender
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P stuben.py -- wg0 backen 4096 160
-python3 packe.py wg0
-```
-
-Ändert sich die Lage der Hindernisse in `spiele/golf.js` oder `spiele/kellner.js`, muss sie in `stuben.py` gleich mitgeändert werden, sonst passen Bild und Physik nicht zusammen.
+Nur nötig, wenn sich am Raum etwas ändert. Blender muss installiert sein. Der Raum entsteht mit `tools/blender/kneipe.py`, danach bringt `python3 tools/blender/packe.py kneipe` die fertigen Bilder ins Spiel.
 
 ## Menschen
 
-`p0.json` und `p1.json` sind die beiden ersten Figuren. Acht weitere Gäste (`leute/*.bin`, je unter 1 MB) lädt das Spiel erst in der Lobby im Hintergrund. Fehlt einer noch, vertreten ihn die ersten beiden. Gebaut werden sie mit `tools/menschen/bau.py`; wer wie aussieht, steht dort oben in `LEUTE`, wer am Tisch wen darstellt, in `leute.js` unter `WER`.
+`p0.json` und `p1.json` sind die beiden ersten Figuren. Acht weitere Gäste (`leute/*.bin`, je unter 1 MB) kommen im Hintergrund dazu: in der Lobby alle, sonst nur die zwei, die als Nächste am Tisch sitzen. Fehlt einer noch, vertreten ihn die ersten beiden. Gebaut werden sie mit `tools/menschen/bau.py`; wer wie aussieht, steht dort oben in `LEUTE`, wer am Tisch wen darstellt, in `leute.js` unter `WER`.
 
 ```sh
 python3 -I tools/menschen/bau.py <Ordner mpfb> <Ordner systemassets>   # braucht numpy und Pillow
@@ -78,22 +66,22 @@ Beide Quellpakete liegen nicht im Repo: [MPFB 2.0.18](https://extensions.blender
 
 Raum und Schlüssel stehen nur im Link. Namen und Spielzüge laufen verschlüsselt über öffentliche MQTT-Testserver (HiveMQ, EMQX, Mosquitto). Die kosten nichts, garantieren aber keine Verfügbarkeit. Fällt einer aus, wird der nächste genommen.
 
-Bei allen Spielen außer Deckelflug rechnet immer genau ein Handy, die anderen schicken Eingaben und zeigen den Stand leicht verzögert und geglättet. Fällt es aus, übernimmt das nächste.
+In der Großen Runde rechnet immer genau ein Handy, die anderen schicken Eingaben und zeigen den Stand leicht verzögert und geglättet. Fällt es aus, übernimmt das nächste.
 
-Gemessen von einem Rechner im Festnetz (Hin- und Rückweg): HiveMQ im Mittel etwa 45 ms, EMQX etwa 370 ms, Mosquitto war nicht erreichbar. Kellner-Chaos hat deshalb ein träges Tablett und bleibt in der Simulation auch mit 400 ms Verzögerung spielbar.
+Gemessen von einem Rechner im Festnetz (Hin- und Rückweg): HiveMQ im Mittel etwa 45 ms, EMQX etwa 370 ms, Mosquitto war nicht erreichbar.
 
 ## Tests
 
 Einrichten steht oben in `tools/play.py`. Alles auf einmal: `sh tools/alles.sh`.
 
-- `partie.py <spiel> [Spieler] [Verzögerung ms] [Schwankung ms]`: ganze Partie mit mehreren getrennten Browsern über einen lokalen Vermittler. Ein Mitspieler und der Gastgeber laden mittendrin neu.
-- `runde.py [Breite] [Höhe]`: alle Spiele nacheinander, prüft Aufräumen und Zeichenaufwand
+- `partie.py <spielart> [Spieler] [Verzögerung ms] [Schwankung ms]`: ganze Partie mit mehreren getrennten Browsern über einen lokalen Vermittler. Ein Mitspieler und der Gastgeber laden mittendrin neu.
+- `runde.py [Breite] [Höhe]`: alle Spielarten nacheinander, prüft Aufräumen und Zeichenaufwand
 - `viele.py`: mehr Leute als Plätze, Zuschauen, Durchwechseln
 - `handy.py`: kleine und große Handys, Drehen, Zurückwischen, App-Wechsel, alte Einladungslinks
 - `messen.py <Spieler> [Verzögerung] [Schwankung] [netz]`: Verkehr und Bildrate der Großen Runde
 - `laden.py`: Ladezeit bei langsamem Netz (LTE etwa 4 s, schwaches 4G etwa 11 s, 3G etwa 27 s) und Herunterregeln der Grafik
-- `smoke.py`, `fuzz.py`, `online.py`, `node.js`: Deckelflug
+- `smoke.py`, `fuzz.py`, `online.py`, `node.js`: das klassische Spiel
 
 ## Fremde Teile
 
-three.js r128 (MIT), MQTT.js (MIT), Lilita One und Manrope (SIL OFL 1.1), Menschen in allen Spielen aus MakeHuman-Daten (CC0): Grundfigur, Körperformen und Gewichte aus dem Datenordner von MPFB 2.0.18, Haut, Haare, Augen und Kleidung aus den MakeHuman System Assets. Der Programmcode von MPFB (GPL) wird nicht benutzt und nicht mitgeliefert. Alles andere, auch Räume, Dinge, Tiere und Klänge, ist selbst gebaut.
+three.js r128 (MIT), MQTT.js (MIT), Lilita One und Manrope (SIL OFL 1.1), Menschen aus MakeHuman-Daten (CC0): Grundfigur, Körperformen und Gewichte aus dem Datenordner von MPFB 2.0.18, Haut, Haare, Augen und Kleidung aus den MakeHuman System Assets. Der Programmcode von MPFB (GPL) wird nicht benutzt und nicht mitgeliefert. Alles andere, auch Raum, Dinge und Klänge, ist selbst gebaut.
