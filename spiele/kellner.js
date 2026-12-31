@@ -313,7 +313,7 @@ DFGames.add({
     }
 
     // -------- Szene
-    const { M, kiste, kugel, rohr, teil, gast: figur } = DFGames.figuren(a),
+    const { M, kiste, kugel, rohr, teil, backe, gast: figur } = DFGames.figuren(a),
       { mat, lin } = bar;
     const boden = new T.Mesh(
       new T.PlaneGeometry(128, 260),
@@ -354,7 +354,6 @@ DFGames.add({
     teil(root, kiste, M("#8a5a34"), 0, 13.5, -126.5, 104, 0.8, 4);
     const wirt = figur("#3a3236", 2, true);
     wirt.position.set(8, 3, -124.5);
-    root.add(wirt);
     // Nasse Stelle mit Warnschild
     {
       const o = new T.Mesh(new T.CircleGeometry(NASS[2], 40), M("#9fc4d8", { transparent: true, opacity: 0.3, roughness: 0.02, envMapIntensity: 1.7, depthWrite: false })),
@@ -369,6 +368,8 @@ DFGames.add({
       root.add(o);
       for (const q of [-1, 1]) teil(root, kiste, M("#f2c230"), NASS[0], 3.6, NASS[1] + q * 1.3, 5, 7.5, 0.4).rotation.x = -q * 0.34;
     }
+    backe(root);
+    root.add(wirt);
     // Tische mit Gästen, Blase und Gläsern
     const blase = [1, 2, 3].map((n) => {
       const t = bar.tex(160, 160, (g) => {
@@ -425,11 +426,13 @@ DFGames.add({
         f.rotation.y = w + Math.PI;
         f.scale.setScalar(0.92);
         f.bein.forEach((b) => (b.rotation.x = -1.45));
+        backe(f, [f.leib]);
         g.add(f);
         teil(g, rohr, M("#c92f45", { roughness: 0.5 }), Math.sin(w) * 14, 4.7, Math.cos(w) * 14, 3.8, 1.2, 3.8);
         teil(g, rohr, M("#2b1a10"), Math.sin(w) * 14, 2, Math.cos(w) * 14, 0.9, 4, 0.9);
         return f;
       });
+      backe(g, g.leute);
       g.gl = [0, 1, 2].map((k) => {
         const o = glas(k);
         o.position.set(Math.cos(k * 2.1 + i) * 4.2, 9.6, Math.sin(k * 2.1 + i) * 4.2);
@@ -464,6 +467,7 @@ DFGames.add({
     teil(tab, kiste, silber, 0, 0, 0, TB * 2 + 2, 0.7, TB * 2 + 2);
     teil(tab, kiste, M("#3b4a45", { roughness: 0.95 }), 0, 0.4, 0, TB * 2 - 0.5, 0.2, TB * 2 - 0.5);
     for (const [x, z, w, d] of [[0, TB + 1, TB * 2 + 3, 0.8], [0, -TB - 1, TB * 2 + 3, 0.8], [TB + 1, 0, 0.8, TB * 2 + 3], [-TB - 1, 0, 0.8, TB * 2 + 3]]) teil(tab, kiste, silber, x, 0.8, z, w, 1.3, d);
+    backe(tab);
     const vis = gl.map((_, i) => {
       const o = glas(i);
       tab.add(o);
@@ -705,13 +709,15 @@ DFGames.add({
           g.gl.forEach((o, k) => (o.visible = k < da));
           const c = a.proj(W1.set(TISCH[i][0], 20, TISCH[i][1])),
             e = zettel[i],
-            X = clamp(c.x, 34, innerWidth - 34),
             Y = clamp(c.y, 92, innerHeight - 100),
-            fern = n > 0 && !s.end && (Math.abs(X - c.x) > 4 || Math.abs(Y - c.y) > 4);
+            mitte = innerWidth / 2,
+            // unten in der Mitte liegt der Daumen
+            X = clamp(Y > innerHeight - 230 && Math.abs(c.x - mitte) < 100 ? mitte + (c.x < mitte ? -100 : 100) : c.x, 34, innerWidth - 34),
+            fern = n > 0 && !s.end && (c.x < 30 || c.x > innerWidth - 30 || c.y < 88 || c.y > innerHeight - 96);
           e.hidden = !fern;
           if (fern) {
             e.style.transform = `translate(${X.toFixed(0)}px,${Y.toFixed(0)}px)`;
-            e.style.setProperty("--w", Math.atan2(c.x - X, Y - c.y).toFixed(2) + "rad");
+            e.style.setProperty("--w", Math.atan2(c.x - X, Y - c.y || 1).toFixed(2) + "rad");
             e.style.setProperty("--q", q > 60 ? "#2f9e5b" : q > 30 ? "#e9a52b" : "#e5484d");
             e.lastChild.textContent = n;
           }

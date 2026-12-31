@@ -456,7 +456,7 @@ DFGames.add({
 
     // -------- Szene
     const { mat, lin } = bar,
-      { M, kiste, kugel, rohr, teil, eig, weg, gast: hut } = DFGames.figuren(a);
+      { M, kiste, kugel, rohr, teil, eig, weg, backe, gast: hut } = DFGames.figuren(a);
     let raum = null,
       gaeste = [],
       boxen = [],
@@ -670,6 +670,7 @@ DFGames.add({
       const ko = teil(raum, eig(new T.TorusGeometry(7, 1.9, 8, 26)), M("#9a6a3a", { roughness: 1 }), zi.katze[0], 1.5, zi.katze[1]);
       ko.rotation.x = Math.PI / 2;
       teil(raum, rohr, M("#c92f45", { roughness: 1 }), zi.katze[0], 0.6, zi.katze[1], 6.5, 1, 6.5);
+      backe(raum, [pfeilZ, ...boxen.map((g) => g.f)]);
       gaeste = zi.l.map((_, i) => {
         const g = hut(["#e9a52b", "#3f8f7a", "#c2566a", "#5a78c9"][(i + s.h * 2) % 4], i + s.h);
         raum.add(g);
@@ -721,6 +722,9 @@ DFGames.add({
       return g;
     });
     kz.schw = [0, 1, 2, 3].map((i) => teil(kz.leib, kugel, i == 3 ? hell : fell, 0, 5, -6 - i * 1.7, 0.8, 0.8, 1.4));
+    kz.bein.forEach((b) => backe(b));
+    backe(kk);
+    backe(kz.leib, [kk, ...kz.bein, ...kz.schw]);
     root.add(kz);
     bar.blobs.push([kz, 6, 0.6]);
     // Zielpunkte

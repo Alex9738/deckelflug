@@ -1,5 +1,5 @@
 """Mehrere getrennte Browser an einem lokalen Vermittler, mit virtueller Uhr.
-from tisch import Tisch
+from tisch import Tisch            # Tisch(…, echt=True) echte Uhr, netz=True öffentliche Vermittler statt lokal
 with Tisch(3,lag=0) as t:          # t.P = Seiten, t.P[0] ist Gastgeber
     t.spiel('curling'); t.tick(2)  # Karte wählen, starten, 2 Sekunden Spielzeit
     t.js(0,'R.g')                  # Ausdruck im Spiel-Scope der Seite 0
@@ -13,7 +13,7 @@ ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAF="let q=[],now=1000,id=0;performance.now=()=>now;window.requestAnimationFrame=f=>{q.push(f);return ++id};window.__tick=(sec,r)=>{const n=Math.max(1,Math.round(sec*60));for(let i=0;i<n;i++){now+=1000/60;window.__r=r&&i==n-1;const a=q;q=[];a.forEach(f=>f(now))}};try{localStorage.setItem('deckelflug-tipp','1')}catch(e){}"
 NAMEN=['Alex','Ben','Cem','Dora']
 class Tisch:
-    def __init__(s,n=2,lag=0,jit=0,w=390,h=800,echt=False):s.n,s.lag,s.jit,s.w,s.h,s.echt=n,lag,jit,w,h,echt
+    def __init__(s,n=2,lag=0,jit=0,w=390,h=800,echt=False,netz=False):s.netz=netz;s.n,s.lag,s.jit,s.w,s.h,s.echt=n,lag,jit,w,h,echt
     def __enter__(s):
         s.port=20000+os.getpid()%20000
         s.br=subprocess.Popen(['node',ROOT+'/tools/broker.js',str(s.port),str(s.lag),str(s.jit)],stdout=subprocess.PIPE,text=True);s.br.stdout.readline()
@@ -33,7 +33,7 @@ class Tisch:
     def dazu(s,name):
         p=s.b.new_context(viewport={'width':s.w,'height':s.h},has_touch=True).new_page();p.set_default_timeout(15000);p.name=name
         p.on('pageerror',lambda e:s.err.append(name+': '+str(e)+(e.stack or '')[:500]));p.on('console',lambda m:s.err.append(name+': '+m.text[:300]) if m.type=='error' and 'GL Driver' not in m.text else 0)
-        p.add_init_script(f"window.DF_BROKER=['ws://127.0.0.1:{s.port}/mqtt'];"+('' if s.echt else RAF));p.route('**/game.js',lambda r:r.fulfill(body=s.src,content_type='text/javascript'))
+        p.add_init_script(('' if s.netz else f"window.DF_BROKER=['ws://127.0.0.1:{s.port}/mqtt'];")+('' if s.echt else RAF));p.route('**/game.js',lambda r:r.fulfill(body=s.src,content_type='text/javascript'))
         p.goto(s.link);s.lade(p);p.fill('#onn',name);p.click('#ongo');p.wait_for_selector('#onroom:not([hidden])');s.P.append(p)
         if len(s.P)==1:s.link=p.evaluate('location.href')
         return p
