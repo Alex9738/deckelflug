@@ -245,7 +245,7 @@ window.DFGames = (() => {
       say(pack());
     }
     function result() {
-      env.end(over);
+      env.end({ ...over, rows: (over.rows || []).map((q) => (q.bot ? { ...q, name: q.name + " " + DFBots.ZEICHEN } : q)) }); // Computer bleiben auch in der Liste erkennbar
     }
     function end() {
       if (dead) return;
