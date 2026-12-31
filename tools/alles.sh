@@ -9,6 +9,7 @@ run rauch $PY tools/smoke.py
 run zufall $PY tools/fuzz.py 1200
 run online1 $PY tools/online.py 1 1 18091
 run online2 $PY tools/online.py 2 1 18092
+run curling $PY tools/partie.py curling 3
 wait
 for f in "$O"/*.code; do n=$(basename "$f" .code); c=$(cat "$f"); rm "$f"; echo "$n: $([ "$c" = 0 ] && echo gut || { echo FEHLER; })"; [ "$c" = 0 ] || { bad=1; tail -12 "$O/$n.txt" | cut -c1-400; }; done
 exit $bad
