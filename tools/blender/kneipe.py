@@ -1,19 +1,20 @@
-"""Die Kneipe. Aufruf: blender -b --factory-startup -P kneipe.py -- vorschau | backen [Kantenlänge] [Strahlen]"""
+"""Die Kneipe. Aufruf: blender -b --factory-startup -P kneipe.py -- vorschau | umgebung | backen [Kantenlänge] [Strahlen]"""
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from bau import *
 A=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else ['vorschau']
-S=neu();import bau;bau.HELL=2.6;S.world.node_tree.nodes['Background'].inputs[0].default_value=(.05,.04,.035,1);R=random.Random(11);B=lambda n:os.path.join(OUT,n)
+S=neu();import bau;bau.HELL=3.1;S.world.node_tree.nodes['Background'].inputs[0].default_value=(.05,.04,.035,1);R=random.Random(11);B=lambda n:os.path.join(OUT,n)
 X,Z,FL,DE=520,640,-125,392   # halbe Breite, halbe Tiefe, Boden, Decke
 PI=math.pi
 # ---------- Materialien
-eiche=holz('eiche','#20100a','#573420',0,.34,.25);eicheZ=holz('eicheZ','#24130b','#5d3a24',1,.36,.2);eicheY=holz('eicheY','#1f100a','#4d2d1b',2,.4,.15)
-boden=holz('boden','#2a170e','#6a4429',1,.38,.12,.8,.8,.35);theke=holz('theke','#3a1c0d','#80502c',0,.22,.7);balken=holz('balken','#170d08','#38221550'[:7],0,.7)
+eiche=holz('eiche','#241912','#5e4430',0,.38,.2);eicheZ=holz('eicheZ','#281c14','#654a34',1,.4,.15);eicheY=holz('eicheY','#211711','#543c2a',2,.43,.12)
+boden=holz('boden','#6a5644','#7a6551',1,.6,0,.6,1,.3);boden.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value=0 # Spiegelung und feine Maserung rechnet das Spiel (bar.js): So klebt der Glanz nicht am Boden fest
+theke=holz('theke','#3a2518','#80593a',0,.24,.6);balken=holz('balken','#1b130e','#3d2c20',0,.7)
 kiefer=holz('kiefer','#6a4a2c','#b08a5c',2,.5);kieferX=holz('kieferX','#6a4a2c','#b08a5c',0,.5)
-zi=ziegel();gruen=putz('gruen','#24413a');decke=putz('decke','#b8a88a',.35);stein=putz('stein','#5b544c')
+zi=ziegel();gruen=putz('gruen','#34463e');decke=putz('decke','#b8a88a',.35);stein=putz('stein','#5b544c')
 messing=lack('messing','#c9963f',.22,1,.3);stahl=lack('stahl','#c8c8c6',.2,1,.12);eisen=lack('eisen','#17161a',.45,.8,.3);schwarz=lack('schwarz','#0d0c0c',.35,0,.2);keram=lack('keram','#e9e2d2',.12,0,.05,6,1)
-rotL=leder('rotL','#5a1513');gruenL=leder('gruenL','#1f3a2e');spiegel=lack('spiegel','#b9c0c2',.05,1,.18,3)
+guss=lack('guss','#cfc6b2',.42,0,.22,9,.15,.12);rotL=leder('rotL','#4e1d19');gruenL=leder('gruenL','#1f3a2e');spiegel=lack('spiegel','#b9c0c2',.05,1,.18,3)
 gl=glas('glas_klar');papier=lack('papier','#e9dfc6',.7);kork=lack('kork','#a57a4a',.8);stoff=lack('stoff','#3b4350',.95,0,.35,20);stoff2=lack('stoff2','#6d4a2c',.95,0,.35,20);wachs=leucht('wachs','#ffb56a',1.2);flamme=leucht('flamme','#ffb050',60)
-warm=leucht('warm','#ffc27a',26);led=leucht('led','#ffb260',11);birne=leucht('birne','#ffc98a',45);neonR=leucht('neonR','#ff3a20',26);glut=leucht('glut','#ff5a18',14);asche=putz('asche','#2a2522',.5)
+warm=leucht('warm','#ffd09a',26);led=leucht('led','#ffc88e',11);birne=leucht('birne','#ffd8ac',45);neonR=leucht('neonR','#ff3a20',26);glut=leucht('glut','#ff5a18',14);asche=putz('asche','#2a2522',.5)
 nacht=bild('nacht',B('nacht.png'),.9,0,1.5)
 # ---------- Hülle
 def bretter(gr,m,x0,x1,z0,z1,y,b,laengs,dicke=2):
@@ -68,7 +69,7 @@ for k,b,a,e in FEN:
             V.append([bm.verts.new(P(-X+8+w*(.6+.5*j/8),e+22-(e-a+30)*j/8,zz+d*4*math.sin(j*.7)*u)) for j in range(9)])
         for p,q in zip(V,V[1:]):
             for j in range(8):bm.faces.new((p[j],p[j+1],q[j+1],q[j]))
-        o=obj(fertig(bm),rotL if 0 else lack('vorhang','#5b1b1a',.95,0,.35,9),'moebel',glatt=180)
+        o=obj(fertig(bm),rotL if 0 else lack('vorhang','#4c2321',.95,0,.35,9),'moebel',glatt=180)
         so=o.modifiers.new('s','SOLIDIFY');so.thickness=.004;bpy.context.view_layer.objects.active=o;bpy.ops.object.modifier_apply(modifier='s')
     rohr('klein',messing,1.6,b+90,-X+10,e+26,z,12,(PI/2,0,0))
     for d in(-1,1):dreh('klein',messing,[(0,-4),(3,-2.5),(4,0),(3,2.5),(0,4)],-X+10,e+26,z+d*(b/2+47),14)
@@ -122,7 +123,7 @@ FORM=[ # (Radius, Höhe) der Flaschenformen, Etikett von/bis
  ([(0,0),(5,0),(5.4,1),(5.4,33),(4.4,38),(2,43),(1.9,53),(2.4,53.4),(2.4,56),(0,56)],9,26,5.5),
  ([(0,0),(8.6,0),(9.4,3),(8.6,12),(5.4,22),(2.6,28),(2.4,37),(3.4,38),(3.4,42),(0,42)],0,0,0),
  ([(0,0),(6.4,0),(7,1),(7,27),(6.6,28.5),(3,29.6),(2.5,31),(2.5,39),(3,39.4),(3,43),(0,43)],6,23,7.1)]
-gf=[lack('fl%d'%i,c,.06,0,.12,9,1) for i,c in enumerate(['#1f4a26','#4a2009','#8a5a14','#3a0d12','#143a4a','#b8bdb4','#201008','#5a7a3a','#a8641a','#6a1a1a'])]
+gf=[lack('fl%d'%i,c,.06,0,.12,9,1) for i,c in enumerate(['#14301a','#2e1707','#6a4413','#1c3722','#1b2c33','#8f948b','#1a0d06','#36482a','#74451a','#3f1212'])]
 kap=[lack('kap%d'%i,c,.35,m,.1) for i,(c,m) in enumerate([('#141213',0),('#b08a3a',1),('#7d1d14',0),('#d9d4c8',0)])];et=[bild('et%d'%i,B('et_%s.png'%q),.65) for i,q in enumerate('abcdef')]
 def flasche(x,y,z,i,k=1,n=14):
     f,a,b,r=FORM[i%5];q=[(p*k,h*k) for p,h in f];dreh('flaschen',gf[(i*7+i//5)%10],q[:-3]+[(0,q[-4][1])],x,y,z,n,glatt=60);dreh('flaschen',kap[(i*3+1)%4],[(q[-3][0],q[-3][1]-1),q[-2],q[-1]],x,y,z,n)
@@ -135,7 +136,7 @@ for s,y in enumerate((FL+155,FL+216,FL+277)):
         while x<b-6:
             if R.random()<.92:flasche(x,y,-Z+27+R.random()*6,j,.86+R.random()*.14)
             j+=1;x+=15.5+R.random()*5
-    for a in(-204,0,204):lampe(a,y+56,-Z+37,'#ffb060',4.2,1,'AREA',(a,y,-Z+20),(170,2))
+    for a in(-204,0,204):lampe(a,y+56,-Z+37,'#ffca94',4.2,1,'AREA',(a,y,-Z+20),(170,2))
 for x in range(-280,281,15):
     if abs(abs(x)-102)>14:dreh('klein',gl,[(0,0),(5,0),(5,.7),(.8,1.6),(.7,8),(3.6,11),(5.2,16),(4.4,21),(4.1,21),(4.9,16),(3.3,11.4),(0,9)],x,FL+385,-Z+37,12,(PI,0,0))
 for i in range(9):krug(-280+i*13.5,FL+155.2,-Z+50,0,'klein',14)
@@ -152,7 +153,7 @@ def haenge(x,y,z,w,c='#1f3a30',r=22):
     HOF.append([x,y,z,84,0])
     dreh('klein',lack('schirm'+c,c,.25,0,.15,6,.8),[(r,0),(r*.96,3),(r*.72,11),(r*.3,17),(4,19),(4,25),(1,26)],x,y,z,32);dreh('klein',lack('schirmI','#f1e6cc',.4),[(3,18),(r*.28,16.4),(r*.7,10.4),(r*.94,2.6),(r-.3,0)],x,y,z,32)
     dreh('klein',birne,[(0,0),(3,1),(4.4,4.4),(3.4,8),(1.8,11),(0,11)],x,y+3,z,14);rohr('klein',schwarz,.5,DE-y-26,x,(DE+y+26)/2,z,6);dreh('klein',messing,[(0,0),(6,0),(6,-2),(2,-5),(0,-5)][::-1],x,DE,z,16)
-    lampe(x,y+1,z,'#ffb46a',w,4)
+    lampe(x,y+1,z,'#ffca96',w,4)
 for x in(-240,-80,80,240):haenge(x,FL+312,TZ-22,17)
 # ---------- Sitznischen rechts
 def nische(z,frei):
@@ -201,8 +202,8 @@ dreh('klein',schwarz,[(0,0),(46,0),(46,5),(38,6),(0,6)],110,FL+262,Z,48,(-PI/2,0
 # Rückwand der Dartscheibe aus Kork, Strahler
 kiste('moebel',kork,120,130,3,110,FL+258,Z-1.6,1);
 for d in(-1,1):kiste('moebel',eicheY,6,140,5,110+d*62,FL+258,Z-2.5,1.4);kiste('moebel',eiche,130,6,5,110,FL+258+d*68,Z-2.5,1.4)
-lampe(110,DE-26,Z-110,'#ffd6a0',30,3,'SPOT',(110,FL+250,Z),None,.75);rohr('klein',schwarz,5,16,110,DE-26,Z-114,14,(1.1,0,0))
-rahmen('klein',kieferX,104,138,-20,FL+232,Z,PI,'p4.png','bp4',0,4,7);lampe(-20,DE-26,Z-96,'#ffd6a0',14,3,'SPOT',(-20,FL+230,Z),None,.8)
+lampe(110,DE-26,Z-110,'#ffe2bf',30,3,'SPOT',(110,FL+250,Z),None,.75);rohr('klein',schwarz,5,16,110,DE-26,Z-114,14,(1.1,0,0))
+rahmen('klein',kieferX,104,138,-20,FL+232,Z,PI,'p4.png','bp4',0,4,7);lampe(-20,DE-26,Z-96,'#ffe2bf',14,3,'SPOT',(-20,FL+230,Z),None,.8)
 kiste('moebel',eiche,150,12,4,310,FL+230,Z-3,1.6)
 for i in range(6):
     x=250+i*24;schlauch('klein',messing,[(x,FL+230,Z-5),(x,FL+226,Z-13),(x,FL+231,Z-17),(x,FL+236,Z-17)],1,7)
@@ -229,12 +230,20 @@ for i in range(3):
 # Schirmständer, Fußmatte, Heizkörper
 kiste('klein',lack('matte','#1c1a18',.98,0,.4,40),110,1.6,66,TX,FL+1,Z-46,.6)
 for k,b,a,e in FEN:
-    for i in range(15):polster('moebel',keram,9,96,12,-X+17,FL+66,k-56+i*8,(0,PI/2,0),3.2,.05)
+    # Gussheizkörper: Glieder aus zwei Säulen, oben und unten verbunden, Ventil und Rohre
+    for i in range(14):
+        z=k-52+i*8
+        for y in(FL+22,FL+110):kiste('moebel',guss,19,12,7.3,-X+18,y,z,3.2,seg=3)
+        for d in(-6.4,0,6.4):rohr('klein',guss,2.35,84,-X+18+d,FL+66,z,8)
+    for y in(FL+21,FL+111):rohr('klein',guss,2.6,118,-X+18,y,k,10,(PI/2,0,0))
+    rohr('klein',guss,1.7,22,-X+18,FL+10,k-62,10);rohr('klein',guss,1.7,22,-X+18,FL+10,k+62,10);dreh('klein',keram,[(0,0),(3.6,.4),(4,3),(3.6,8),(0,9)],-X+18,FL+111,k+60,16,(PI/2,0,0))
+    for d in(-44,44):
+        for q in(-6,6):kiste('klein',guss,4,17,4,-X+18+q,FL+8.5,k+d,1)
 # ---------- Wandleuchten
 def leuchte(x,y,z,ry,w=9):
     c,s=math.cos(ry),math.sin(ry);HOF.append([x+s*20,y+7,z+c*20,60,0])
     dreh('klein',messing,[(0,0),(6,0),(6,1.4),(3,3),(0,3)],x,y-8,z,18,(PI/2*c,0,-PI/2*s));schlauch('klein',messing,[(x+s*2,y-8,z+c*2),(x+s*12,y-10,z+c*12),(x+s*17,y-5,z+c*17),(x+s*17,y,z+c*17)],1.1,8)
-    dreh('klein',leucht('schirmL','#ffb66a',5),[(8,0),(7.6,.2),(6,11),(4.6,15)],x+s*17,y,z+c*17,20);dreh('klein',messing,[(0,-1),(5,-1),(8.4,0),(8.4,.8),(0,.8)],x+s*17,y,z+c*17,20);lampe(x+s*17,y+8,z+c*17,'#ffb064',w,7)
+    dreh('klein',leucht('schirmL','#ffcc98',5),[(8,0),(7.6,.2),(6,11),(4.6,15)],x+s*17,y,z+c*17,20);dreh('klein',messing,[(0,-1),(5,-1),(8.4,0),(8.4,.8),(0,.8)],x+s*17,y,z+c*17,20);lampe(x+s*17,y+8,z+c*17,'#ffc792',w,7)
 for z in(-420,-50,300,480):leuchte(-X,FL+(262 if abs(z)>200 else 306),z,PI/2)
 leuchte(470,FL+286,Z,PI);leuchte(-108,FL+262,Z,PI);leuchte(-460,FL+300,-Z,0);leuchte(440,FL+300,-Z,0);leuchte(X,FL+270,-300,-PI/2);leuchte(X,FL+270,170,-PI/2)
 # ---------- Neonschrift über dem Büfett und an der Vorderwand
@@ -244,7 +253,7 @@ def neon(text,x,y,z,ry,g,w):
     if os.path.exists(f):c.font=bpy.data.fonts.load(f)
     o=bpy.data.objects.new('n',c);bpy.context.scene.collection.objects.link(o);dg=bpy.context.evaluated_depsgraph_get();me=bpy.data.meshes.new_from_object(o.evaluated_get(dg));bpy.data.objects.remove(o)
     me.transform(Matrix.Rotation(PI/2,4,'X'));obj(me,neonR,'neon',(x,y,z),(0,ry,0),180);lampe(x+math.sin(ry)*14,y,z+math.cos(ry)*14,'#ff4a28',w,10,'AREA',(x+math.sin(ry)*200,y-40,z+math.cos(ry)*200),(g*3.6,g*.7))
-kiste('klein',schwarz,210,3,3,0,FL+430,-Z+9,.6);neon('Deckelflug',0,FL+452,-Z+12,0,58,9);neon('Prost!',-370,FL+262,Z-8,PI,60,9)
+kiste('klein',schwarz,210,3,3,0,FL+430,-Z+9,.6);neon('Deckelflug',0,FL+452,-Z+12,0,58,5);neon('Prost!',-370,FL+262,Z-8,PI,60,2.5)
 # Lichterkette
 for w,(x0,z0,x1,z1) in enumerate([(-X+4,-Z+60,-X+4,Z-60)]):
     pts=[]
@@ -252,18 +261,19 @@ for w,(x0,z0,x1,z1) in enumerate([(-X+4,-Z+60,-X+4,Z-60)]):
         u=i/60;x=x0+(x1-x0)*u;z=z0+(z1-z0)*u;y=DE-30-14*abs(math.sin(u*PI*6));pts.append((x+4,y,z))
         if i%3==1:dreh('klein',warm,[(0,-4),(1.6,-2.6),(1.8,-1),(.8,.6),(0,.6)],x+4,y-1,z,8);HOF.append([round(x+7,1),round(y-3,1),round(z,1),15,1+i*1.7])
     schlauch('klein',schwarz,pts,.35,5)
-for z in range(-540,541,120):lampe(-X+12,DE-46,z,'#ffb46a',1.4,8)
+for z in range(-540,541,120):lampe(-X+12,DE-46,z,'#ffca96',1.4,8)
 # ---------- Grundlicht: Lampe über dem Spieltisch (im Spiel echt) wirft auch in den Raum
-lampe(-20,DE-20,20,'#ffdcb0',46,16);lampe(0,DE-12,-250,'#ffcf9a',13,20);lampe(-60,DE-12,330,'#ffcf9a',15,20)
-for k,b,a,e in FEN:lampe(-X-30,(a+e)/2,k,'#5a7fd0',14,1,'AREA',(0,-60,k),(b,e-a))
+lampe(-20,DE-20,20,'#ffe7ca',46,16);lampe(0,DE-12,-250,'#ffdfba',13,20);lampe(-60,DE-12,330,'#ffdfba',15,20)
+for k,b,a,e in FEN:lampe(-X-30,(a+e)/2,k,'#7e94bd',9,1,'AREA',(0,-60,k),(b,e-a))
 print('Teile',{k:len(v) for k,v in TEILE.items()})
-SICHT={'v1':((0,120,250),(0,20,-300),62),'v2':((-150,90,-150),(400,20,200),70),'v3':((150,90,-200),(-250,30,420),70),'v4':((200,100,120),(-500,40,-120),70)}
+SICHT={'v1':((0,120,250),(0,20,-300),62),'v2':((-150,90,-150),(400,20,200),70),'v3':((150,90,-200),(-250,30,420),70),'v4':((200,100,120),(-500,40,-120),70),'s1':((330,90,240),(-40,-30,-60),60),'s2':((190,60,120),(20,-125,60),60),'s3':((-60,110,300),(0,20,-200),60)}
 if A[0]=='vorschau':
     kiste('probe',theke,180,6,180,0,-3,0,2)
     for n in A[1:] or SICHT:rendern('k_'+n,*SICHT[n],n=48)
 def umgebung(name,ort,w=256,n=512):
     """Rundumbild für Spiegelungen, als PNG mit gemeinsamem Exponenten im Alphakanal"""
-    s=bpy.context.scene;kamera(ort,(ort[0],ort[1],ort[2]-10));c=s.camera;c.data.type='PANO';c.data.panorama_type='EQUIRECTANGULAR';c.rotation_euler=(PI/2,0,0)
+    s=bpy.context.scene;s.render.use_compositing=False;s.compositing_node_group=None # sonst liefert der Entrauscher von backe() sein Bild statt der Rundumsicht
+    kamera(ort,(ort[0],ort[1],ort[2]-10));c=s.camera;c.data.type='PANO';c.data.panorama_type='EQUIRECTANGULAR';c.rotation_euler=(PI/2,0,0)
     s.render.resolution_x=w*2;s.render.resolution_y=w;s.cycles.samples=n;s.cycles.use_denoising=True;s.render.image_settings.file_format='OPEN_EXR';s.render.image_settings.color_depth='32';s.render.filepath=B(name+'.exr');bpy.ops.render.render(write_still=True)
     q=bpy.data.images.load(B(name+'.exr'));a=np.empty(w*2*w*4,np.float32);q.pixels.foreach_get(a);a=a.reshape(w,w*2,4)[...,:3]
     m=np.maximum(a.max(2),1e-6);e=np.clip(np.ceil(np.log2(m))+128,1,255);r=np.clip(a/np.exp2(e-128)[...,None],0,1)
@@ -281,6 +291,9 @@ def backen(gross,n):
         im,a=backe(o,gross,n,auge=(0,130,0));print(k,'gebacken',a[...,:3].mean(),np.percentile(a[...,:3],[50,95,99.5]),flush=True)
         a=entrausche(im,B(k+'.exr'));speichere(a,k,MAX);teile.append((k,o))
     packen(teile,B('kneipe.bin'),{'max':MAX,'hof':HOF+[[o.location.x/E,o.location.z/E,-o.location.y/E,16,1+i*2.3] for i,o in enumerate(q for q in bpy.data.objects if q.type=='LIGHT' and q.data.energy<1.2*bau.HELL)]})
-    e=umgebung('umgebung',(0,50,0));h,w=e.shape[:2];e=np.concatenate([e,np.ones((h,w,1))],2)
+    rundum()
+def rundum():
+    e=umgebung('umgebung',(0,50,0));h,w=e.shape[:2];e=np.roll(e,-w//4,1);e=np.concatenate([e,np.ones((h,w,1))],2) # three.js zählt ab +x, Blender ab Blickrichtung -z
     im=bpy.data.images.new('e',w,h,alpha=False);im.colorspace_settings.name='Non-Color';im.pixels.foreach_set(e.astype(np.float32).ravel());im.filepath_raw=B('kneipe_licht.png');im.file_format='PNG';im.save()
 if A[0]=='backen':backen(int(A[1]) if len(A)>1 else 1024,int(A[2]) if len(A)>2 else 64)
+if A[0]=='umgebung':rundum()   # nur das Rundumbild neu, dauert eine Minute
