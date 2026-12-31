@@ -5,7 +5,7 @@
     <title>Deckelflug</title>
     <meta
       name="claude:search"
-      content="Deckelflug is a realistic 3D party game about flicking bottle caps across a mat on a bar table. Two lifelike players sit opposite each other; you pull a cap back, aim and let the hand flick it at the other side's rings and bottles, then pass the phone on. Caps slide, bounce, hop and fall off the table with real physics. Also known as a bottle cap flicking game, Kronkorken schnippen, Trinkspiel; plays like curling or shuffleboard."
+      content="Deckelflug is a realistic 3D party game about flicking bottle caps across a mat on a bar table. Two lifelike players sit opposite each other; you pull a cap back, aim and let the hand flick it at the other side's fields and bottles, then pass the phone on. Caps slide, bounce, hop and fall off the table with real physics. Also known as a bottle cap flicking game, Kronkorken schnippen, Trinkspiel; plays like curling or shuffleboard."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#120b08" />
@@ -155,12 +155,27 @@
         text-overflow: ellipsis;
         padding-right: 24px;
       }
+      /* Freibier noch da? */
+      .team svg {
+        position: absolute;
+        right: 9px;
+        bottom: 2px;
+        width: 16px;
+        height: 16px;
+        color: var(--hot);
+      }
+      .team svg.weg {
+        color: #ffffff30;
+      }
       .team.on {
         border-color: var(--t);
       }
       .bar {
         display: flex;
         gap: 3px;
+      }
+      .team .bar {
+        margin-right: 21px;
       }
       .bar i {
         flex: 1;
@@ -215,6 +230,9 @@
       }
       #msgs {
         transition: opacity 0.2s;
+      }
+      #msgs.unten {
+        top: 74%;
       }
       .nahdran #msgs {
         opacity: 0;
@@ -471,6 +489,7 @@
       <div class="side">
         <div class="team" id="ta" style="--t: var(--a)">
           <b id="na"></b>
+          <svg id="ja" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M7 11h14v16H7zM21 14h3.5a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-2.5 2.5H21"/><path d="M6 11a3.4 3.4 0 0 1 2.6-5.4 4.4 4.4 0 0 1 8-.6A3.6 3.6 0 0 1 22 11z" fill="currentColor"/></svg>
           <div class="bar" id="fa" role="img"></div>
         </div>
         <button id="evt" hidden>
@@ -482,6 +501,7 @@
       <div class="side">
         <div class="team" id="tb" style="--t: var(--b)">
           <b id="nb"></b>
+          <svg id="jb" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M7 11h14v16H7zM21 14h3.5a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-2.5 2.5H21"/><path d="M6 11a3.4 3.4 0 0 1 2.6-5.4 4.4 4.4 0 0 1 8-.6A3.6 3.6 0 0 1 22 11z" fill="currentColor"/></svg>
           <div class="bar" id="fb" role="img"></div>
         </div>
         <button id="menu" aria-label="Menü">
@@ -1030,6 +1050,9 @@
       #pgrules li {
         margin-bottom: 6px;
       }
+      #pgrules li b {
+        color: var(--ink);
+      }
       .sheet p.fine {
         margin: 10px 2px 0;
         font-size: 13px;
@@ -1040,15 +1063,59 @@
         margin: 2px 2px 10px;
         color: var(--ink);
       }
-      .res {
+      /* Abschnitte der Runde: Karten, Wertung, Freibier, Verteilen */
+      #akt {
+        padding: 12px 14px 14px;
+      }
+      #akt h2 {
+        font-size: 25px;
+      }
+      #akt p {
+        margin: 3px 0 0;
+        font-size: 15px;
+        line-height: 1.35;
+        color: var(--ink);
+      }
+      #akc {
+        margin: 10px 0 0;
+      }
+      #akc:empty {
+        display: none;
+      }
+      #akok {
+        --z: 100%;
+        position: relative;
+        overflow: hidden;
+        min-height: 54px;
+        margin-top: 10px;
+        font-size: 21px;
+      }
+      #akok:disabled {
+        background: #39322d;
+        color: var(--dim);
+        cursor: default;
+      }
+      #akok::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: var(--z);
+        height: 5px;
+        background: #7a4a00;
+      }
+      #akok:disabled::after {
+        background: var(--hot);
+      }
+      .res,
+      .jokr {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 8px;
-        margin: 0 0 12px;
       }
       .res div {
         border-radius: 14px;
-        padding: 9px 12px;
+        padding: 6px 12px 7px;
         background: #ffffff12;
         border: 2px solid var(--t);
         display: grid;
@@ -1064,11 +1131,202 @@
         text-overflow: ellipsis;
       }
       .res strong {
-        font: 900 34px/1.1 var(--big);
+        font: 900 32px/1.1 var(--big);
       }
       .res span {
         font-size: 14px;
         color: var(--dim);
+      }
+      .res .aus strong {
+        color: var(--hot);
+        animation: rauf 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+      }
+      .jokr {
+        margin-top: 8px;
+      }
+      .jokr.eins {
+        grid-template-columns: 1fr;
+      }
+      .jok {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 50px;
+        padding: 4px 8px;
+        background: #ffb52e26;
+        border: 2px solid var(--hot);
+        font-size: 15px;
+        line-height: 1.15;
+      }
+      .jok span {
+        overflow-wrap: anywhere;
+      }
+      .jok svg {
+        flex: none;
+        width: 25px;
+        height: 25px;
+        color: var(--hot);
+      }
+      .jok:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      /* Zwei verdeckte Karten */
+      .karten #akc {
+        display: grid;
+        grid-template-columns: repeat(2, 104px);
+        justify-content: center;
+        gap: 22px;
+      }
+      .karte {
+        padding: 0;
+        background: none;
+        perspective: 600px;
+      }
+      .karte:disabled {
+        cursor: default;
+      }
+      .dreh {
+        position: relative;
+        display: block;
+        height: 140px;
+        transform-style: preserve-3d;
+        transition: transform 0.7s cubic-bezier(0.3, 0.9, 0.3, 1.15);
+      }
+      .karte:nth-child(1) .dreh {
+        transform: rotate(-3deg);
+      }
+      .karte:nth-child(2) .dreh {
+        transform: rotate(3deg);
+      }
+      .karte.auf .dreh {
+        transform: rotateY(180deg);
+      }
+      .karte.auf:nth-child(2) .dreh {
+        transition-delay: 0.25s;
+      }
+      .dreh i {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        align-content: center;
+        gap: 4px;
+        border-radius: 13px;
+        font-style: normal;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        box-shadow: 0 6px 16px #0009;
+      }
+      .rueck {
+        background: repeating-linear-gradient(45deg, #0000 0 9px, #ffb52e30 9px 11px), repeating-linear-gradient(-45deg, #0000 0 9px, #ffb52e30 9px 11px), #241a16;
+        border: 5px solid var(--hot);
+      }
+      .rueck svg {
+        display: none;
+      }
+      .vorn {
+        transform: rotateY(180deg);
+        background: #fbf3e4;
+        color: #5a2d06;
+        border: 5px solid var(--t);
+      }
+      .vorn svg {
+        width: 46px;
+        height: 46px;
+        color: #b26a10;
+      }
+      .vorn b {
+        font: 900 18px/1 var(--big);
+      }
+      .vorn em {
+        position: absolute;
+        right: 5px;
+        top: 4px;
+        display: none;
+      }
+      .start .vorn em {
+        display: block;
+      }
+      .vorn em svg {
+        width: 27px;
+        height: 27px;
+        color: #c8231c;
+      }
+      .karte small {
+        display: block;
+        min-height: 24px;
+        padding-top: 5px;
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1.3;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      /* Schlücke verteilen: zwei große Flaschen */
+      .verteilen #akc {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .fla {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        min-height: 118px;
+        padding: 8px;
+        background: #ffffff12;
+        border: 2px solid var(--t);
+      }
+      .fla svg {
+        flex: none;
+        height: 100px;
+      }
+      .fla span {
+        display: grid;
+        text-align: left;
+        line-height: 1.2;
+      }
+      .fla b {
+        font: 900 38px/1 var(--big);
+      }
+      .fla small {
+        font-size: 14px;
+        color: var(--dim);
+      }
+      /* Schilder an den Korken bei der Wertung */
+      #pkt {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+      }
+      #pkt b {
+        position: absolute;
+        min-width: 34px;
+        padding: 2px 9px 4px;
+        border-radius: 99px;
+        translate: -50% -50%;
+        background: var(--t);
+        border: 2px solid var(--ink);
+        font: 900 21px/1.15 var(--big);
+        text-align: center;
+        box-shadow: 0 2px 8px #000a;
+        animation: rauf 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+      }
+      #pkt .null {
+        min-width: 24px;
+        padding: 0 7px 2px;
+        border-color: #ffffff60;
+        background: #3a332e;
+        color: var(--dim);
+        font-size: 15px;
+      }
+      #pkt .aus {
+        opacity: 0.6;
+        text-decoration: line-through 3px;
       }
       #ns {
         width: 100%;
@@ -1252,10 +1510,10 @@
         background: #ffffff1a;
       }
       @media (orientation: landscape) {
-        body:has(#note:not([hidden])) #msgs {
+        body:has(:is(#note, #akt):not([hidden])) #msgs {
           right: calc(min(46%, 400px) + 20px);
         }
-        body:has(#note:not([hidden])) header {
+        body:has(:is(#note, #akt):not([hidden])) header {
           padding-right: calc(min(46%, 400px) + 20px + var(--sr));
         }
         .sheet {
@@ -1285,6 +1543,7 @@
       /* Handy quer: Ergebnis rechts, links bleibt die Person sichtbar */
       @media (orientation: landscape) and (max-height: 520px) {
         #note,
+        #akt,
         #gend {
           left: auto;
           width: 46%;
@@ -1368,7 +1627,7 @@
         <div class="lab" id="onpick" role="status"></div>
         <div id="ongames"></div>
         <p id="onkurz" aria-live="polite"></p>
-        <div class="foot"><button id="onrules">So geht's</button><button id="onset">Flaschen und Schwierigkeit</button><button id="onend">Spiel beenden</button></div>
+        <div class="foot"><button id="onrules">So geht's</button><button id="onset">Schwierigkeit und Extras</button><button id="onend">Spiel beenden</button></div>
         <p id="oninfo" role="status"></p>
         <button class="go" id="onstart">Spiel starten</button>
       </div>
@@ -1379,11 +1638,11 @@
       </div>
       <div id="pgopt" hidden>
       <div class="head"><button data-back aria-label="Zurück"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 4-7 7 7 7" /></svg></button><h2>Einstellungen</h2></div>
-      <p id="later" hidden>Flaschen und Schwierigkeit gelten ab dem nächsten Spiel.</p>
-      <div class="lab">Flaschen pro Team</div>
-      <div class="seg" id="num"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div>
+      <p id="later" hidden>Schwierigkeit und Extras gelten ab dem nächsten Spiel.</p>
       <div class="lab">Schwierigkeit</div>
       <div class="seg" id="lvl"><button data-v="0">Locker</button><button data-v="1">Schwer</button><button data-v="2">Profi</button></div>
+      <div class="lab">Extras: Hindernisse und Überraschungen der Bar</div>
+      <div class="seg" id="extras"><button data-v="0">Aus</button><button data-v="1">An</button></div>
       <div class="lab">Ton</div>
       <div class="seg" id="sound"><button data-v="1">An</button><button data-v="0">Aus</button></div>
       <button class="go" data-back>Fertig</button>
@@ -1391,30 +1650,18 @@
       <div id="pgrules" hidden>
       <div class="head"><button data-back aria-label="Zurück"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 4-7 7 7 7" /></svg></button><h2>Regeln</h2></div>
         <ul>
-          <li>Jeder sitzt hinter seinen eigenen Flaschen und schnippt auf die Seite gegenüber. Pro Runde hat jedes Team zwei Korken.</li>
-          <li>Korken anfassen, zurückziehen, loslassen. Daneben wischen dreht die Richtung. Wer lange zögert, zittert.</li>
-          <li>
-            Am Rundenende zählt, wo die Korken liegen: 1, 2 oder 3 Schlücke pro Korken gehen von deinen Flaschen ab. Eine Flasche hat 9 Schlücke. Wer
-            zuerst leer ist, gewinnt.
-          </li>
-          <li>
-            Rauswurf: Schubst du einen gegnerischen Korken von der Matte, bekommst du sofort seine Punkte, mindestens 1. Korken direkt vor den Flaschen
-            sind gut geschützt. „Korken setzen“ hilft beim Winkel.
-          </li>
-          <li>
-            Bleibt dein Korken genau zwischen den gegnerischen Flaschen liegen, bekommt das andere Team eine neue Flasche, beim zweiten Mal noch eine
-            halbe. Danach zählt die Lücke normal. Bei einer Flasche pro Team gibt es das nur einmal.
-          </li>
-          <li>Neben der Matte und auf dem Boden zählt nichts. Ein Korken, der ins Glas hüpft, zählt 3.</li>
-          <li>
-            Wer hinten liegt, hat in der nächsten Runde den letzten Schuss. Sperrstunde ist nach 8, 12 oder 16 Runden (bei 1, 2 oder 3 Flaschen): Die
-            letzten zwei Runden zählen doppelt, dann gewinnt, wer weniger übrig hat.
-          </li>
-          <li>Treffpunkt: Seitlich gibt eine Kurve, oben schiebt nach (gut für Rauswürfe), unten lässt den Korken hüpfen, mit viel Kraft sogar übers Glas.</li>
-          <li>
-            Schwer und Profi: Glas, Bierpfütze und Bierdeckel liegen jede Runde woanders, und ab Runde 2 stellt die Bar etwas an: nasse Matte, Durchzug,
-            tanzende Flaschen und mehr. Profi hat keine Ziellinie.
-          </li>
+          <li><b>Ziel:</b> Jedes Team hat zwei Flaschen mit je 7 Schlücken. Wer zuerst beide leer hat, gewinnt.</li>
+          <li><b>Anfang:</b> Jedes Team zieht eine Karte. Der Stern beginnt. Danach beginnt jede Runde das andere Team.</li>
+          <li><b>Schnippen:</b> Korken anfassen, zurückziehen, loslassen. Reihum schnippt jeder Korken einmal, immer abwechselnd.</li>
+          <li><b>Zählen:</b> Erst wenn alle dran waren. Korken in den gelben Feldern drüben bringen 1, 2 oder 3 Schlücke, die ihr selbst trinkt. Berühren reicht, das bessere Feld gilt.</li>
+          <li>Es zählt nur, wo ein Korken liegt, nicht wem er gehört. Neben der Matte zählt nichts.</li>
+          <li><b>Wegschießen</b> ist erlaubt. Ist deine Ecke leer, setzt du aus. Liegt ein fremder Korken darin, darfst du ihn auch schnippen.</li>
+          <li><b>Theke:</b> Liegt ein Korken im roten Feld zwischen den Flaschen, muss dieses Team beide austrinken und zwei volle nehmen. Das kommt vor allen Schlücken.</li>
+          <li><b>Trinken:</b> Ihr verteilt eure Schlücke frei auf eure zwei Flaschen. Das Team mit mehr Schlücken trinkt zuerst.</li>
+          <li><b>Freibier:</b> Einmal im Spiel streicht ihr den anderen alle Schlücke einer Runde. Gegen die Theke hilft es nicht.</li>
+          <li><b>Zusatzrunde:</b> Leeren beide in derselben Runde mit gleich vielen Schlücken, entscheidet eine Runde nach Punkten. Die Theke zählt dann 4.</li>
+          <li><b>Treffpunkt:</b> Seitlich gibt eine Kurve, oben schiebt nach, unten lässt den Korken hüpfen.</li>
+          <li><b>Extras</b> (Einstellungen): Glas, Pfütze und Bierdeckel liegen im Weg, und die Bar sorgt für Überraschungen. Im Glas zählt ein Korken nicht.</li>
         </ul>
       <button class="go" id="tour">Am Tisch zeigen</button>
       <p class="fine">Klappt genauso mit Wasser oder Alkoholfreiem. Wer fährt, bleibt dabei. 3D-Personen: MakeHuman, CC0.</p>
@@ -1431,15 +1678,18 @@
       <table id="grows"></table>
       <div class="row"><button class="go" id="gagain">Nochmal</button><button id="ghome">Zur Lobby</button></div>
     </section>
+    <div id="pkt" hidden></div>
+    <section class="sheet" id="akt" aria-labelledby="akh" hidden>
+      <h2 id="akh" aria-live="polite"></h2>
+      <p id="akp"></p>
+      <div id="akc"></div>
+      <button class="go" id="akok" hidden><span>Weiter</span></button>
+    </section>
     <section class="sheet" id="note" role="dialog" aria-labelledby="nt" aria-describedby="np" hidden>
       <h2 id="nt"></h2>
       <p id="np"></p>
-      <div class="res" id="nr">
-        <div style="--t: var(--a)"><b id="ra"></b><strong id="sa"></strong><span id="ua"></span></div>
-        <div style="--t: var(--b)"><b id="rb"></b><strong id="sb"></strong><span id="ub"></span></div>
-      </div>
-      <table id="ns" hidden></table>
-      <div class="row"><button class="go" id="ok">Weiter</button><button id="nm" hidden>Menü</button></div>
+      <table id="ns"></table>
+      <div class="row"><button class="go" id="ok">Revanche</button><button id="nm">Menü</button></div>
     </section>
     <script>
       // Fehlerfall mit neuem Versuch, auch wenn 3D-Bibliothek oder Spielcode fehlen
@@ -1460,6 +1710,8 @@
     <!-- v hochzählen (sh tools/version.sh), sobald sich ein Skript ändert: Sonst mischt der Browser nach einem Update neue Seite und alte Skripte -->
     <script src="three.min.js?v=5"></script>
     <script src="person.js?v=5"></script>
+    <script src="feld.js?v=5"></script>
+    <script src="regeln.js?v=5"></script>
     <script src="bar.js?v=5"></script>
     <script src="net.js?v=5"></script>
     <script src="spiele/plaetze.js?v=5"></script>
@@ -1481,8 +1733,10 @@
             });
           if (!window.THREE) await add("three.min.js");
           if (!window.makePerson) await add("person.js");
+          if (!window.DFFeld) await add("feld.js");
+          if (!window.DFRegeln) await add("regeln.js");
           if (!window.makeBar) await add("bar.js");
-          if (window.THREE && window.makePerson && window.makeBar) {
+          if (window.THREE && window.makePerson && window.makeBar && window.DFFeld && window.DFRegeln) {
             if (!window.DFNet) await add("net.js");
             if (!window.DFPlaetze) await add("spiele/plaetze.js");
             if (!window.DFGames) await add("spiele.js");

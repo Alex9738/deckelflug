@@ -5,7 +5,7 @@ const fs = require("fs"),
   root = path.dirname(__dirname);
 const T = require(root + "/three.min.js");
 const els = {},
-  el = () => ({ hidden: false, style: { setProperty() {} }, dataset: {}, classList: { toggle() {}, add() {}, remove() {} }, textContent: "", innerHTML: "", value: "", className: "", firstChild: {}, lastChild: {}, addEventListener() {}, setAttribute() {}, replaceChildren() {}, append() {}, focus() {}, createTHead: el, createTBody: el, insertRow: el });
+  el = () => ({ hidden: false, style: { setProperty() {} }, dataset: {}, classList: { toggle() {}, add() {}, remove() {} }, textContent: "", innerHTML: "", value: "", className: "", firstChild: {}, lastChild: { style: { setProperty() {} } }, children: [], querySelector: () => null, getBoundingClientRect: () => ({ left: 0, top: 500 }), addEventListener() {}, setAttribute() {}, replaceChildren() {}, append() {}, focus() {}, createTHead: el, createTBody: el, insertRow: el });
 const obj = () => ({ position: new T.Vector3(), t: 9, w: 0, ax: new T.Vector3(1, 0, 0), fill() {} });
 const box = {
   console, Math, performance, THREE: T, innerWidth: 390, innerHeight: 800, devicePixelRatio: 1,
@@ -18,7 +18,7 @@ const box = {
 };
 box.window = box;
 vm.createContext(box);
-vm.runInContext(fs.readFileSync(root + "/spiele/plaetze.js", "utf8"), box);
+for (const n of ["feld", "regeln", "spiele/plaetze"]) vm.runInContext(fs.readFileSync(`${root}/${n}.js`, "utf8"), box);
 vm.runInContext(fs.readFileSync(root + "/spiele.js", "utf8"), box);
 let src = fs.readFileSync(root + "/game.js", "utf8");
 const i = src.lastIndexOf("}");

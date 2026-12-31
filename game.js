@@ -2,36 +2,23 @@
 {
   if (!window.THREE) throw new Error("three.js fehlt");
   const $ = (i) => document.getElementById(i),
-    W = {
-      HX: 45,
-      HZ: 105,
-      GZ: 88,
-      BX: 11,
-      BR: 6,
-      R: 3.5,
-      CR: 22,
-      TX: 66,
-      TZ: 134,
-      TY: -0.75,
-      RINGS: [
-        [34, "#e9c46a"],
-        [23, "#e0852f"],
-        [13, "#b3301f"],
-      ],
-    };
-  W.edge = (r, a) => r * (1 + 0.05 * Math.cos(a * 21)); // Zielfelder in Kronkorkenform
-  const SIP = 9,
-    LAST = [0, 8, 12, 16], // Sperrstunde: letzte Runde je Flaschenzahl, die letzten zwei zählen doppelt
-    WIND = 62,
+    M = window.DFFeld.MASS,
+    W = { HX: M.HX, HZ: M.HZ, GZ: M.FLASCHE_Z, BX: M.FLASCHE_X, BR: M.FLASCHE_R, R: M.R, TX: 66, TZ: 134, TY: -0.75 };
+  W.edge = (r, a) => r * (1 + 0.05 * Math.cos(a * 21)); // Zielfelder der Großen Runde in Kronkorkenform
+  const WIND = 62,
     FR = 250,
     GR = 1635,
     MAXD = 300,
-    GATE = 2.7, // so genau muss ein Korken zwischen den Flaschen liegen (cm vor/hinter der Linie)
     COL = ["#2f6fe0", "#c92f45"];
-  let S = { mode: 1, num: 2, lvl: 1, names: ["Alex", "Ben", "Chris", "Dana"], sound: true };
+  let S = { mode: 1, lvl: 1, extras: false, names: ["Alex", "Ben", "Chris", "Dana"], sound: true };
   try {
     Object.assign(S, JSON.parse(localStorage.getItem("deckelflug") || "{}"));
     if (!Array.isArray(S.names) || S.names.length != 4) S.names = ["Alex", "Ben", "Chris", "Dana"];
+    // Frühere Fassungen kannten 1 bis 3 Flaschen, jetzt sind es immer zwei
+    delete S.num;
+    if (![0, 1, 2, 3].includes(S.mode)) S.mode = 1;
+    if (![0, 1, 2].includes(S.lvl)) S.lvl = 1;
+    S.extras = !!S.extras;
   } catch (e) {}
   const save = () => {
     if (net) return; // Online-Namen und -Regeln nicht als eigene Einstellung merken
@@ -55,6 +42,7 @@
     placing = false,
     top_ = false,
     shot = null,
+    aktT = 0, // seit wann der jetzige Abschnitt läuft
     after = null,
     wait = 0,
     aiT = 0,
@@ -249,15 +237,18 @@
   /* Spielablauf */
   const duo = (k) => S.mode == 2 || (S.mode == 3 && !k) || (S.mode == 4 && !!k), // Team k hat zwei Spieler
     tn = (k) => (duo(k) ? S.names[k] + " + " + S.names[k + 2] : S.mode == 0 && k ? "Computer" : S.names[k]);
-  const team = () => (G.shot + G.first) % 2,
+  /* Der Stand G ist reines JSON und online für alle gleich.
+     akt = Abschnitt: karten, ziel, wertung, joker, verteilen, trinken, ende. nr zählt jeden Abschnitt.
+     r = Stand der Regeln (regeln.js), dran = wer gerade schnippt, w = Wertung der Runde.
+     In „ziel“ rechnet, wer dran ist, sonst der Gastgeber. Alle anderen schicken nur ihre Wahl. */
+  const team = () => G.dran.team,
     isAI = () => (net && net.run ? gone() && !far() : S.mode == 0 && team() == 1);
   const who = () => {
-    const k = team();
-    return duo(k) ? S.names[k + (G.shot > 1 ? 2 : 0)] : tn(k);
+    if (net && net.run && G.akt != "ziel" && G.akt != "karten") return (net.players.find((p) => p.id == boss()) || {}).name || "den Gastgeber";
+    return duo(team()) ? S.names[team() + 2 * G.dran.spieler] : tn(team());
   };
-  const trayPos = (c) => ({ x: sgn(c.k) * 55, z: sgn(c.k) * (88 + c.i * 10), y: W.TY });
   function table(ev) {
-    if (!S.lvl) return [];
+    if (!S.extras) return [];
     const o = [],
       far = ev == "wander" ? 13 : 0; // Platz, den das wandernde Glas braucht
     for (const [k, q] of [
@@ -277,30 +268,23 @@
   }
   function fresh() {
     caps.forEach((c) => bar.sn.remove(c.m));
-    caps = [];
-    for (const k of [0, 1])
-      for (const i of [0, 1]) {
-        const c = { k, i, st: "tray", vx: 0, vz: 0, y: 0, vy: 0, a: Math.random() * 6, w: 0, tl: 0, ph: 0, rx: 0, m: bar.cap(k) };
-        Object.assign(c, trayPos(c));
-        caps.push(c);
-      }
+    caps = DFRegeln.aufstellung(G.r, DFFeld.start).map(({ k, i, x, z }) => ({ k, i, x, z, st: "go", vx: 0, vz: 0, y: 0, vy: 0, a: Math.random() * 6, w: 0, tl: 0, ph: 0, rx: 0, m: bar.cap(k, true) }));
   }
   const EV = {
     nass: ["Verschüttet!", "Alles rutschig. Weniger ziehen reicht."],
     wackel: ["Wackeltisch!", "Der Bierdeckel unterm Tischbein ist weg."],
     dunkel: ["Licht aus!", "Der Wirt hat die Rechnung nicht bezahlt."],
     dreh: ["Verdreht!", "Links ist rechts und rechts ist links."],
-    tanz: ["Tanzende Flaschen!", "Ihr Lieblingslied läuft."],
     zug: ["Durchzug!", "Wer hat die Tür offen gelassen?"],
     wander: ["Das Glas haut ab!", "Es sucht jemanden, der abwäscht."],
     flummi: ["Gummi-Abend!", "Heute prallt alles doppelt so gern."],
   };
   const pickEv = () => {
-      if (!S.lvl) return "";
+      if (!S.extras) return "";
       G.seen = G.seen || [];
       let k = Object.keys(EV).filter((e) => !G.seen.includes(e)); // erst alle einmal, dann von vorn
       if (!k.length) (G.seen = [G.ev]), (k = Object.keys(EV).filter((e) => e != G.ev));
-      if (Math.random() > (S.lvl > 1 ? 0.9 : 0.75)) return "";
+      if (Math.random() > 0.75) return "";
       const e = k[(Math.random() * k.length) | 0];
       G.seen.push(e);
       return e;
@@ -328,54 +312,18 @@
     flash("toast", "show", 2900);
   }
   const stat = () => (G.stat = G.stat || { hit: [0, 0], kick: [0, 0], btl: [0, 0] }); // Zähler fürs Spielende
-  const bxOf = (k, i) => (i ? 1 : -1) * W.BX + (G && G.off ? G.off[k] : 0);
-  // Tanzende Flaschen und wanderndes Glas. Liegt ein Korken im Weg, drehen sie um, statt ihn zu durchdringen.
+  // Wanderndes Glas. Liegt ein Korken im Weg, dreht es um, statt ihn zu durchdringen.
   function drift(dt) {
     if (!G) return;
-    const free = (x, z, r, x0) =>
-      !caps.some(
-        (c) =>
-          c.st == "go" &&
-          !c.cup &&
-          Math.hypot(c.vx, c.vz) < 25 &&
-          Math.hypot(c.x - x, c.z - z) < r + W.R + 0.05 &&
-          Math.abs(c.x - x) < Math.abs(c.x - x0),
-      );
-    // Liegt am Abschussplatz schon ein Korken, macht er dem neuen Platz
-    if (cur && cur.st == "spot")
-      for (const c of caps) {
-        const d = Math.hypot(c.x - cur.x, c.z - cur.z);
-        if (c.st != "go" || c.cup || d >= 2 * W.R + 0.05) continue;
-        const u = Math.min(2 * W.R + 0.06 - d, dt * 40);
-        c.x += (d < 0.01 ? 1 : (c.x - cur.x) / d) * u;
-        c.z += (d < 0.01 ? 0 : (c.z - cur.z) / d) * u;
-        c.y = ground(c);
-        lie(c);
-      }
-    G.off = G.off || [0, 0];
-    G.ph = G.ph || [0, 0];
-    G.dir = G.dir || [1, -1];
-    G.vb = [0, 0];
-    for (const k of [0, 1]) {
-      const old = G.off[k];
-      if (G.ev != "tanz") {
-        G.ph[k] = 0;
-        G.off[k] = Math.abs(old) < 0.01 ? 0 : old * Math.exp(-dt * 4);
-        continue;
-      }
-      const ph = G.ph[k] + dt * 1.6 * G.dir[k],
-        n = 7 * Math.sin(ph);
-      if ([-W.BX, W.BX].every((b) => free(b + n, sgn(k) * W.GZ, W.BR, b + old))) {
-        G.ph[k] = ph;
-        G.off[k] = n;
-        G.vb[k] = (n - old) / dt;
-      } else G.dir[k] *= -1;
-    }
     for (const o of G.obs) {
       if (!o.amp) continue;
       const ph = o.ph + dt * 1.1 * o.dir,
-        x = o.x0 + o.amp * Math.sin(ph);
-      if (free(x, o.z, o.r, o.x)) {
+        x = o.x0 + o.amp * Math.sin(ph),
+        free = !caps.some(
+          (c) =>
+            c.st == "go" && !c.cup && Math.hypot(c.vx, c.vz) < 25 && Math.hypot(c.x - x, c.z - o.z) < o.r + W.R + 0.05 && Math.abs(c.x - x) < Math.abs(c.x - o.x),
+        );
+      if (free) {
         o.v = (x - o.x) / dt;
         o.ph = ph;
         o.x = x;
@@ -384,7 +332,8 @@
     for (const c of caps) if (c.cup) (c.x = c.cup.x), (c.z = c.cup.z); // Korken im Glas fährt mit
   }
   function newGame() {
-    G = { left: [S.num * SIP, S.num * SIP], drunk: [0, 0], shot: 0, first: 0, round: 1, side: [1, 1], obs: table(), ev: "", gates: [0, 0], max: LAST[S.num], seen: [], wer: naechste };
+    const nr = G ? G.nr : 0;
+    G = { nr, r: DFRegeln.neu({ start: 0, spieler: [0, 1].map((k) => (duo(k) ? 2 : 1)) }), dran: { team: 0, spieler: 0, ecke: 0, korken: [], rest: 0 }, obs: [], ev: "", seen: [], wer: naechste };
     besetze();
     vormerken();
     fresh();
@@ -393,14 +342,58 @@
     $("toast").className = "";
     $("setup").hidden = $("note").hidden = true;
     moods("idle", "idle");
-    turn();
+    akt("karten", { karten: { zug: null, start: null } });
   }
-  function turn() {
+
+  /* Abschnitte: Wer rechnet, ruft akt() auf. zeig() stellt den Abschnitt auf jedem Handy dar. */
+  function akt(name, mehr) {
+    Object.assign(G, mehr);
+    G.akt = name;
+    G.nr++;
+    zeig();
+    pub();
+  }
+  function zeig() {
+    aktT = t;
+    drag = null;
+    placing = false;
+    zeig.stufe = -1;
+    $("msgs").classList.toggle("unten", G.akt == "trinken"); // Gesicht frei lassen
+    if (G.akt == "ziel" && !G.r.schuss) $("toast").className = "";
+    if (G.akt == "ziel") return richte();
+    cur = shot = null;
+    phase = "idle";
+    if (G.akt == "ende") return schluss();
+    $("note").hidden = true;
+    $("say").className = "";
+    if (G.akt == "wertung") $("toast").className = ""; // die Schilder am Tisch sagen es jetzt
+    hud();
+  }
+  // Nächster Schuss oder, wenn alle dran waren, die Wertung
+  function weiter1() {
+    const alt = G.r.zug.platz,
+      n = DFRegeln.naechster(G.r, korken());
+    if (!n) return werten();
+    const f = DFRegeln.reihenfolge(G.r),
+      p = f.findIndex((z) => z.team == n.team && z.ecke == n.ecke),
+      aus = f.slice(G.r.schuss ? alt + 1 : 0, p),
+      neu = !G.r.schuss || p != alt;
+    G.wind1 = G.ev == "zug" && G.told != n.team + 1;
+    if (G.wind1) G.told = n.team + 1;
+    akt("ziel", { dran: n });
+    if (aus.length) aussetzen(aus);
+    else if (neu && n.rest > 1) toast(n.rest == 2 ? "Zwei Korken in der Ecke!" : n.rest + " Korken in der Ecke!", (net ? who() + " darf" : "Du darfst") + " sie alle schnippen. Antippen wählt aus.");
+    else if (G.wind1) toast(G.r.schuss ? "Es zieht!" : EV.zug[0], "Der Korken driftet nach " + (G.wind * sgn(n.team) > 0 ? "rechts" : "links") + ".");
+  }
+  const spieler = (z) => (duo(z.team) ? S.names[z.team + 2 * z.spieler] : tn(z.team)),
+    aussetzen = (l) => toast(l.length > 1 ? "Ecken leer!" : "Ecke leer!", [...new Set(l.map(spieler))].join(" und ") + (new Set(l.map(spieler)).size > 1 ? " setzen" : " setzt") + " aus.");
+  // Zielen vorbereiten: gilt für alle, auch für die, die nur zusehen
+  function richte() {
     const k = team(),
-      old = cur || shot;
-    cur = caps.find((c) => c.k == k && c.i == (G.shot > 1 ? 1 : 0));
-    const s = G.side[k];
-    move(cur, s * (W.HX - 11), sgn(k) * (W.HZ - 11));
+      n = G.dran.korken,
+      nr = n.find((i) => caps[i].k == k && caps[i].i == G.dran.ecke) ?? n.find((i) => caps[i].k == k) ?? n[0];
+    cur = caps[nr];
+    if (cur.st == "go" && rim(cur) > -W.R - 0.6 && !far()) setCap(cur.x, cur.z); // halb von der Matte gerutscht: zurechtlegen
     if ((shot && shot.k != k) || !shot) trans = { t, from: bar.cam.position.clone(), look: look.clone(), s: sgn(k) };
     shot = null;
     if (men.some((m) => /cheer|sad/.test(m.st.mood) && t - m.st.since < 1)); // Reaktion auf den letzten Schuss läuft noch
@@ -409,21 +402,17 @@
       men[1 - k].st.since = t;
     } else if (men[1 - k]) men[1 - k].st.mood = "idle";
     phase = "aim";
-    placing = false;
-    drag = null;
     aiT = t + 2.1;
     plan = null;
+    $("note").hidden = true;
     setSpin(0, 0);
     face();
     hud();
-    pub(null);
-    if (!applying && G.ev == "zug" && (!G.told || G.told != k + 1)) {
-      G.told = k + 1;
-      toast(G.shot ? "Es zieht!" : EV.zug[0], "Der Korken driftet nach " + (G.wind * sgn(k) > 0 ? "rechts" : "links") + ".");
-    }
   }
+  // Sind neue Runde oder Neustart noch in der Luft: sofort hinlegen
+  const lande = () => caps.forEach((c) => c.st == "fly" && ((c.st = "go"), (c.y = c.fly.Y)));
   function move(c, x, z) {
-    c.fly = { t, x: c.x, y: c.y, z: c.z, X: x, Y: x > W.HX || x < -W.HX ? W.TY : 0, Z: z, a: c.a };
+    c.fly = { t, x: c.x, y: c.y, z: c.z, X: x, Y: 0, Z: z, a: c.a };
     c.st = "fly";
     c.x = x;
     c.z = z;
@@ -432,10 +421,9 @@
     c.tip = 0;
     c.cup = null;
     c.told = 0;
-    c.gate = false;
   }
   function face() {
-    A = Math.atan2(-sgn(cur.k) * (W.GZ - 13) - cur.z, 0 - cur.x);
+    A = Math.atan2(-sgn(team()) * 72 - cur.z, 0 - cur.x);
   }
   function setSpin(x, y) {
     const d = Math.max(1, Math.hypot(x, y));
@@ -445,7 +433,7 @@
     const h = Math.abs(sp[0]) < 0.12 ? "" : sp[0] < 0 ? "Kurve links" : "Kurve rechts",
       v = sp[1] < -0.15 ? "Schieben" : sp[1] > 0.3 ? "Hüpfen" : "";
     $("sl").textContent = [v, h].filter(Boolean).join(" + ") || "Gerade";
-    if ((x || y) && tip == 1) tip = 2;
+    if ((x || y) && tip == 2) tip = 3;
   }
   function hud() {
     $("hud").hidden = !G || !$("setup").hidden;
@@ -457,17 +445,12 @@
     ].forEach(([c, k]) => {
       $("n" + c).textContent = tn(k);
       $("t" + c).classList.toggle("on", phase != "aim" || team() == k);
-      const l = G.left[k],
-        n = Math.max(1, Math.ceil(l / SIP)),
-        m = Math.min(5, Math.max(n, S.num));
-      let h = "";
-      for (let i = 0; i < m; i++) h += `<i style="--f:${clamp((l - i * SIP) / SIP, 0, 1) * 100}%"></i>`;
-      $("f" + c).innerHTML = h + `<span>${l}</span>`;
-      $("f" + c).setAttribute("aria-label", l + " Schlücke übrig");
-      if (bots[k].length) {
-        const lv = l > 2 * SIP ? [1, 1] : [Math.min(1, l / SIP), clamp((l - SIP) / SIP, 0, 1)];
-        bots[k].forEach((b, i) => b.fill(lv[i]));
-      }
+      const f = flaschen(k),
+        l = f[0] + f[1];
+      // Reihenfolge wie im Bild: links ist, was der Spieler selbst links hat
+      $("f" + c).innerHTML = links(k).map((i) => `<i style="--f:${(clamp(f[i] / G.r.schluck, 0, 1) * 100).toFixed(1)}%"></i>`).join("") + `<span>${l}</span>`;
+      $("f" + c).setAttribute("aria-label", `Flaschen: ${f[0]} und ${f[1]} Schlücke übrig`);
+      $("j" + c).classList.toggle("weg", !G.r.joker[k]);
     });
     const ok = phase == "aim" && !isAI() && !far();
     $("dock").classList.toggle("off", !ok || open());
@@ -480,9 +463,10 @@
     $("spinbox").hidden = placing;
     const ev = EV[G.ev];
     $("evt").hidden = !ev || !$("note").hidden;
+    bogen();
     if (ev) $("evn").textContent = ev[0].replace("!", "");
     // Wer ist dran: einmal pro Zug, bei Spielerwechsel groß als Weitergabe
-    const key = open() || phase != "aim" ? "" : placing ? "put" : G.round + "/" + G.shot;
+    const key = open() || phase != "aim" ? "" : placing ? "put" : G.nr + "";
     if (key == hud.k) return;
     if (!key) {
       if (open()) {
@@ -501,12 +485,12 @@
       ? '<svg width="17" height="26" viewBox="0 0 17 26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="1.5" y="1.5" width="14" height="23" rx="3.5"/><path d="M7 20.5h3"/></svg><span></span>'
       : "<span></span>";
     $("say").lastChild.textContent = placing
-      ? "Korken in eine Ecke schieben"
+      ? "Korken in deiner Ecke verschieben"
       : isAI()
         ? "Computer zielt"
         : pass
           ? "Handy an " + w
-          : (net && !far() ? "Du" : w) + (G.round + G.shot > 1 ? (net && !far() ? " bist" : " ist") + " dran" : net && !far() ? " fängst an" : " fängt an");
+          : (net && !far() ? "Du" : w) + (G.r.runde + G.r.schuss ? (net && !far() ? " bist" : " ist") + " dran" : net && !far() ? " fängst an" : " fängt an");
     if (!placing) hud.w = w;
     $("say").style.setProperty("--t", COL[team()]);
     flash("say", placing ? "stay" : pass ? "pop big" : "pop", placing ? 0 : pass ? 2600 : 1900);
@@ -515,8 +499,8 @@
   /* Kurze Anleitung am Tisch: läuft neben dem Spiel, blockiert nichts */
   const TIPS = [
     ["Ziehen und loslassen", "Finger auf den Korken, nach unten ziehen, loslassen. Weiter ziehen heißt fester schnippen."],
+    ["Drüben landen", "Ziel sind die gelben Felder drüben: 1, 2 oder 3 Schlücke, die dein Team trinkt. Rot zwischen den Flaschen füllt sie wieder auf."],
     ["Treffpunkt wählen", "Tippe auf den runden Korken unten links: Seite gibt eine Kurve, oben schiebt nach, unten lässt hüpfen."],
-    ["Korken setzen", "Damit verschiebst du deinen Korken in der Ecke oder wechselst auf die andere Seite."],
   ];
   let tip = 0,
     tipSeen = -1;
@@ -535,8 +519,7 @@
     $("coach").hidden = !on;
     $("ghost").hidden = !on || tip > 0 || !!drag;
     $("dock").classList.toggle("dim", !!(drag && drag.p));
-    $("spinbox").classList.toggle("hint", on && tip == 1);
-    $("put").classList.toggle("hint", on && tip == 2);
+    $("spinbox").classList.toggle("hint", on && tip == 2);
     if (!on) return;
     $("say").className = "";
     if (tipSeen != tip) {
@@ -555,14 +538,15 @@
   $("cx").onclick = tipEnd;
   const sway = () => {
     if (!G || !cur) return 0;
-    const m = Math.min(0.07, G.drunk[cur.k] * 0.004) + (drag && drag.pull ? 0.002 + Math.min(0.06, Math.max(0, t - drag.t0 - 1.2) * 0.018) : 0);
+    const m = Math.min(0.07, G.r.getrunken[team()] * 0.004) + (drag && drag.pull ? 0.002 + Math.min(0.06, Math.max(0, t - drag.t0 - 1.2) * 0.018) : 0);
     return m * (Math.sin(t * 2.3) + 0.5 * Math.sin(t * 3.7 + 1));
   };
   function shoot(a, p) {
     if (cur.st == "fly") return;
-    shot = { k: cur.k, x: cur.x, z: cur.z, a, t, p, c: cur, sx: sp[0], sy: sp[1] };
+    lande();
+    shot = { k: team(), x: cur.x, z: cur.z, a, t, p, c: cur, sx: sp[0], sy: sp[1] };
     phase = "flick";
-    if (net && net.run && !applying) say({ m: "shot", a, p, sp, x: cur.x, z: cur.z, t, G: { off: G.off, ph: G.ph, dir: G.dir, obs: G.obs } });
+    if (net && net.run && !applying) say({ m: "shot", a, p, sp, x: cur.x, z: cur.z, c: caps.indexOf(cur), nr: G.nr, t, obs: G.obs });
     if (!tip && !isAI() && !far()) tip = 1;
     hud();
   }
@@ -580,24 +564,29 @@
   }
   function launch() {
     const c = shot.c;
+    try {
+      G.r = DFRegeln.schnippe(G.r, caps.indexOf(c), korken());
+    } catch (e) {
+      // Nur möglich, wenn beim Zusehen ein Stand fehlt: Zug verbrauchen, der richtige Stand kommt nach dem Schuss
+      const p = DFRegeln.reihenfolge(G.r).findIndex((z) => z.team == G.dran.team && z.ecke == G.dran.ecke);
+      G.r = { ...G.r, schuss: G.r.schuss + 1, zug: { platz: p, schon: [caps.indexOf(c)], rest: 0 } };
+    }
     push(c, shot.a, shot.p, shot.sx, shot.sy);
     cur = null;
     phase = "move";
     wait = 0;
     acc = 0;
-    shot.was = caps.filter((q) => q.k != c.k && q.st == "go" && onMat(q));
-    shot.wz = shot.was.map((q) => Math.max(1, zone(q)));
+    shot.was = caps.filter((q) => q != c && q.st == "go" && !q.cup && onMat(q));
     snd.flick(shot.p);
     buzz(14);
   }
-  const onMat = (c) => Math.abs(c.x) < W.HX && Math.abs(c.z) < W.HZ,
+  // Rand der Matte berührt: noch im Spiel. liegt() = Feld, in dem der Korken gerade zählen würde
+  const onMat = (c) => DFFeld.aufMatte(c.x, c.z, W.R),
+    korken = () => caps.map((c) => ({ k: c.k, i: c.i, x: c.x, z: c.z, st: c.st == "fall" || c.cup ? "fall" : "go", auf: null })),
+    liegt = (c) => (c.st != "go" || c.cup ? null : DFRegeln.werte(G.r, [{ x: c.x, z: c.z, st: "go", auf: null }], DFFeld.wert).korken[0]),
     zone = (c) => {
-      if (c.st != "go" || c.gate || !onMat(c)) return 0;
-      if (c.cup) return 3;
-      const dz = c.z + sgn(c.k) * W.GZ,
-        d = Math.hypot(c.x, dz),
-        a = Math.atan2(dz, c.x);
-      return d < W.edge(W.RINGS[2][0], a) ? 3 : d < W.edge(W.RINGS[1][0], a) ? 2 : d < W.edge(W.RINGS[0][0], a) ? 1 : 0;
+      const l = liegt(c);
+      return l ? l.wert + 10 * l.seite : 0;
     };
   const moods = (a, b) => {
     if (net && net.run && !applying) say({ m: "mood", a, b });
@@ -606,31 +595,7 @@
       m.st.since = t;
     });
   };
-  function note(h, p, res, btn, f) {
-    $("nt").textContent = h;
-    $("np").textContent = p;
-    $("nr").hidden = !res;
-    if (res)
-      ["a", "b"].forEach((c, k) => {
-        $("r" + c).textContent = tn(k);
-        $("s" + c).textContent = res[k];
-        $("u" + c).textContent = res[k] == 1 ? "Schluck" : "Schlücke";
-      });
-    $("ok").textContent = btn;
-    $("nm").hidden = $("ns").hidden = !G.over;
-    $("nm").textContent = net ? "Zur Lobby" : "Menü";
-    if (G.over) stats(!res);
-    after = f;
-    $("note").hidden = false;
-    $("note").scrollTop = 0;
-    noteAt = Date.now();
-    $("ok").disabled = far();
-    if (far()) $("ok").textContent = "Warte auf " + who();
-    pub({ h, p, res, btn, f: f.name });
-    hud();
-    $("ok").focus({ preventScroll: true });
-  }
-  function stats(head) {
+  function stats() {
     const z = stat(),
       e = $("ns"),
       row = (p, a, h, b) => {
@@ -643,160 +608,397 @@
         });
       };
     e.replaceChildren();
-    if (head) row(e.createTHead(), tn(0), "", tn(1));
+    row(e.createTHead(), tn(0), "", tn(1));
     const b = e.createTBody();
-    row(b, z.hit[0], "Treffer im Ring", z.hit[1]);
-    row(b, z.kick[0], "Rauskicker", z.kick[1]);
-    row(b, z.btl[0], "Flaschen spendiert", z.btl[1]);
+    row(b, G.r.getrunken[0], "Schlücke getrunken", G.r.getrunken[1]);
+    row(b, z.hit[0], "Korken im Feld", z.hit[1]);
+    row(b, z.kick[0], "Weggeschossen", z.kick[1]);
+    row(b, z.btl[0], "Theke getroffen", z.btl[1]);
   }
-  // Korken liegt wirklich zwischen den Flaschen: seine Mitte berührt fast die Linie von Flasche zu Flasche
-  const between = (c) => Math.abs(c.x - (bxOf(1 - c.k, 0) + bxOf(1 - c.k, 1)) / 2) < 5 && Math.abs(c.z + sgn(c.k) * W.GZ) < GATE,
-    // Zuschlag: erst eine volle Flasche, dann eine halbe, danach zählt der Korken normal als 3
-    bonus = (k) => (G.gates[k] < Math.min(2, S.num) ? (G.gates[k] ? SIP >> 1 : SIP) : 0),
-    twice = () => (G.max && G.round >= G.max - 1 ? 2 : 1),
-    sips = (n) => n + (n == 1 ? " Schluck" : " Schlücke"),
-    vb = (k, a, b) => (duo(k) ? a : b);
+  const sips = (n) => n + (n == 1 ? " Schluck" : " Schlücke"),
+    vb = (k, a, b) => (duo(k) ? a : b),
+    links = (k) => (k ? [1, 0] : [0, 1]); // Flaschen von links nach rechts, aus Sicht von Team k
+  // Der Schuss ist zu Ende: kurze Meldung, dann der Nächste. Gezählt wird erst am Rundenende.
   function settle() {
     phase = "idle";
     const me = shot.k,
-      gone = shot.was.map((c, i) => (!onMat(c) || c.st == "fall" ? shot.wz[i] : 0)).filter(Boolean),
       sc = shot.c,
-      far = -sgn(me) * sc.z,
-      got = caps.filter((c) => c.st == "go" && !c.gate && !c.cup && between(c) && bonus(c.k));
-    stat().kick[me] += gone.length;
-    if (gone.length) {
-      const n = Math.min(
-        gone.reduce((a, b) => a + b),
-        G.left[me],
-      );
-      G.left[me] -= n;
-      G.drunk[me] += n;
-      toast(
-        gone.length > 1 ? "Doppelter Rauswurf!" : any(["Rausgekickt!", "Platzverweis!", "Tschüss, Korken!", "Hausverbot!", "Abgeräumt!"]),
-        tn(me) + vb(me, " übernehmen ", " übernimmt ") + sips(n) + ".",
-      );
+      raus = shot.was.filter((c) => c.st == "fall" || !onMat(c)),
+      l = liegt(sc),
+      weit = -sgn(me) * sc.z,
+      jubel = (k) => moods(k ? "sad" : "cheer", k ? "cheer" : "sad");
+    stat().kick[me] += raus.filter((c) => c.k != me).length;
+    if (l && l.wert == DFRegeln.THEKE && l.seite != me) {
+      toast("Theke!", `Bleibt er liegen, ${vb(1 - me, "müssen", "muss")} ${tn(1 - me)} zwei volle Flaschen aufmachen.`);
+      snd.bottle();
+      jubel(me);
+    } else if (raus.length) {
+      toast(raus.length > 1 ? "Doppelter Rauswurf!" : any(["Rausgekickt!", "Platzverweis!", "Tschüss, Korken!", "Hausverbot!", "Abgeräumt!"]), "Was nicht auf der Matte liegt, zählt nicht.");
       snd.good();
-      moods(me ? "sad" : "cheer", me ? "cheer" : "sad");
-      if (G.left[me] <= 0) {
-        G.over = 1;
-        snd.win();
-        note(tn(me) + vb(me, " gewinnen!", " gewinnt!"), "Mit einem Rauswurf leer geworden.", null, "Revanche", newGame);
-        return;
-      }
-      hud();
+      jubel(raus.some((c) => c.k != me) ? me : 1 - me);
     } else if (sc.cup && !sc.told) {
       sc.told = 1;
-      toast(any(["Plopp!", "Versenkt!"]), "Direkt ins Glas. Zählt wie die Mitte: 3.");
-      snd.good();
-      moods(me ? "sad" : "cheer", me ? "cheer" : "sad");
+      toast(any(["Plopp!", "Versenkt!"]), "Schön, aber im Glas zählt er nicht.");
     } else if (sc.st == "fall")
       toast(
         any(["Der Boden hat Durst.", "Einer für den Staubsauger.", "Fenster getroffen? Fast.", "Und weg ist er.", "Fundbüro, dritte Tür links."]),
         shot.p > 0.75 ? "Zu fest geschnippt." : "Knapp daneben ist auch vorbei.",
       );
-    else if (got.length);
-    else if (shot.thru && !zone(sc)) toast(any(["Durchgeflutscht!", "Tunnelblick!"]), "Für die Flasche muss er dazwischen liegen bleiben.");
-    else if (shot.glas && far < 45) toast(any(["Das Glas war zuerst da.", "Glas gewinnt.", "Vorfahrt missachtet."]), "Kurve oder Hüpfen hilft.");
-    else if (far < 20) toast(any(["War das ein Schnippen?", "Der Korken macht Pause.", "Gemütlich.", "Halbe Strecke, voller Stolz."]), "Etwas mehr Kraft.");
+    else if (l && l.seite == me) toast("Falsche Seite!", "Hier trinken die anderen mit.");
+    else if (l && l.wert == 3) {
+      toast(any(["Mittenrein!", "Sauber!", "Wie gemalt."]), "Liegt auf der 3. Hoffentlich bleibt er da.");
+      snd.good();
+    } else if (shot.glas && !l) toast(any(["Das Glas war zuerst da.", "Glas gewinnt.", "Vorfahrt missachtet."]), "Kurve oder Hüpfen hilft.");
+    else if (weit < 5) toast(any(["War das ein Schnippen?", "Der Korken macht Pause.", "Gemütlich.", "Halbe Strecke, voller Stolz."]), "Etwas mehr Kraft.");
     else if (!onMat(sc) && Math.max(Math.abs(sc.x) - W.TX, Math.abs(sc.z) - W.TZ) > -W.R) toast("Bloß nicht atmen!", "Der Korken hängt an der Tischkante.");
-    else if (zone(sc) == 3) toast(any(["Mittenrein!", "Sauber!", "Wie gemalt."]), "Liegt auf der 3. Jetzt gut beschützen.");
-    if (got.length) {
-      const add = [0, 0];
-      got.forEach((c) => {
-        const b = bonus(c.k);
-        if (!b) return;
-        c.gate = true;
-        add[1 - c.k] += b;
-        G.left[1 - c.k] += b;
-        G.gates[c.k]++;
-        stat().btl[c.k]++;
-      });
-      const k = got[0].k,
-        b = add[1 - k];
-      moods(...(k ? ["sad", "cheer"] : ["cheer", "sad"]));
-      snd.bottle();
-      note(
-        "Zwischen die Flaschen!",
-        add[k]
-          ? "Beide Teams bekommen Nachschub."
-          : tn(1 - k) +
-              vb(1 - k, " bekommen ", " bekommt ") +
-              (b >= SIP ? "eine neue Flasche." : "eine halbe Flasche dazu.") +
-              (bonus(k) ? "" : " Mehr hat der Kasten nicht: Ab jetzt zählt die Lücke normal."),
-        null,
-        b >= SIP ? "Neue Flasche steht" : "Weiter",
-        next,
-      );
-    } else next();
+    weiter1();
   }
-  function next() {
-    G.shot++;
-    if (G.shot < 4) return turn();
-    G.shot = 3;
-    const s = [0, 0],
-      x = twice(),
-      end = G.max && G.round >= G.max;
-    caps.forEach((c) => (s[c.k] += zone(c) * x));
-    caps.forEach((c) => zone(c) && stat().hit[c.k]++);
-    const raw = [0, 1].map((k) => G.left[k] - s[k]);
-    [0, 1].forEach((k) => {
-      G.drunk[k] += s[k];
-      G.left[k] = Math.max(0, raw[k]);
-    });
-    if (raw[0] <= 0 || raw[1] <= 0 || end) {
-      const w = raw[0] == raw[1] ? -1 : raw[0] < raw[1] ? 0 : 1,
-        both = raw[0] <= 0 && raw[1] <= 0;
-      G.over = 1;
-      snd.win();
-      moods(w == 1 ? "sad" : "cheer", w == 0 ? "sad" : "cheer");
-      note(
-        w < 0 ? "Unentschieden!" : tn(w) + vb(w, " gewinnen!", " gewinnt!"),
-        raw[0] > 0 && raw[1] > 0
-          ? w < 0
-            ? "Sperrstunde! Beide haben gleich viel übrig. Letzte Runde:"
-            : `Sperrstunde! Weniger übrig: ${Math.min(...raw)} zu ${Math.max(...raw)}. Letzte Runde:`
-          : both
-            ? w < 0
-              ? "Beide gleichzeitig leer, auf den Punkt gleich. Letzte Runde:"
-              : "Beide leer, aber hier lagen mehr Punkte über. Letzte Runde:"
-            : "Leer! Letzte Runde:",
-        s,
-        "Revanche",
-        newGame,
-      );
-    } else {
-      moods(s[0] ? "drink" : "idle", s[1] ? "drink" : "idle");
-      G.round++;
-      const x2 = twice() > 1,
-        fin = G.round >= G.max;
-      G.round--;
-      note(
-        "Runde " + G.round,
-        (s[0] + s[1] ? "Das zählt diese Runde:" : "Kein Korken im Ring. Alle bleiben trocken.") +
-          (fin ? " Achtung, letzte Runde! Sie zählt doppelt." : x2 ? " Der Wirt läutet: Die letzten zwei Runden zählen doppelt." : ""),
-        s,
-        "Weiter",
-        nextRound,
-      );
-    }
-  }
-  function nextRound() {
-    caps.forEach((c) => {
-      const p = trayPos(c);
-      move(c, p.x, p.z);
-    });
-    G.shot = 0;
-    // Wer vorne liegt, fängt an: der Rückstand hat den letzten Schuss
-    G.first = G.left[0] == G.left[1] ? 1 - G.first : G.left[0] < G.left[1] ? 0 : 1;
-    G.round++;
-    G.ev = pickEv();
+  function neueRunde() {
+    DFRegeln.aufstellung(G.r, DFFeld.start).forEach((p, i) => move(caps[i], p.x, p.z));
+    G.ev = G.r.runde ? pickEv() : "";
     G.obs = table(G.ev);
     G.wind = Math.random() < 0.5 ? -1 : 1;
     G.told = 0;
     besetze();
     moods("idle", "idle");
-    turn();
-    if (G.ev && G.ev != "zug") toast(...EV[G.ev]);
+    weiter1();
+    if (G.r.zusatz) toast("Zusatzrunde!", "Mehr Punkte gewinnen. Die Theke zählt 4.");
+    else if (G.ev && G.ev != "zug") toast(...EV[G.ev]);
+  }
+  function werten() {
+    const w = DFRegeln.werte(G.r, korken(), DFFeld.wert);
+    w.korken.forEach((q) => q && stat()[q.wert == DFRegeln.THEKE ? "btl" : "hit"][1 - q.seite]++);
+    snd.good();
+    akt("wertung", { w, ok: {}, jok: [false, false] });
+  }
+
+  /* Entscheiden. Jeder darf nur für sein eigenes Team wählen, es gilt die erste Antwort. */
+  const FRIST = { karten: 12, wertung: 12, verteilen: 12 },
+    // Computer oder niemand da: dann entscheidet der Computer
+    kiTeam = (k) => (net && net.run ? ![k, k + 2].some((i) => live(net.seats[i])) : S.mode == 0 && k == 1),
+    // Teams, für die an diesem Handy gewählt wird
+    meine = () => (net && net.run ? [0, 1].filter((k) => [k, k + 2].some((i) => net.seats[i] == myId)) : [0, 1].filter((k) => !kiTeam(k))),
+    frist = () => FRIST[G.akt] * (net ? 1 : 2) - (G.akt == "wertung" && ![0, 1].some((k) => DFRegeln.darfJoker(G.r, G.w, k)) ? (net ? 5 : 12) : 0);
+  let mein = null; // meine letzte Wahl, falls sie unterwegs verloren geht
+  function wahl(art, k, v) {
+    mein = { m: "wahl", nr: G.nr, art, k, v, id: net ? myId : "hier" };
+    if (far()) say(mein), bogen();
+    else nimm(mein);
+  }
+  function nimm(m) {
+    if (!G || m.nr != G.nr) return;
+    const sitz = !net || !net.run ? true : [m.k, m.k + 2].some((i) => net.seats[i] == m.id);
+    if (!sitz) return;
+    if (m.art == "karte" && G.akt == "karten" && G.karten.zug == null) return ziehen(m.v ? 1 : 0);
+    if (m.art == "ok" && G.akt == "wertung" && !G.ok[m.id]) G.ok[m.id] = 1;
+    else if (m.art == "joker" && G.akt == "wertung" && !G.jok[m.k] && DFRegeln.darfJoker(G.r, G.w, m.k)) {
+      G.jok[m.k] = true;
+      if (net || S.mode == 0) G.ok[m.id] = 1;
+    } else if (m.art == "teil" && G.akt == "verteilen" && !G.teil[m.k]) G.teil[m.k] = DFRegeln.verteile(G.r, G.w, m.k, m.v);
+    else return;
+    bogen();
+    pub();
+  }
+  function ziehen(i) {
+    const start = DFRegeln.ziehe(Math.random).start;
+    G.r = DFRegeln.neu({ start, spieler: G.r.spieler });
+    snd.tick(1);
+    akt("karten", { karten: { zug: i, start } });
+  }
+  const trinkt = (k) => Math.min(G.w.schluck[k], G.w.theke[k] ? 2 * G.r.schluck : DFRegeln.rest(G.r, k)),
+    // Gibt es beim Verteilen überhaupt etwas zu entscheiden?
+    offen = (k) => {
+      const f = G.w.theke[k] ? [G.r.schluck, G.r.schluck] : G.r.flaschen[k],
+        n = trinkt(k);
+      return n > 0 && n < f[0] + f[1] && f[0] > 0 && f[1] > 0;
+    };
+  function verteilen() {
+    if (G.w.zusatz) return trinken([null, null]);
+    const teil = [0, 1].map((k) => (offen(k) && !kiTeam(k) ? null : DFRegeln.kiVerteile(G.r, G.w, k)));
+    if (teil[0] && teil[1]) return trinken(teil);
+    akt("verteilen", { teil });
+  }
+  function trinken(teil) {
+    const vor = G.r.flaschen,
+      e = DFRegeln.trinke(G.r, G.w, teil);
+    if (e.ablauf.length) return akt("trinken", { r: e.G, vor, ablauf: e.ablauf });
+    G.r = e.G;
+    danach();
+  }
+  function danach() {
+    if (G.r.sieger == null) return neueRunde();
+    snd.win();
+    akt("ende", { over: 1 });
+  }
+  const DAUER = (a) => (a.art == "theke" ? 3.4 : 2.7);
+  // Läuft in jedem Bild. Alle zeigen den Abschnitt, weiter schaltet nur, wer rechnet.
+  function schritt() {
+    if (G.akt == "ziel" || G.akt == "ende") return;
+    const z = t - aktT;
+    uhr(z);
+    if (G.akt == "trinken") {
+      let i = 0,
+        e = DAUER(G.ablauf[0]);
+      while (z > e && i < G.ablauf.length - 1) e += DAUER(G.ablauf[++i]);
+      if (i != zeig.stufe) schluck((zeig.stufe = i));
+      else if (!zeig.voll && G.ablauf[i].art == "theke" && z > e - 1.4) (zeig.voll = true), snd.bottle(), hud();
+      if (z > e && !far()) danach();
+      return;
+    }
+    if (far()) return;
+    if (G.akt == "karten") {
+      if (G.karten.zug != null) z > 3.4 && neueRunde();
+      else if (z > (isAI() ? 1.5 : frist())) ziehen(Math.random() < 0.5 ? 0 : 1);
+    } else if (G.akt == "wertung") {
+      const warten = net && net.run ? [...new Set(net.seats)].filter((id) => live(id) && !G.ok[id]).length : !G.ok.hier;
+      if (z < 1.4 || (warten && z < frist())) return;
+      // Beide entscheiden mit demselben Wissen, gespielt wird danach
+      const will = [0, 1].map((k) => (kiTeam(k) ? DFRegeln.kiJoker(G.r, G.w, k, [2, 4, 4][S.lvl]) : G.jok[k]));
+      if (!will[0] && !will[1]) return verteilen();
+      let r = G.r,
+        w = G.w;
+      for (const k of [0, 1]) if (will[k]) ({ G: r, wertung: w } = DFRegeln.joker(r, w, k));
+      snd.plop();
+      akt("joker", { r, w, jok: will });
+    } else if (G.akt == "joker") z > 3.2 && verteilen();
+    else if (G.akt == "verteilen") {
+      [0, 1].forEach((k) => !G.teil[k] && (z > frist() || (kiTeam(k) && z > 1)) && (G.teil[k] = DFRegeln.kiVerteile(G.r, G.w, k)));
+      if (G.teil[0] && G.teil[1]) trinken(G.teil);
+    }
+  }
+  // Ein Team trinkt: Figur, Meldung und Flaschen auf dem Tisch
+  function schluck(i) {
+    const a = G.ablauf[i];
+    zeig.voll = false;
+    men.forEach((m, k) => ((m.st.mood = k == a.team ? "drink" : "idle"), (m.st.since = t)));
+    const h = a.art == "theke" ? "Theke!" : sips(a.getrunken[0] + a.getrunken[1]);
+    tell(h, a.art == "theke" ? tn(a.team) + vb(a.team, " trinken", " trinkt") + " aus und" + vb(a.team, " bekommen", " bekommt") + " zwei volle Flaschen." : tn(a.team) + vb(a.team, " trinken.", " trinkt."));
+    hud();
+  }
+  // Füllstand, der gerade zu sehen ist: beim Trinken Schritt für Schritt
+  function flaschen(k) {
+    if (G.akt != "trinken") return G.r.flaschen[k];
+    let f = G.vor[k];
+    for (let i = 0; i <= zeig.stufe; i++) {
+      const a = G.ablauf[i];
+      if (a.team == k) f = a.art == "theke" && i == zeig.stufe && !zeig.voll ? [0, 0] : a.flaschen;
+    }
+    return f;
+  }
+  function schluss() {
+    const s = G.r.sieger;
+    moods(s ? "sad" : "cheer", s ? "cheer" : "sad");
+    $("nt").textContent = tn(s) + vb(s, " gewinnen!", " gewinnt!");
+    $("np").textContent = (G.w.zusatz ? "Zusatzrunde gewonnen" : "Beide Flaschen leer") + ` nach ${G.r.runde + 1} Runden.`;
+    $("nm").textContent = net ? "Zur Lobby" : "Menü";
+    stats();
+    after = newGame;
+    $("ok").disabled = far();
+    $("ok").textContent = far() ? "Warte auf " + who() : "Revanche";
+    $("note").hidden = !$("setup").hidden;
+    if (!$("setup").hidden) $("setup").dataset.note = 1;
+    $("note").scrollTop = 0;
+    $("toast").className = "";
+    hud();
+    $("ok").focus({ preventScroll: true });
+  }
+
+  /* Fenster unten für Karten, Wertung, Joker und Verteilen */
+  const KRUG = '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M7 11h14v16H7zM21 14h3.5a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-2.5 2.5H21"/><path d="M6 11a3.4 3.4 0 0 1 2.6-5.4 4.4 4.4 0 0 1 8-.6A3.6 3.6 0 0 1 22 11z" fill="currentColor"/><path d="M11.5 15.5v7M16.5 15.5v7" stroke-linecap="round"/></svg>',
+    STERN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.4 7 .9-5.1 4.9 1.3 7-6.2-3.4-6.2 3.4 1.3-7L2 9.3l7-.9z" fill="currentColor"/></svg>',
+    knopf = (html, f, cls) => {
+      const b = document.createElement("button");
+      b.innerHTML = html;
+      b.className = cls || "";
+      b.onclick = f;
+      return b;
+    };
+  let teilV = [0, 0], // Vorschlag beim Verteilen, noch nicht bestätigt
+    teilNr = -1,
+    teilK = -1;
+  function bogen() {
+    const e = $("akt"),
+      an = !!G && !R && $("setup").hidden && ["karten", "wertung", "joker", "verteilen"].includes(G.akt);
+    e.hidden = !an;
+    $("pkt").hidden = !an || (G.akt != "wertung" && G.akt != "joker");
+    if (!an) return void (e.dataset.k = "");
+    const c = $("akc"),
+      ok = $("akok"),
+      frisch = e.dataset.k != G.akt + G.nr,
+      M1 = meine(),
+      kopf = (h, p) => (($("akh").textContent = h), ($("akp").textContent = p), ($("akp").hidden = !p)),
+      gesendet = mein && mein.nr == G.nr,
+      ich = net ? myId : "hier";
+    e.dataset.k = G.akt + G.nr;
+    ok.hidden = true;
+    e.className = "sheet " + G.akt;
+    if (G.akt == "karten") {
+      const q = G.karten,
+        darf = q.zug == null && !far() && !isAI();
+      kopf(
+        q.zug != null ? tn(q.start) + vb(q.start, " fangen an!", " fängt an!") : darf ? (net ? "Zieh eine Karte" : who() + ", zieh eine Karte") : who() + " zieht eine Karte",
+        q.zug == null ? "Der Stern fängt an. Beide Karten sind ein Freibier: Damit streicht ihr den anderen einmal ihre Schlücke." : "Jedes Team behält sein Freibier für später.",
+      );
+      if (!c.querySelector(".karte") || (q.zug == null && frisch))
+        c.replaceChildren(...[0, 1].map((i) => knopf(`<span class="dreh"><i class="rueck">${KRUG}</i><i class="vorn">${KRUG}<b>Freibier</b><em>${STERN}</em></i></span><small></small>`, () => wahl("karte", 0, i), "karte")));
+      [...c.children].forEach((b, i) => {
+        const k = q.zug == null ? -1 : i == q.zug ? 0 : 1; // Blau zieht, Rot bekommt die andere
+        b.disabled = !darf;
+        b.setAttribute("aria-label", k < 0 ? "Karte " + (i + 1) : tn(k));
+        b.classList.toggle("auf", k >= 0);
+        b.classList.toggle("start", k >= 0 && k == q.start);
+        b.style.setProperty("--t", k < 0 ? "#0000" : COL[k]);
+        b.lastChild.textContent = k < 0 ? "" : tn(k);
+      });
+      return;
+    }
+    const w = G.w,
+      zahl = (n) => (w.zusatz ? (n == 1 ? "Punkt" : "Punkte") : n == 1 ? "Schluck" : "Schlücke");
+    if (G.akt == "wertung" || G.akt == "joker") {
+      const jk = [0, 1].filter((k) => G.akt == "joker" && G.jok[k]);
+      if (G.akt == "joker") kopf("Freibier!", jk.map((k) => `${tn(k)} ${vb(k, "streichen", "streicht")} ${tn(1 - k)} ${sips(w.gestrichen[k])}.`).join(" "));
+      else {
+        const th = [0, 1].filter((k) => w.theke[k] && !w.zusatz);
+        kopf(
+          w.zusatz ? "Zusatzrunde" : "Runde " + (G.r.runde + 1),
+th.length > 1
+            ? "Theke! Beide Teams trinken erst aus und bekommen volle Flaschen."
+            : th.length
+              ? `Theke! ${tn(th[0])} ${vb(th[0], "trinken erst aus und bekommen", "trinkt erst aus und bekommt")} zwei volle Flaschen.`
+              : w.schluck[0] + w.schluck[1]
+                ? ""
+                : "Kein Korken im Feld. Alle bleiben trocken.",
+        );
+      }
+      const z = document.createElement("div");
+      z.className = "res";
+      z.append(
+        ...[0, 1].map((k) => {
+          const d = document.createElement("div");
+          d.style.setProperty("--t", COL[k]);
+          d.innerHTML = "<b></b><strong></strong><span></span>";
+          d.children[0].textContent = tn(k);
+          d.children[1].textContent = w.schluck[k];
+          d.children[2].textContent = zahl(w.schluck[k]);
+          if (jk.includes(1 - k)) d.classList.add("aus");
+          return d;
+        }),
+      );
+      const j = document.createElement("div");
+      j.className = "jokr";
+      if (G.akt == "wertung" && !G.ok[ich])
+        for (const k of M1)
+          if (DFRegeln.darfJoker(G.r, w, k)) {
+            const b = knopf(KRUG + "<span></span>", () => wahl("joker", k), "jok");
+            b.style.setProperty("--t", COL[k]);
+            b.lastChild.textContent = G.jok[k] ? "Freibier gespielt" : M1.length > 1 ? tn(k) + ": Freibier" : `Freibier: ${tn(1 - k)} trinkt nichts`.replace("trinkt", vb(1 - k, "trinken", "trinkt"));
+            b.disabled = G.jok[k] || (gesendet && far());
+            if (M1.length > 1) b.style.gridColumn = k + 1;
+            j.append(b);
+          }
+      if (M1.length < 2) j.classList.add("eins");
+      c.replaceChildren(z, ...(j.children.length ? [j] : []));
+      if (G.akt == "wertung") {
+        const fertig = G.ok[ich] || (gesendet && far()) || !M1.length;
+        ok.hidden = false;
+        ok.disabled = !!fertig;
+        ok.firstChild.textContent = fertig ? "Warte auf die anderen" : j.children.length ? "Ohne Freibier weiter" : "Weiter";
+        if (M1.length > 1 && (G.jok[0] || G.jok[1])) ok.firstChild.textContent = "Weiter";
+        ok.onclick = () => wahl("ok", M1[0], 1);
+      }
+      if (frisch) marken();
+      return;
+    }
+    // Verteilen: Team, das an diesem Handy noch wählen muss
+    const k = M1.find((k) => !G.teil[k] && !(gesendet && far()));
+    if (k == null) {
+      const f = [0, 1].filter((k) => !G.teil[k]);
+      kopf("Einen Moment", (f.length > 1 ? "Beide Teams verteilen" : tn(f[0] ?? 0) + vb(f[0] ?? 0, " verteilen", " verteilt")) + " gerade die Schlücke.");
+      c.replaceChildren();
+      teilK = -1;
+      return;
+    }
+    if (teilNr != G.nr || teilK != k) (teilV = DFRegeln.kiVerteile(G.r, w, k)), (teilNr = G.nr);
+    teilK = k;
+    const voll = w.theke[k] ? [G.r.schluck, G.r.schluck] : G.r.flaschen[k];
+    kopf((M1.length > 1 ? tn(k) + ": " : "") + sips(trinkt(k)) + " trinken", "Aus welcher Flasche? Antippen verschiebt einen Schluck.");
+    c.replaceChildren(
+      ...links(k).map((i) => {
+        const r = voll[i] - teilV[i],
+          S1 = G.r.schluck,
+          b = knopf(
+            `<svg viewBox="0 0 34 96" aria-hidden="true"><defs><clipPath id="fl${i}"><path d="M12 2h10v22c0 7 9 9 9 19v45c0 4-2 6-6 6H9c-4 0-6-2-6-6V43c0-10 9-12 9-19z"/></clipPath></defs><g clip-path="url(#fl${i})"><rect width="34" height="96" fill="#ffffff26"/><rect y="${94 - (voll[i] / S1) * 66}" width="34" height="70" fill="#ffb52e66"/><rect y="${94 - (r / S1) * 66}" width="34" height="70" fill="#ffb52e"/></g></svg><span><b>${teilV[i]}</b><small>${teilV[i] == 1 ? "Schluck" : "Schlücke"}</small><small>${r ? "Rest " + r : "dann leer"}</small></span>`,
+            () => {
+              if (teilV[1 - i] < 1 || teilV[i] >= voll[i]) return;
+              teilV[i]++;
+              teilV[1 - i]--;
+              snd.glass(0.2);
+              bogen();
+            },
+            "fla",
+          );
+        b.style.setProperty("--t", COL[k]);
+        return b;
+      }),
+    );
+    ok.hidden = ok.disabled = false;
+    ok.firstChild.textContent = "Trinken";
+    ok.onclick = () => wahl("teil", k, [...teilV]);
+  }
+  // Ablaufende Zeit als Balken im Knopf
+  function uhr(z) {
+    if ($("akt").hidden || $("akok").hidden) return;
+    const p = Math.round(clamp(1 - z / frist(), 0, 1) * 200) / 2;
+    if (uhr.p != p) $("akok").style.setProperty("--z", (uhr.p = p) + "%");
+  }
+  // Schild an jedem Korken, der etwas zählt
+  function marken() {
+    $("pkt").replaceChildren(
+      ...caps.map((c, i) => {
+        const q = G.w.korken[i],
+          e = document.createElement("b");
+        e.hidden = !q && (c.st == "fall" || !onMat(c));
+        if (!q) return (e.className = "null"), (e.textContent = "0"), e;
+        const k = 1 - q.seite;
+        e.style.setProperty("--t", COL[k]);
+        e.style.animationDelay = i * 0.22 + "s";
+        e.textContent = q.wert == DFRegeln.THEKE ? (G.w.zusatz ? "4" : "Theke") : q.wert;
+        if (G.w.gestrichen[1 - k] && q.wert < DFRegeln.THEKE) e.className = "aus";
+        return e;
+      }),
+    );
+  }
+  function schilder() {
+    if ($("pkt").hidden) return;
+    [...$("pkt").children].forEach((e, i) => {
+      if (e.hidden || !caps[i]) return;
+      const p = spot(caps[i]);
+      e.style.left = p.x + "px";
+      e.style.top = p.y + "px";
+    });
+  }
+  // Kamera der Abschnitte: Karten schräg über den Tisch, Wertung von oben, Verteilen auf die eigenen Flaschen
+  function aktCam(tall, h) {
+    const bx = $("akt").getBoundingClientRect(),
+      quer = bx.left > innerWidth * 0.4,
+      frei1 = quer || $("akt").hidden ? 0.8 : clamp((bx.top - 70) / h, 0.3, 0.8), // freier Anteil über dem Fenster
+      s = net && net.run ? sgn((meine()[0] ?? 0)) : S.mode == 0 ? 1 : 1,
+      mitte1 = 0.5 - (quer ? 0.5 : (70 + (frei1 * h) / 2) / h);
+    if (G.akt == "karten") {
+      P.set(s * 40, 132, s * 122);
+      L.set(0, 0, s * -22);
+      return [mitte1, 52, 2.4];
+    }
+    if (G.akt == "verteilen" && teilK >= 0) {
+      const q = sgn(teilK);
+      P.set(0, 56, q * -6);
+      L.set(0, 12, q * W.GZ);
+      return [mitte1, 46, 3];
+    }
+    const d = 205 / Math.min(frei1 * 0.95, (innerWidth / h) * 2.4);
+    P.set(0, d * 0.93, s * d * 0.36);
+    L.set(0, 0, s * 4);
+    return [mitte1, 52, 3];
   }
 
   /* Physik: gleiten, prallen, hüpfen, vom Tisch fallen */
@@ -877,7 +1079,7 @@
         c.z = clamp(c.z, -330, 330);
         continue;
       }
-      const mat = onMat(c),
+      const mat = rim(c) < 0,
         gy = ground(c),
         air = c.y > gy + 0.02 || c.vy > 0;
       if (v < 1.5 && !air) {
@@ -949,8 +1151,6 @@
         } else if (c.y - g2 < 0.5) c.y = g2;
       }
       lie(c);
-      const gz = -sgn(c.k) * W.GZ;
-      if (shot && c == shot.c && (oz - gz) * (c.z - gz) < 0 && Math.abs(c.x - (bxOf(1 - c.k, 0) + bxOf(1 - c.k, 1)) / 2) < W.BX - W.BR) shot.thru = 1;
       if (Math.abs(c.x) > W.TX || Math.abs(c.z) > W.TZ) {
         const sx = Math.abs(c.x) > W.TX,
           u = sx ? "vx" : "vz",
@@ -1039,8 +1239,7 @@
       }
       for (const k of [0, 1])
         for (const i of [0, 1]) {
-          const bx = bxOf(k, i),
-            bz = sgn(k) * W.GZ,
+          const { x: bx, z: bz } = DFFeld.flasche(k, i),
             n = near(bx, bz, W.BR);
           if (n)
             hit(
@@ -1058,7 +1257,6 @@
                 b.w = Math.min(0.09, q / 3200);
                 b.ax.set(-n[1], 0, n[0]);
               },
-              G.vb[k],
             );
         }
     }
@@ -1129,7 +1327,7 @@
       }
     return bad;
   }
-  // ux = Tempo des Hindernisses quer (tanzende Flasche, wanderndes Glas)
+  // ux = Tempo des Hindernisses quer (wanderndes Glas)
   function hit(c, nx, nz, ox, oz, r, e, f, ux = 0) {
     const q = -((c.vx - ux) * nx + c.vz * nz);
     c.x = ox + nx * (r + W.R + 0.002);
@@ -1158,36 +1356,63 @@
 
   /* Computer: probiert Schüsse im Kopf mit der echten Physik durch, dann zittert die Hand je nach Stärke. */
   const AI = [
-      { n: 10, top: 1, rep: 1, a: 0.07, p: 0.13, comp: 0.2 }, // Locker: zielt gerade, sieht keine Rauswürfe
-      { n: 34, top: 4, rep: 3, a: 0.054, p: 0.1, comp: 0.5 }, // Schwer: Kurven, Rauswürfe, Eckwahl
-      { n: 70, top: 7, rep: 5, a: 0.037, p: 0.072, comp: 0.8 }, // Profi: dazu die Lücke zwischen den Flaschen
+      { n: 9, top: 1, rep: 1, a: 0.075, p: 0.13, comp: 0.2, z: 58 }, // Locker: zielt grob in die Mitte der Felder
+      { n: 30, top: 4, rep: 3, a: 0.05, p: 0.09, comp: 0.5, z: 68 }, // Schwer: Kurven, räumt Korken von der eigenen Seite
+      { n: 64, top: 7, rep: 5, a: 0.034, p: 0.06, comp: 0.8, z: 72 }, // Profi: dazu Theke und Korken, die noch in den Ecken warten
     ],
     gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.2832 * Math.random()),
-    // Standplätze in der Ecke, von denen aus man an der eigenen Flasche vorbei einen Korken trifft
-    lanes = (k, e) => {
-      const o = [];
-      for (const d of [1, -1])
-        for (const q of [4.6, 9, 13, 17]) {
-          const x = d * (W.HX - 4.6),
-            z = sgn(k) * (W.HZ - q),
-            a = Math.atan2(e.z - z, e.x - x),
-            l = Math.hypot(e.x - x, e.z - z),
-            clear = [0, 1].every((i) => {
-              const bx = bxOf(k, i) - x,
-                bz = sgn(k) * W.GZ - z,
-                u = (bx * (e.x - x) + bz * (e.z - z)) / l;
-              return u < 0 || u > l || Math.abs(bx * (e.z - z) - bz * (e.x - x)) / l > W.BR + W.R + 0.4;
-            });
-          if (clear && Math.abs(front(a) - a) % 6.283 < 0.03) o.push({ x, z, a });
-        }
+    // Plätze im eigenen Eckfeld, von denen aus man an der eigenen Flasche vorbei einen Korken trifft
+    lanes = (e, c) => {
+      const o = [],
+        k = team(),
+        s = sgn(k),
+        d = G.dran.ecke ? 1 : -1;
+      for (const [q, r] of [
+        [9.5, 9.5],
+        [4.6, 16],
+        [17, 5],
+        [5, 5],
+      ]) {
+        const { x, z } = inEcke(d * (W.HX - q), s * (W.HZ - r)),
+          a = Math.atan2(e.z - z, e.x - x),
+          l = Math.hypot(e.x - x, e.z - z),
+          clear = [0, 1].every((i) => {
+            const f = DFFeld.flasche(k, i),
+              bx = f.x - x,
+              bz = f.z - z,
+              u = (bx * (e.x - x) + bz * (e.z - z)) / l;
+            return u < 0 || u > l || Math.abs(bx * (e.z - z) - bz * (e.x - x)) / l > W.BR + W.R + 0.4;
+          });
+        if (clear && frei({ x, z }, c) && Math.abs(front(a) - a) % 6.283 < 0.03) o.push({ x, z, a });
+      }
       return o;
     };
+  // Was ist die Lage für Team k wert? In Schlücken: Felder, Theke, Sieg und wer noch wie oft schnippen darf
+  function lage(k, H) {
+    const w = DFRegeln.werte(H, korken(), DFFeld.wert),
+      voll = 2 * H.schluck,
+      gut = (q) => {
+        const r = w.theke[q] && !H.zusatz ? voll : DFRegeln.rest(H, q), // Theke auf Seite q: Team q fängt von vorn an
+          n = w.felder[q];
+        return H.zusatz ? n + 4 * w.theke[1 - q] : Math.min(n, r) - (r - DFRegeln.rest(H, q)) * 0.7 + (n >= r ? 6 : 0);
+      },
+      noch = [0, 0];
+    DFRegeln.reihenfolge(H).forEach((z, p) => {
+      if (p < H.zug.platz) return;
+      const n = caps.filter((c, nr) => {
+        if (c.st != "go" || c.cup || (p == H.zug.platz && H.zug.schon.includes(nr))) return false;
+        const e = DFFeld.ecke(c.x, c.z, W.R);
+        return e && e.seite == z.team && e.i == z.ecke;
+      }).length;
+      noch[z.team] += p == H.zug.platz ? Math.min(n, H.zug.rest ?? n) : n;
+    });
+    return gut(k) - gut(1 - k) + 0.9 * (noch[k] - noch[1 - k]);
+  }
   // Ein Schuss im Kopf: Wert aus Sicht des Schützen, danach ist alles wie vorher
   function imagine(q, na = 0, np = 0) {
-    const c = cur,
-      k = c.k,
+    const c = caps[q.nr],
+      k = team(),
       keep = caps.map((o) => ({ ...o })),
-      g = { off: [...(G.off || [0, 0])], ph: [...(G.ph || [0, 0])], dir: [...(G.dir || [1, -1])], vb: [0, 0] },
       ob = G.obs.map((o) => ({ ...o })),
       t0 = t,
       a0 = acc,
@@ -1196,35 +1421,23 @@
     quiet = true;
     try {
       acc = 0;
-      for (const end = q.lead || 0; t < t0 + end; t += 1 / 60) drift(1 / 60);
-      const was = caps.filter((o) => o.k != k && o.st == "go" && onMat(o)),
-        wz = was.map((o) => Math.max(1, zone(o)));
+      for (const end = q.lead || 0; t < t0 + end && G.obs.some((o) => o.amp); t += 1 / 60) drift(1 / 60);
       c.x = q.x;
       c.z = q.z;
+      const H = DFRegeln.schnippe(G.r, q.nr, korken());
       push(c, front(q.a + na), clamp(q.p * (1 + np), 0.05, 1), q.sx, q.sy);
       for (let i = 0; i < 1100; i++) {
         t += dt;
         if (!step(dt)) break;
       }
-      let win = 0;
-      was.forEach((o, i) => {
-        if (!onMat(o) || o.st == "fall") win += wz[i];
-      });
-      v += win * 1.05;
-      if (win >= G.left[k]) v += 20;
-      caps.forEach((o) => {
-        const s = o.k == k ? 1 : -1;
-        if (o.st == "go" && !o.gate && !o.cup && between(o) && bonus(o.k)) v += s * bonus(o.k) * 0.9;
-        else v += s * zone(o);
-      });
-      if (c.st == "go" && onMat(c)) v += 0.4 - Math.min(0.4, Math.hypot(c.x, c.z + sgn(k) * W.GZ) / 250); // lieber knapp als weit weg
+      v = lage(k, H);
+      if (c.st == "go" && onMat(c)) v += 0.4 - Math.min(0.4, Math.hypot(c.x, c.z + sgn(k) * 72) / 250); // lieber knapp als weit weg
     } finally {
       caps.forEach((o, i) => Object.assign(o, keep[i]));
       G.obs.forEach((o, i) => Object.assign(o, ob[i]));
       caps.forEach((o) => {
         if (o.cup) o.cup = G.obs.find((b) => b.k == "glas");
       });
-      Object.assign(G, g);
       t = t0;
       acc = a0;
       quiet = false;
@@ -1232,30 +1445,38 @@
     return v;
   }
   function ideas() {
-    const k = cur.k,
+    const k = team(),
       s = sgn(k),
       L = AI[S.lvl],
       list = [],
       wet = G.ev == "nass" ? 0.62 : 1,
-      gl = G.obs.find((o) => o.k == "glas"),
-      add = (x, z, X, Z, f, sx = 0, sy = 0, da = 0) => {
-        const p = (Math.hypot(X - x, Z - z) / MAXD) * wet * f;
-        list.push({ x, z, a: front(Math.atan2(Z - z, X - x) + da), p: clamp(p, 0.12, 1), sx, sy, v: 0 });
-      };
-    const sides = S.lvl ? [G.side[k], -G.side[k]] : [G.side[k]],
-      foes = S.lvl ? caps.filter((c) => c.k != k && c.st == "go" && !c.cup && onMat(c)) : [];
-    for (const e of foes) for (const b of lanes(k, e)) for (const f of S.lvl > 1 ? [0.55, 0.9] : [0.8]) list.push({ ...b, p: f, sx: 0, sy: -0.8, v: 0 });
-    const n = list.length * 0.6 + L.n;
-    for (let i = 0; list.length < n; i++) {
-      const d = sides[i % sides.length],
-        x = d * (W.HX - 11),
-        z = s * (W.HZ - 11),
-        X = gauss() * 5,
-        gate = S.lvl > 1 && i % 5 == 4 && bonus(k),
-        Z = -s * (gate ? W.GZ : W.GZ - 13 + gauss() * 4),
-        c = S.lvl && i % 3 == 1 ? (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6) : 0,
-        hop = S.lvl && gl && i % 7 == 6 ? 0.95 : 0;
-      add(x, z, gate ? X * 0.2 : X, Z, 0.94 + Math.random() * 0.14, hop ? 0 : c, hop, -c * (0.2 + Math.random() * 0.2));
+      gl = G.obs.find((o) => o.k == "glas");
+    for (const nr of G.dran.korken) {
+      const c = caps[nr],
+        // räumen, was auf der eigenen Seite für die anderen zählt; Profi auch Korken, die drüben noch warten
+        ziele = S.lvl ? caps.filter((o) => o != c && o.st == "go" && !o.cup && (liegt(o)?.seite == k || (S.lvl > 1 && o.k != k && DFFeld.ecke(o.x, o.z, W.R)?.seite == 1 - k))) : [],
+        teil = [];
+      for (const e of ziele) for (const b of lanes(e, c)) for (const f of liegt(e) ? (S.lvl > 1 ? [0.4, 0.65, 0.9] : [0.6, 0.85]) : [0.95]) teil.push({ ...b, nr, p: f, sx: 0, sy: f > 0.5 ? -0.8 : 0 });
+      const n = Math.min(teil.length, L.n) * 0.6 + L.n / G.dran.korken.length;
+      if (teil.length > L.n * 0.8) teil.sort(() => Math.random() - 0.5).splice((L.n * 0.8) | 0);
+      for (let i = 0; teil.length < n; i++) {
+        const theke = S.lvl > 1 && i % 5 == 4,
+          X = gauss() * (theke ? 1 : 5),
+          Z = -s * (theke ? W.GZ : L.z + gauss() * (S.lvl ? 5 : 9)),
+          sx = S.lvl && i % 3 == 1 ? (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6) : 0,
+          hop = S.lvl && gl && i % 7 == 6 ? 0.95 : 0,
+          f = 0.94 + Math.random() * 0.14;
+        teil.push({
+          nr,
+          x: c.x,
+          z: c.z,
+          a: front(Math.atan2(Z - c.z, X - c.x) - (hop ? 0 : sx) * (0.2 + Math.random() * 0.2)),
+          p: clamp((Math.hypot(X - c.x, Z - c.z) / MAXD) * wet * f, 0.12, 1),
+          sx: hop ? 0 : sx,
+          sy: hop,
+        });
+      }
+      list.push(...teil);
     }
     return list;
   }
@@ -1268,7 +1489,7 @@
       for (let n = 0; n < 2; n++) {
         if (q.i < q.list.length) {
           const c = q.list[q.i++];
-          c.lead = S.lvl ? Math.max(0, q.until - t) + 1.1 : 0;
+          c.lead = Math.max(0, q.until - t) + 1.1;
           c.v = imagine(c);
           if (q.i == q.list.length) q.done = q.list.sort((a, b) => b.v - a.v).slice(0, L.top).map((c) => ({ c, n: 0, v: c.v * 0.5 }));
         } else {
@@ -1281,10 +1502,8 @@
             q.fa = q.best.a + gauss() * L.a * dim;
             q.fp = clamp(q.best.p * (1 + gauss() * L.p), 0.08, 1);
             q.len = 0.75 + Math.random() * 0.35;
-            if (Math.hypot(q.best.x - cur.x, q.best.z - cur.z) > 0.5) {
-              G.side[cur.k] = q.best.x < 0 ? -1 : 1;
-              move(cur, q.best.x, q.best.z);
-            }
+            cur = caps[q.best.nr];
+            if (Math.hypot(q.best.x - cur.x, q.best.z - cur.z) > 0.5) move(cur, q.best.x, q.best.z);
             setSpin(q.best.sx, q.best.sy);
             return;
           }
@@ -1330,14 +1549,16 @@
       L.set(0, 22, 0);
       o = tall > 1.1 ? 0.27 : 0;
       rate = 1.6;
-    } else if (!$("note").hidden) {
+    } else if (G && G.akt != "ziel" && G.akt != "trinken" && G.akt != "ende") {
+      [o, zoom, rate] = aktCam(tall, h);
+    } else if (!$("note").hidden || (G && G.akt == "trinken")) {
       // Wer etwas tut, kommt ganz ins Bild, und zwar in den freien Teil über dem Fenster
       const l = [0, 1].filter((k) => men[k] && men[k].st.mood != "idle").sort((a, b) => (men[a].st.mood == "sad") - (men[b].st.mood == "sad")),
         u = (t - (l.length ? men[l[0]].st.since || 0 : 0)) % 8.4,
         k = l.length ? l[l.length > 1 && u > 4.6 ? 1 : 0] : 1,
         md = men[k] ? men[k].st.mood : "idle",
         [y0, y1, wd] = { cheer: [28, 126, 112], sad: [10, 104, 100], drink: [14, 110, 100] }[md] || [0, 104, 104],
-        bx = $("note").getBoundingClientRect(),
+        bx = $("note").hidden ? { left: 0, top: h * 0.86 } : $("note").getBoundingClientRect(),
         quer = bx.left > w * 0.4, // im Querformat liegt das Fenster rechts
         up = quer ? h - 70 : Math.max(90, bx.top - 66),
         wf = quer ? bx.left : w,
@@ -1352,11 +1573,11 @@
       ox = 0.5 - wf / 2 / w;
       rate = 2.6;
     } else if (placing) {
-      const k = cur.k;
+      const k = team();
       P.set(0, Math.max(110, 106 * tall), sgn(k) * (W.HZ + 22));
       L.set(0, 0, sgn(k) * (W.HZ - 26));
     } else if (top_ || (calm && !cur && phase != "flick")) {
-      const s = sgn(cur ? cur.k : shot ? shot.k : 0);
+      const s = sgn(cur ? team() : shot ? shot.k : 0);
       P.set(0, Math.max(255, 88 * tall), s * 14);
       L.set(0, 0, s * 0.1);
     } else if (cur || phase == "flick") {
@@ -1436,7 +1657,7 @@
 
   // Eigene Flaschen beim Zielen durchscheinend, damit sie die Matte nicht verdecken
   function fade(dt) {
-    const k = top_ || placing || open() ? -1 : cur && phase == "aim" ? cur.k : shot ? shot.k : -1;
+    const k = top_ || placing || open() ? -1 : cur && phase == "aim" ? team() : shot ? shot.k : -1;
     bots.forEach((q, i) =>
       q.forEach((b) => {
         const z = i == k ? 0.2 : 1,
@@ -1475,7 +1696,7 @@
       const c = s.c,
         e = end(c);
       for (const q of s.was)
-        if (q.st == "fall" || !onMat(q) || (!onMat(end(q)) && Math.min(W.HX - Math.abs(q.x), W.HZ - Math.abs(q.z)) < 4)) if (go("dk", 0.9)) s.foc = q;
+        if (q.st == "fall" || !onMat(q) || (!onMat(end(q)) && rim(q) > -4)) if (go("dk", 0.9)) s.foc = q;
       if (bots[1 - c.k].some((b) => b.t < 0.03 && b.w > 0.03)) go("dh", 0.3);
       if (c.st == "go" && c.y < 0.1 && e.l < 9 && e.l > 1 && (onMat(e) != onMat(c) || zone(e) != zone(c))) go("dn", 0.7);
     }
@@ -1513,7 +1734,7 @@
       const s = sgn(k),
         st = m.st,
         me =
-          (phase == "aim" && cur && cur.k == k && !placing) ||
+          (phase == "aim" && cur && team() == k && !placing) ||
           (phase == "flick" && shot.k == k) ||
           (phase == "move" && shot && shot.k == k && t - shot.t < 0.75),
         fwd = V(0, 0, -s),
@@ -1794,7 +2015,7 @@
       for (let i = 0; i < 8; i++) st.face[i] += ((fc[i] || 0) - st.face[i]) * (i == 3 ? 0.7 : kf * 0.8);
       m.face(st.face);
       m.update();
-      m.g.visible = !(placing && cur && cur.k == k);
+      m.g.visible = !(placing && cur && team() == k);
       m.beer.visible = m.g.visible;
       const fp = (me && !trans) || (me && trans && t - trans.t > 1.05);
       m.fp(!!fp);
@@ -1835,7 +2056,7 @@
         m.position.set(lerp(f.x, f.X, e), c.y, lerp(f.z, f.Z, e));
         m.quaternion.setFromAxisAngle(YY, f.a + e * 5);
         if (u >= 1) {
-          c.st = c == cur ? "spot" : "tray";
+          c.st = "go";
           c.y = f.Y;
           c.a = f.a + 5;
         }
@@ -1865,11 +2086,12 @@
     bots.forEach((q, k) =>
       q.forEach((b, i) => {
         b.t += dt;
-        b.position.x = bxOf(k, i);
+        const f = G ? flaschen(k)[i] / G.r.schluck : 1;
+        if (b.voll !== f) b.fill((b.voll = Math.abs((b.voll ?? f) - f) < 0.01 || calm ? f : lerp(b.voll, f, 1 - Math.exp(-dt * 4))));
         b.setRotationFromAxisAngle(b.ax, b.t < 2 ? b.w * Math.exp(-b.t * 3.6) * Math.cos(b.t * 21) * Math.min(1, b.t * 30) : 0);
       }),
     );
-    const on = phase == "aim" && cur && cur.st == "spot" && !isAI() && !open() && !placing,
+    const on = phase == "aim" && cur && cur.st == "go" && !isAI() && !open() && !placing,
       nd = [10, 4, 0][S.lvl],
       a = on ? (drag && drag.p ? drag.a : A) + sway() : 0;
     bar.dots.forEach((m, j) => {
@@ -1883,6 +2105,7 @@
     people(dt);
     fade(dt);
     camera(dt);
+    schilder();
     bar.rd.render(bar.sn, bar.cam);
   }
   // Bild für eine angemeldete Spielart: gleiche Bar, gleicher Tisch, aber Inhalt und Kamera kommen vom Spiel
@@ -2024,7 +2247,7 @@
     last = n;
     t += dt;
     perf(raw);
-    if ($("setup").hidden && G && !R) {
+    if (G && !R && ($("setup").hidden || (net && net.run))) {
       if (phase == "flick" && t - shot.t > 0.045) launch();
       if (phase == "move") {
         acc += dt;
@@ -2037,8 +2260,9 @@
         else if ((wait += dt) > 0.85) far() ? ((phase = "sync"), (wait = 0)) : settle();
       } else if (phase == "sync") {
         if (!far() && (wait += dt) > 2) settle();
-      } else if (phase == "aim" && isAI() && !trans && cur.st == "spot") ai();
-      if (phase != "move" && $("note").hidden) drift(dt);
+      } else if (phase == "aim" && isAI() && !trans && cur.st == "go") ai();
+      schritt();
+      if (phase == "aim" || phase == "flick") drift(dt);
       // Jubel und Ärger kurz stehen lassen, auch wenn schon der Nächste zielt
       if (phase == "aim") men.forEach((m) => /cheer|sad/.test(m.st.mood) && t - m.st.since > 2.4 && (m.st.mood = "idle"));
     }
@@ -2051,9 +2275,9 @@
   /* Eingabe */
   const cv = $("c"),
     sv = T && V(),
-    ready = () => phase == "aim" && cur && cur.st == "spot" && !isAI() && !far() && !open() && !trans;
-  const spot = () => {
-      sv.set(cur.x, 1, cur.z).project(bar.cam);
+    ready = () => phase == "aim" && cur && cur.st == "go" && !isAI() && !far() && !open() && !trans;
+  const spot = (c = cur) => {
+      sv.set(c.x, 1, c.z).project(bar.cam);
       return { x: ((sv.x + 1) / 2) * innerWidth, y: ((1 - sv.y) / 2) * innerHeight };
     },
     // Zugweg in Pixeln: wächst mit dem Handy, bleibt aber immer bis zum unteren Rand ausziehbar
@@ -2067,30 +2291,45 @@
       return { x: bar.cam.position.x + sv.x * k, z: bar.cam.position.z + sv.z * k };
     };
   function front(a) {
-    const m = (-sgn(cur.k) * Math.PI) / 2,
+    const m = (-sgn(team()) * Math.PI) / 2,
       d = Math.atan2(Math.sin(a - m), Math.cos(a - m));
     return m + clamp(d, -1, 1);
   } // nur nach vorne
-  function setCap(x, z) {
-    const s = sgn(cur.k),
-      k = x < 0 ? -1 : 1,
-      m = W.CR - W.R;
-    let dx = Math.max(W.R + 0.6, W.HX - Math.abs(x)),
+  // Korken in seinem Eckfeld verschieben: ganz auf der Matte, ganz im Dreieck, nicht auf einen anderen
+  function inEcke(x, z) {
+    const s = sgn(team()),
+      m = M.ECKE - W.R * Math.SQRT2,
+      k = G.dran.ecke ? 1 : -1;
+    let dx = Math.max(W.R + 0.6, W.HX - x * k),
       dz = Math.max(W.R + 0.6, W.HZ - z * s);
-    const d = Math.hypot(dx, dz);
-    if (d > m) {
-      dx = Math.max(W.R + 0.6, (dx * m) / d);
-      dz = Math.max(W.R + 0.6, (dz * m) / d);
+    const q = (dx + dz - m) / 2;
+    if (q > 0) {
+      dx = Math.max(W.R + 0.6, dx - q);
+      dz = Math.max(W.R + 0.6, Math.min(dz - q, m - dx));
+      dx = Math.min(dx, m - dz);
     }
-    G.side[cur.k] = k;
-    cur.x = k * (W.HX - dx);
-    cur.z = s * (W.HZ - dz);
+    return { x: k * (W.HX - dx), z: s * (W.HZ - dz) };
+  }
+  const frei = (p, c) => caps.every((o) => o == c || o.st != "go" || Math.hypot(o.x - p.x, o.z - p.z) > 2 * W.R + 0.05);
+  function setCap(x, z) {
+    const p = inEcke(x, z);
+    if (!frei(p, cur)) return;
+    Object.assign(cur, p, { y: 0, rx: 0 });
     face();
   }
   const MINP = 0.09, // darunter zählt Loslassen als Abbruch
     grab = (x, y) => Math.hypot(x, y) < 76 || (y > 0 && y < 120 && x > -30 && x < 110); // Korken oder Hand
   cv.addEventListener("pointerdown", (e) => {
     if (!ready() || drag) return;
+    // Liegen mehrere Korken in der eigenen Ecke, wählt Antippen den nächsten
+    const nah = G.dran.korken
+      .map((nr) => [caps[nr], spot(caps[nr])])
+      .sort((a, b) => Math.hypot(a[1].x - e.clientX, a[1].y - e.clientY) - Math.hypot(b[1].x - e.clientX, b[1].y - e.clientY))[0];
+    if (nah && nah[0] != cur && Math.hypot(nah[1].x - e.clientX, nah[1].y - e.clientY) < 42) {
+      cur = nah[0];
+      face();
+      snd.tick(0.6);
+    }
     const q = spot();
     drag = placing
       ? { id: e.pointerId, put: 1, p: 0 }
@@ -2114,7 +2353,7 @@
       drag.x = e.clientX;
       return;
     }
-    const s = sgn(cur.k),
+    const s = sgn(team()),
       back = Math.max(0, -dy);
     // Kraft nur mit Zug nach hinten, kurz nach dem Anfassen ist die Richtung noch träge
     const was = drag.p >= MINP,
@@ -2168,7 +2407,6 @@
   $("put").onclick = () => {
     if (!ready()) return;
     placing = !placing;
-    if (tip == 2) tip = 3;
     drag = null;
     hud();
   };
@@ -2182,9 +2420,9 @@
     after = null;
     f && f();
   };
-  const segs = { mode: "mode", num: "num", lvl: "lvl" },
+  const segs = { mode: "mode", lvl: "lvl", extras: "extras" },
     form = () => {
-      for (const k in segs) document.querySelectorAll("#" + k + " button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v == S[k]));
+      for (const k in segs) document.querySelectorAll("#" + k + " button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.v == +S[k]));
       document.querySelectorAll("#sound button").forEach((b) => b.setAttribute("aria-pressed", !!+b.dataset.v == S.sound));
       $("p2").hidden = S.mode != 2 && S.mode != 3;
       $("p3").hidden = S.mode != 2;
@@ -2196,7 +2434,7 @@
       $("resume").hidden = $("later").hidden = !run;
       $("setup").classList.toggle("paused", run);
       if (men.length) $("start").textContent = run ? "Neues Spiel" : "Spielen";
-      $("optt").textContent = [S.num + (S.num == 1 ? " Flasche" : " Flaschen"), ["Locker", "Schwer", "Profi"][S.lvl], S.sound ? "" : "Ton aus"].filter(Boolean).join(", ");
+      $("optt").textContent = [["Locker", "Schwer", "Profi"][S.lvl], S.extras ? "Extras an" : "", S.sound ? "" : "Ton aus"].filter(Boolean).join(", ");
       S.names.forEach((n, i) => ($("p" + i).value = n));
     },
     names = () => (net ? S.names : S.names = S.names.map((n, i) => $("p" + i).value.trim() || "Spieler " + (i + 1)));
@@ -2205,7 +2443,7 @@
       const b = e.target.closest("button");
       if (b) {
         names();
-        S[k] = +b.dataset.v;
+        S[k] = k == "extras" ? !!+b.dataset.v : +b.dataset.v;
         form();
         if (net) amHost() && lobbySend();
         else save();
@@ -2314,12 +2552,11 @@
     invite = DFNet.parse(location.hash);
   let net = null, // { c, players: [{id, name, k}], last: {id: ms}, run, seats }
     applying = false,
-    noteAt = 0,
     seqn = 0; // zählt Spielstände, damit nie ein älterer einen neueren überschreibt
   const live = (id) => id == myId || (!!net && Date.now() - (net.last[id] || 0) < 14000),
     host = () => net && (net.players.find((p) => live(p.id)) || {}).id,
     amHost = () => host() == myId,
-    seat = () => team() + (duo(team()) && G.shot > 1 ? 2 : 0),
+    seat = () => (G.akt == "ziel" || G.akt == "karten" ? team() + 2 * G.dran.spieler : -1), // sonst rechnet der Gastgeber
     owner = () => (net && net.run && G ? net.seats[seat()] : null),
     boss = () => (live(owner()) ? owner() : host()),
     far = () => !!net && !!net.run && !!G && boss() != myId, // jemand anderes ist dran
@@ -2328,23 +2565,20 @@
   let R = null, // laufende Runde einer angemeldeten Spielart, siehe spiele.js
     tot = {}; // beendete Runden: späte Nachrichten daraus öffnen nichts mehr
   const say = (m, fast, to) => net && net.c.send(m, fast, to);
-  const FN = { next, nextRound, newGame };
-  function pack(n) {
+  function pack() {
     return {
       m: "sync",
       n: seqn,
-      S: { mode: S.mode, num: S.num, lvl: S.lvl, names: S.names },
+      S: { mode: S.mode, lvl: S.lvl, extras: S.extras, names: S.names },
       seats: net.seats,
       G,
-      caps: caps.map((c) => ({ st: c.st, x: c.x, y: c.y, z: c.z, a: c.a, tl: c.tl, rx: c.rx, tip: c.tip, gate: c.gate, told: c.told, cup: c.cup ? G.obs.indexOf(c.cup) : -1 })),
-      note: n,
+      caps: caps.map((c) => ({ st: c.st, x: c.x, y: c.y, z: c.z, a: c.a, tl: c.tl, rx: c.rx, tip: c.tip, told: c.told, cup: c.cup ? G.obs.indexOf(c.cup) : -1 })),
     };
   }
-  let lastNote = null;
-  const pub = (n) => {
-    lastNote = n || null;
-    if (!applying) seqn++;
-    if (net && net.run && !applying) say(pack(n));
+  const pub = () => {
+    if (applying) return;
+    seqn++;
+    if (net && net.run) say(pack());
   };
   function apply(m, id) {
     const first = !net.run || !G;
@@ -2357,28 +2591,18 @@
       net.run = true;
       net.seats = m.seats;
       Object.assign(S, m.S);
+      const nr = G && G.nr;
       G = m.G;
       besetze();
       if (!caps.length) fresh();
       caps.forEach((c, i) => {
         const q = m.caps[i];
-        if (q.st == "go" || q.st == "fall") Object.assign(c, q, { fly: null, vx: 0, vz: 0, vy: 0, w: 0, cup: G.obs[q.cup] || null });
-        else if (c.st != "tray" && !m.note) {
-          const p = trayPos(c);
-          move(c, p.x, p.z);
-        }
+        if (q.st != "fly") Object.assign(c, q, { fly: null, vx: 0, vz: 0, vy: 0, w: 0, cup: G.obs[q.cup] || null });
+        else if (first || nr != G.nr) move(c, q.x, q.z);
       });
-      if (first || (!m.note && G.round == 1 && !G.shot)) $("setup").hidden = true;
-      if (m.note) {
-        shot = shot || null;
-        cur = null;
-        phase = "idle";
-        const { h, p, res, btn, f } = m.note;
-        note(h, p, res, btn, FN[f]);
-      } else {
-        $("note").hidden = true;
-        turn();
-      }
+      if (first || G.akt == "karten") $("setup").hidden = true;
+      if (first || nr != G.nr || phase == "sync") zeig();
+      else bogen();
     } finally {
       applying = false;
     }
@@ -2388,7 +2612,8 @@
     const back = !!net.last[id] && !live(id) || net.last[id] === 0;
     net.last[id] = Date.now();
     if (m.m == "aim") {
-      if (far() && phase == "aim" && cur && cur.st == "spot" && id == boss()) {
+      if (far() && phase == "aim" && cur && caps[m.c] && caps[m.c].st == "go" && id == boss()) {
+        cur = caps[m.c];
         A = m.A;
         cur.x = m.x;
         cur.z = m.z;
@@ -2476,11 +2701,14 @@
         applying = true;
         moods(m.a, m.b);
         applying = false;
-      } else if (m.m == "shot" && far() && cur && phase == "aim") {
+      } else if (m.m == "wahl") {
+        if (!far()) nimm(m);
+      } else if (m.m == "shot" && far() && cur && phase == "aim" && m.nr == G.nr) {
         drag = null;
-        Object.assign(cur, { st: "spot", x: m.x, z: m.z, y: 0, fly: null });
+        cur = caps[m.c];
+        Object.assign(cur, { st: "go", x: m.x, z: m.z, y: 0, fly: null });
         sp = m.sp;
-        Object.assign(G, m.G);
+        G.obs = m.obs;
         applying = true;
         shoot(m.a, m.p);
         applying = false;
@@ -2495,18 +2723,18 @@
       else if (phase == "sync") {
         net.want = null;
         settle();
-      } else if (phase == "aim" || (phase == "idle" && lastNote)) {
+      } else if (phase == "aim" || phase == "idle") {
         net.want = null;
-        say(pack(phase == "aim" ? null : lastNote));
+        say(pack());
       }
     }
   }
   let aimed = "",
     aimT = 0;
   function streamAim() {
-    if (!net || !net.run || phase != "aim" || !cur || cur.st != "spot" || far() || Date.now() - aimT < 110) return;
+    if (!net || !net.run || phase != "aim" || !cur || cur.st != "go" || far() || Date.now() - aimT < 110) return;
     const d = drag && drag.pull ? drag : null,
-      m = { m: "aim", A: +A.toFixed(3), x: +cur.x.toFixed(1), z: +cur.z.toFixed(1), sp: sp.map((v) => +v.toFixed(2)), p: d ? +d.p.toFixed(3) : null, a: d ? +d.a.toFixed(3) : 0 },
+      m = { m: "aim", c: caps.indexOf(cur), A: +A.toFixed(3), x: +cur.x.toFixed(1), z: +cur.z.toFixed(1), sp: sp.map((v) => +v.toFixed(2)), p: d ? +d.p.toFixed(3) : null, a: d ? +d.a.toFixed(3) : 0 },
       k = JSON.stringify(m);
     if (k == aimed) return;
     aimed = k;
@@ -2515,7 +2743,7 @@
   }
   const count = (k) => net.players.filter((p) => p.k == k).length,
     platz = () => Math.max(2, Math.ceil(net.players.length / 2)); // so viele dürfen in ein Team
-  const lobbySend = () => (say({ m: "lobby", players: net.players, S: { num: S.num, lvl: S.lvl }, g: net.g, N: net.N }), lobby());
+  const lobbySend = () => (say({ m: "lobby", players: net.players, S: { lvl: S.lvl, extras: S.extras }, g: net.g, N: net.N }), lobby());
   // Spielerzahl setzen. Ab fünf passt Klassisch nicht mehr für alle, dann schlägt die Lobby die Große Runde vor
   function zahl(n) {
     const v = net.N;
@@ -2549,10 +2777,11 @@
       net.players = net.players.filter((p) => !old(p));
       lobbySend();
     }
-    // Ergebnisfenster geht von selbst weiter, damit niemand warten muss
+    // Meine Wahl kam beim Rechner noch nicht an (Funkloch, Rechner gewechselt): noch einmal schicken
+    if (mein && G && mein.nr == G.nr && far()) say(mein);
     if (net.run && !$("note").hidden) {
       $("ok").disabled = far();
-      if (!far() && G && !G.over && Date.now() - noteAt > 15000) $("ok").click();
+      $("ok").textContent = far() ? "Warte auf " + who() : "Revanche";
     }
     lobby();
   }
@@ -2862,7 +3091,7 @@
           : D.tisch && net.N > n
             ? `${n} von ${net.N} sind da. Die freien Plätze spielt der Computer.`
             : n + " Spieler sind dabei."
-      : n < 2 ? "Schick den Link an deine Freunde. Los geht es ab zwei Spielern." : !ok ? "In jedem Team muss jemand sitzen." : `${Math.max(count(0), count(1))} gegen ${Math.min(count(0), count(1))}, ${S.num} ${S.num == 1 ? "Flasche" : "Flaschen"}, ${["Locker", "Schwer", "Profi"][S.lvl]}`;
+      : n < 2 ? "Schick den Link an deine Freunde. Los geht es ab zwei Spielern." : !ok ? "In jedem Team muss jemand sitzen." : `${Math.max(count(0), count(1))} gegen ${Math.min(count(0), count(1))}, ${["Locker", "Schwer", "Profi"][S.lvl]}${S.extras ? ", mit Extras" : ""}`;
     if (n > max) $("oninfo").textContent = `Hier spielen ${max} gleichzeitig. ${n - max == 1 ? "Einer schaut" : n - max + " schauen"} zu, nach jeder Partie wird durchgewechselt.`;
     $("onset").hidden = h != myId || auf || !deckel;
     $("onend").hidden = h != myId || !auf;
@@ -2983,7 +3212,7 @@
     id: "deckel",
     name: "Klassisch",
     max: 4,
-    kurz: "1 gegen 1, 2 gegen 1 oder 2 gegen 2: Kronkorken über den Tisch schnippen, die anderen rauskicken, zuerst leer sein.",
+    kurz: "1 gegen 1, 2 gegen 1 oder 2 gegen 2: Kronkorken in die Felder drüben schnippen und zuerst beide Flaschen leeren.",
     icon: '<circle cx="24" cy="25" r="17" stroke="#8f1d2e" stroke-width="6" stroke-dasharray="3.2 2.14"/><circle cx="24" cy="25" r="16" fill="#c92f45"/><path d="m24 15 2.9 6.1 6.6.9-4.8 4.7 1.2 6.7-5.9-3.2-5.9 3.2 1.2-6.7-4.8-4.7 6.6-.9z" fill="#fbf3e4"/>',
   });
   lobby();
@@ -3006,7 +3235,7 @@
   }
   // Setzt die richtigen Leute an den Tisch. nach = gerade fertig geladen: dann nur tauschen, solange noch keiner spielt
   function besetze(nach) {
-    if (!men.length || (nach && G && $("setup").hidden && (G.round > 1 || G.shot))) return;
+    if (!men.length || (nach && G && $("setup").hidden && G.akt != "karten")) return;
     ((G && G.wer) || naechste).forEach((n, k) => {
       const alt = men[k];
       if (!leib[n]) return void (GAST.includes(n) && !sparsam && gast(n));
@@ -3135,16 +3364,12 @@
       lobby();
       if (d && d.G) {
         S = d.S;
-        G = Object.assign({ gates: [0, 0], max: LAST[S.num], seen: [] }, d.G);
+        G = d.G;
         fresh();
         form();
         $("setup").hidden = true;
-        d.caps.forEach((c, i) => {
-          if (c.st != "go") return;
-          Object.assign(caps[i], c);
-          caps[i].cup = G.obs.find((o) => o.k == "glas" && Math.hypot(o.x - c.x, o.z - c.z) < 2.6) || null;
-        });
-        turn();
+        d.caps.forEach((c, i) => Object.assign(caps[i], c));
+        zeig();
       }
     } catch (e) {
       men.splice(0).forEach((m) => (bar.sn.remove(m.g), bar.sn.remove(m.beer)));
@@ -3155,8 +3380,8 @@
   const hot = window.claude?.hot;
   hot?.snapshot?.(() => ({
     S,
-    G: phase == "aim" && G && !G.over && $("setup").hidden ? G : null,
-    caps: caps.map((c) => ({ st: c.st == "go" ? "go" : "tray", x: c.x, z: c.z, y: c.y, a: c.a, gate: c.gate, vx: 0, vz: 0 })),
+    G: phase == "aim" && G && !G.obs.length && $("setup").hidden ? G : null,
+    caps: caps.map((c) => ({ st: c.st == "fall" ? "fall" : "go", x: c.x, z: c.z, y: c.y, a: c.a, vx: 0, vz: 0 })),
   }));
   hot?.ready ? hot.ready(boot) : boot(hot?.data);
 }
