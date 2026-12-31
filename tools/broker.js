@@ -36,9 +36,14 @@ s.on("connection", (w) => {
     if (type == 1) send(Buffer.from([0x20, 2, 0, 0]));
     else if (type == 12) send(Buffer.from([0xd0, 0]));
     else if (type == 8) {
-      const n = b.readUInt16BE(2);
-      subs.get(w)?.add(b.toString("utf8", 4, 4 + n));
-      send(Buffer.from([0x90, 3, b[0], b[1], b[4 + n]]));
+      const ok = [];
+      for (let i = 2; i < b.length; ) {
+        const n = b.readUInt16BE(i);
+        subs.get(w)?.add(b.toString("utf8", i + 2, i + 2 + n));
+        ok.push(b[i + 2 + n]);
+        i += n + 3;
+      }
+      send(Buffer.from([0x90, 2 + ok.length, b[0], b[1], ...ok]));
     } else if (type == 3) {
       const n = b.readUInt16BE(0),
         qos = (head >> 1) & 3,

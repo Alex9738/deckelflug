@@ -547,8 +547,6 @@ function makeBar(T, W) {
     [220, -330],
   ].forEach((q) => stool(...q, FL + 118, 1));
   flush("flat", bg({}), backe);
-  stool(0, 160, -64);
-  stool(0, -160, -64);
   const metal = mat("#fff", { vertexColors: true, metalness: 1, roughness: 0.3, envMapIntensity: 0.75 });
   flush("metal", metal, (P, N, i) => Array(3).fill(P[i + 1] < -60 ? 0.35 : 0.8));
   // Tisch
@@ -609,6 +607,18 @@ function makeBar(T, W) {
   add("gummi", box(W.HX * 2 + 0.3, 0.7, W.HZ * 2 + 0.3), "#14251f", 0, -0.37, 0);
   const tb = flush("matt", mat("#fff", { vertexColors: true, roughness: 0.5, envMapIntensity: 0.4 }));
   tb.castShadow = tb.receiveShadow = true;
+  // Hocker am Tisch: eigene Netze, damit sie mit dem Tisch verschwinden können
+  stool(0, 160, -64);
+  stool(0, -160, -64);
+  const hk = [flush("matt", tb.material), flush("metal", metal, (P, N, i) => Array(3).fill(P[i + 1] < -60 ? 0.35 : 0.8))];
+  hk[0].castShadow = hk[0].receiveShadow = true;
+  // Große Runde bringt ihren eigenen Tisch mit; r = Radius, den die Lampe ausleuchten soll
+  const tisch = (an, r) => {
+    tt.visible = tb.visible = hk[0].visible = hk[1].visible = an;
+    sun.angle = an ? 0.56 : Math.min(1.05, Math.atan((r * 1.35 + 40) / 330));
+    sun.shadow.normalBias = [0.4, 0.7, 0.9][Q] * (an ? 1 : sun.angle / 0.56);
+    fr = 0;
+  };
   const gu = flush("gummi", mat("#fff", { vertexColors: true, roughness: 0.5, envMapIntensity: 0.4 }));
   gu.receiveShadow = true;
   // Matte (eigenes Design): zwei Zielseiten mit Ringen
@@ -833,7 +843,7 @@ function makeBar(T, W) {
   sn.add(tr);
   // Kontaktschatten: weiche Flecken unter allem, was auf dem Tisch steht [Objekt, Radius, Stärke]
   const blobs = [],
-    BM = 32,
+    BM = 72,
     bl = (() => {
       const g = new T.InstancedBufferGeometry(),
         p = new T.PlaneGeometry(2, 2),
@@ -1353,5 +1363,5 @@ function makeBar(T, W) {
     sun.position.x = an(sun.position.x, w ? -70 + Math.sin(t * 2.6 + 0.6) * 38 : -70, 6);
     partikel(dt);
   }
-  return { matte, mat, put, tex, lathe, planks, trink, lin, mood, T, rd, sn, cam, V, bottle, cap, og, dots, fairy, texImg, FL, puff, setQ, blobs };
+  return { matte, tisch, mat, put, tex, lathe, planks, trink, lin, mood, T, rd, sn, cam, V, bottle, cap, og, dots, fairy, texImg, FL, puff, setQ, blobs };
 }

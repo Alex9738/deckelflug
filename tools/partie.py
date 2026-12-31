@@ -44,7 +44,10 @@ def kellner(t,i):
         if of:v=min(of,key=lambda v:math.dist(v,n[:2]));z=(7*(v[0]>0)-7*(v[0]<0),v[1] if v[0] else 76)
     dx,dz=z[0]-n[0],z[1]-n[1];d=math.hypot(dx,dz) or 1;w=min(.6,d/40)*50+5;m=t.P[i].mouse
     m.up();m.move(195,560);m.down();m.move(195+dx/d*w+random.uniform(-9,9),560+dz/d*w+random.uniform(-9,9))
-SPIELER={'curling':curling,'turm':turm,'golf':golf,'kellner':kellner}
+def runde(t,i):
+    tip=t.P[i].inner_text('#gtip') if not t.P[i].locator('#gtip').is_hidden() else ''
+    if 'zurückziehen' in tip and random.random()<.6:zieh(t.P[i],200,560,random.uniform(-70,70),random.uniform(50,150))
+SPIELER={'runde':runde,'curling':curling,'turm':turm,'golf':golf,'kellner':kellner}
 def gleich(t,was):
     # Alle müssen auf denselben Rechner hören und fast denselben Stand haben (er läuft weiter, darum etwas Spielraum)
     def f():

@@ -5,6 +5,8 @@
        id, name, min, max,     // Spielerzahl; fehlende Plätze spielt der Computer
        teams: true,            // zwei Teams (player.k = 0 Blau, 1 Rot) statt jeder für sich
        leute: true,            // die beiden Figuren am Tisch schauen zu
+       tisch: true,            // bringt einen eigenen Tisch mit, der mit der Spielerzahl wächst; freie Plätze füllt die Lobby mit Computergästen
+       fein: 1,                // Nachkommastellen in nums(), sonst 2
        kurz, regeln: [],       // ein Satz für die Lobby, Liste für die Regelseite
        icon,                   // SVG-Inhalt, viewBox 0 0 48 48
        create(api) {           // baut Szene und Bedienung auf, läuft auf jedem Handy
@@ -27,7 +29,7 @@
    deshalb tritt ein zurückgekehrter alter Rechner von selbst zurück. */
 window.DFGames = (() => {
   const list = [],
-    COL = ["#2f6fe0", "#c92f45", "#e9a52b", "#2f9e5b"],
+    COL = DFPlaetze.COL,
     STEP = 1 / 120,
     LATE = 0.13; // so viele Sekunden zeigen die anderen später an, damit zwischen zwei Ständen geglättet werden kann
   const add = (d) => list.push(d),
@@ -36,13 +38,16 @@ window.DFGames = (() => {
   // env kommt aus game.js: Szene, Kamera, Ton, Netz
   function runde(env, def, players, id) {
     const { T, bar, $, say, me, live } = env,
+      // Rechner ist der erste erreichbare Mitspieler; schauen nur noch Leute zu, der Gastgeber
+      wer = () => players.find((p) => live(p.id))?.id || env.host() || me,
+      zehn = 10 ** (def.fein ?? 2),
       root = new T.Group(),
       ui = document.createElement("div"),
       off = [], // Aufräumer
       film = [], // letzte Stände für die Glättung
       evq = [];
     let n = 0,
-      boss = players.find((p) => live(p.id))?.id || me,
+      boss = wer(),
       mine = false, // war ich im letzten Bild der Rechner?
       over = null,
       acc = 0,
@@ -57,11 +62,17 @@ window.DFGames = (() => {
       dead = false,
       wish = null;
     ui.className = "gui";
+    if (!players.some((p) => p.id == me)) {
+      const z = document.createElement("p");
+      z.className = "zuschauer";
+      z.textContent = "Du schaust zu. In der nächsten Partie bist du dran.";
+      ui.append(z);
+    }
     $("gui").replaceChildren(ui);
     bar.sn.add(root);
     const now = () => performance.now() / 1000,
       amBoss = () => boss == me,
-      rund = (a) => a.map((v) => Math.round(v * 100) / 100);
+      rund = (a) => a.map((v) => Math.round(v * zehn) / zehn);
     const listen = (e, name, f, o) => {
       e.addEventListener(name, f, o);
       off.push(() => e.removeEventListener(name, f, o));
@@ -84,7 +95,7 @@ window.DFGames = (() => {
       send(i, fast) {
         if (over || dead) return;
         if (amBoss()) g.input(me, i);
-        else say({ m: "in", r: id, i }, fast);
+        else say({ m: "in", r: id, i }, fast, boss);
       },
       // Einmaliges für alle, nur vom Rechner
       event(e) {
@@ -127,6 +138,7 @@ window.DFGames = (() => {
             return e;
           }),
         );
+        $("gchips").classList.toggle("eng", rows.length > 4);
       },
       // Hinweiszeile unten; leer = weg
       tip(x) {
@@ -146,7 +158,8 @@ window.DFGames = (() => {
     };
     const g = def.create(api);
 
-    const pack = () => ({ m: "st", r: id, g: def.id, pl: players, n: ++n, T: Math.round(now() * 1000) / 1000, o: over, s: g.state(), p: rund(g.nums()) });
+    // Die Spielerliste steckt nur in den sicheren Ständen, die schnellen bleiben klein
+    const pack = (fast) => ({ m: "st", r: id, g: def.id, pl: fast ? undefined : players, n: ++n, T: Math.round(now() * 1000) / 1000, o: over, s: g.state(), p: rund(g.nums()) });
     function fire(e) {
       if (e.toast) env.toast(...e.toast);
       else g.event && g.event(e);
@@ -193,7 +206,7 @@ window.DFGames = (() => {
     function frame(dt) {
       if (dead) return;
       t += dt;
-      if (!live(boss)) boss = players.find((p) => live(p.id))?.id || me;
+      if (!live(boss)) boss = wer();
       const b = amBoss();
       if (b && !mine) {
         if (last) {
@@ -217,7 +230,7 @@ window.DFGames = (() => {
           key = k;
           sent = dirty = now();
           firm = false;
-          say(pack(), true);
+          say(pack(true), true);
         } else if (!firm && now() - dirty > 0.35) {
           firm = true; // zur Ruhe gekommen: einmal sicher hinterher
           say(pack());

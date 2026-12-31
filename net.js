@@ -72,12 +72,13 @@ window.DFNet = (() => {
         }
       });
     });
-    await new Promise((ok, no) => c.subscribe(topic, { qos: 1 }, (e) => (e ? no(e) : ok())));
+    // Zwei Themen: der Raum für alle und eins nur für mich. Eingaben gehen nur an den Rechner, sonst wächst der Verkehr quadratisch.
+    await new Promise((ok, no) => c.subscribe([topic, topic + "/" + id], { qos: 1 }, (e) => (e ? no(e) : ok())));
     c.on("connect", () => on.state(true));
     c.on("close", () => on.state(false));
     return {
       link: "#spiel-" + b + room + raw,
-      send(m, fast) {
+      send(m, fast, to) {
         const d = { s: sid, i: id, n: ++n, f: fast ? 1 : 0, m };
         out = out.then(async () => {
           const iv = rnd(12),
@@ -85,7 +86,7 @@ window.DFNet = (() => {
             u = new Uint8Array(12 + x.length);
           u.set(iv);
           u.set(x, 12);
-          if (!fast || c.connected) c.publish(topic, u, { qos: fast ? 0 : 1 });
+          if (!fast || c.connected) c.publish(to ? topic + "/" + to : topic, u, { qos: fast ? 0 : 1 });
         });
         return out;
       },

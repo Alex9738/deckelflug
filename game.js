@@ -2327,7 +2327,7 @@
     gone = () => !!owner() && !live(owner()); // Platz verwaist: Computer spielt auf dem Handy des Gastgebers
   let R = null, // laufende Runde eines der anderen Spiele, siehe spiele.js
     tot = {}; // beendete Runden: späte Nachrichten daraus öffnen nichts mehr
-  const say = (m, fast) => net && net.c.send(m, fast);
+  const say = (m, fast, to) => net && net.c.send(m, fast, to);
   const FN = { next, nextRound, newGame };
   function pack(n) {
     return {
@@ -2399,7 +2399,7 @@
     if (m.m == "in" || m.m == "ev") return R && R.got(m, id);
     if (m.m == "st") {
       // Runde läuft und ich habe sie noch nicht (Start verpasst oder Seite neu geladen)
-      if ((!R || (R.id != m.r && R.over)) && !tot[m.r] && men.length && m.pl.some((p) => p.id == myId)) spielAuf(m.g, m.pl, m.r);
+      if ((!R || (R.id != m.r && R.over)) && !tot[m.r] && men.length && m.pl) spielAuf(m.g, m.pl, m.r); // wer nicht mitspielt, schaut zu
       return R && R.got(m, id);
     }
     if (m.m == "start") {
@@ -2420,7 +2420,11 @@
       if (id != myId && (net.players.find((q) => q.id != id && live(q.id)) || {}).id == myId) {
         const p = net.players.find((q) => q.id == id);
         if (p) p.name = m.name;
-        else if (net.players.length < 4 && !locked()) net.players.push({ id, name: m.name, k: count(0) > count(1) ? 1 : 0 });
+        else if (net.players.length < DFPlaetze.MAX) {
+          // Neue sind gleich an der Reihe, aber nicht vor allen anderen. Läuft gerade etwas, schauen sie so lange zu.
+          net.players.push({ id, name: m.name, k: count(0) > count(1) ? 1 : 0, z: Math.min(...net.players.map((q) => q.z || 0)) });
+          if (net.players.length > net.N) zahl(net.players.length);
+        }
         else if (m.m == "hi") say({ m: "full", to: id });
         if (m.m == "hi" || back) lobbySend();
       }
@@ -2436,7 +2440,7 @@
     } else if (m.m == "full") {
       if (m.to == myId && !net.players.some((p) => p.id == myId)) {
         leave();
-        netErr("Diese Runde ist schon voll oder läuft bereits.");
+        netErr(`Diese Lobby ist voll, mehr als ${DFPlaetze.MAX} passen nicht hinein.`);
       }
     } else if (m.m == "lobby") {
       if (m.players.some((p) => p.id == myId)) {
@@ -2444,11 +2448,12 @@
         net.players = m.players;
         if (!locked()) Object.assign(S, m.S);
         if (m.g) net.g = m.g;
+        if (m.N) net.N = m.N;
         cards();
       } else if (net.in && !locked() && (id < myId || net.players.some((p) => p.id == id))) say({ m: "hi", name: myName() }); // zwei Lobbys unter einem Link, oder ich war zu lange weg
     } else if (m.m == "team") {
       const p = net.players.find((q) => q.id == id);
-      if (amHost() && p && !locked() && count(1 - p.k) < 2) {
+      if (amHost() && p && !locked() && count(1 - p.k) < platz()) {
         p.k = 1 - p.k;
         lobbySend();
       }
@@ -2507,8 +2512,15 @@
     aimT = Date.now();
     say(m, true);
   }
-  const count = (k) => net.players.filter((p) => p.k == k).length;
-  const lobbySend = () => (say({ m: "lobby", players: net.players, S: { num: S.num, lvl: S.lvl }, g: net.g }), lobby());
+  const count = (k) => net.players.filter((p) => p.k == k).length,
+    platz = () => Math.max(2, Math.ceil(net.players.length / 2)); // so viele dürfen in ein Team
+  const lobbySend = () => (say({ m: "lobby", players: net.players, S: { num: S.num, lvl: S.lvl }, g: net.g, N: net.N }), lobby());
+  // Spielerzahl setzen. Ab fünf passt Deckelflug nicht mehr für alle, dann schlägt die Lobby die Große Runde vor
+  function zahl(n) {
+    const v = net.N;
+    net.N = clamp(n, 2, DFPlaetze.MAX);
+    if (v <= 4 && net.N > 4 && !locked() && net.g == DFGames.list[0].id) net.g = "runde";
+  }
   const rejoin = () => {
     if (R) R.nap();
     net.players.forEach((p) => net.last[p.id] && (net.last[p.id] = Date.now()));
@@ -2520,7 +2532,9 @@
     const nap = Date.now() - net.tb > 9000;
     if (nap) rejoin();
     net.tb = Date.now();
-    if (!nap) say({ m: net.in ? "ping" : "hi", name: myName(), sq: net.run ? seqn : undefined }, net.in);
+    // In großen Runden nur jeder zweite Herzschlag: Jeder Ping geht an alle, der Verkehr wächst sonst mit dem Quadrat
+    net.bt = !net.bt;
+    if (!nap && (!net.in || net.players.length < 7 || net.bt)) say({ m: net.in ? "ping" : "hi", name: myName(), sq: net.run ? seqn : undefined }, net.in);
     const h = host(),
       on = net.players.map((p) => live(p.id)).join();
     if (on != net.on) {
@@ -2557,7 +2571,7 @@
     try {
       const c = await DFNet.open(at, myId, { msg: got, state: (on) => (($("onoff").hidden = on), on && net && rejoin()) });
       keep = JSON.stringify(S);
-      net = { c, players: at ? [] : [{ id: myId, name: myName(), k: 0 }], last: {}, q: [], run: false, in: !at, seats: [], g: DFGames.list[0].id, t: Date.now(), tb: Date.now() };
+      net = { c, players: at ? [] : [{ id: myId, name: myName(), k: 0 }], last: {}, q: [], run: false, in: !at, seats: [], g: DFGames.list[0].id, N: 4, t: Date.now(), tb: Date.now() };
       history.replaceState(null, "", c.link);
       history.pushState({ df: 1 }, "", c.link); // „Zurück“ landet erst in der Lobby, siehe popstate
       net.timer = setInterval(beat, 3000);
@@ -2619,11 +2633,12 @@
     applying = a;
   };
   /* Die anderen Spiele: starten, zeigen, beenden. Der Ablauf selbst steht in spiele.js. */
-  const EIN = { $, get T() { return T; }, get bar() { return bar; }, me: myId, live, say, toast: tell, menu: () => !$("setup").hidden, // prettier-ignore
+  const EIN = { $, get T() { return T; }, get bar() { return bar; }, me: myId, live, host, say, toast: tell, menu: () => !$("setup").hidden, // prettier-ignore
     end: (res) => {
       const b = $("grows");
       $("gh").textContent = res.title;
       $("gp").textContent = res.text || "";
+      b.className = (res.rows || []).length > 6 ? "eng" : "";
       b.replaceChildren(
         ...(res.rows || []).map((q) => {
           const tr = document.createElement("tr"),
@@ -2671,6 +2686,8 @@
     net.g = gid;
     net.players.forEach((p) => p.id != myId && net.last[p.id] > 1 && (net.last[p.id] = Date.now()));
     bar.matte(false);
+    if (def.tisch) bar.tisch(false, DFPlaetze.tisch(pl.length).R);
+    document.body.classList.toggle("rundtisch", !!def.tisch);
     men.forEach((m) => (m.st.mood = "idle"));
     $("setup").hidden = $("gui").hidden = $("ghud").hidden = false;
     $("setup").hidden = $("gend").hidden = true;
@@ -2685,6 +2702,8 @@
     R.end();
     R = null;
     bar.matte(true);
+    bar.tisch(true);
+    document.body.classList.remove("rundtisch");
     bots.forEach((q) => q.forEach((b) => (b.visible = true)));
     men.forEach((m) => (m.st.mood = "idle"));
     $("ghud").hidden = $("gui").hidden = $("gend").hidden = true;
@@ -2750,7 +2769,9 @@
           b.className = "card";
           b.innerHTML = `<svg viewBox="0 0 48 48" fill="none" aria-hidden="true">${d.icon}</svg>`;
           n.textContent = d.name;
-          b.append(n);
+          const m = document.createElement("small");
+          m.textContent = "bis " + (d.max || 4);
+          b.append(n, m);
           b.onclick = () => {
             if (!amHost() || locked()) return;
             net.g = d.id;
@@ -2793,15 +2814,18 @@
       D = DFGames.get(net.g) || DFGames.list[0],
       deckel = !D.create,
       teams = deckel || D.teams,
+      max = D.max || 4,
       ok = !deckel || (count(0) && count(1));
     cards();
     $("onhead").textContent = "Lobby";
-    $("onteams").classList.toggle("solo", !teams);
+    $("onteams").hidden = !teams;
+    $("onleute").hidden = teams;
+    plaetze(D, h);
     $("onkurz").textContent = D.kurz;
     for (const k of [0, 1]) {
       const e = $("on" + k);
       e.replaceChildren(
-        ...[0, 1].map((i) => {
+        ...Array.from({ length: Math.max(2, count(k) + (count(k) < platz() ? 1 : 0)) }, (_, i) => {
           const p = net.players.filter((q) => q.k == k)[i],
             b = document.createElement(p ? "div" : "button");
           b.className = "seat" + (p ? (live(p.id) ? "" : " off") : " free");
@@ -2831,14 +2855,58 @@
         ? "Schick den Link an deine Freunde. Zum Ausprobieren geht es auch allein, dann spielt der Computer mit."
         : D.teams && !(count(0) && count(1))
           ? "Ein Team ist leer, dort spielt der Computer."
-          : n + " Spieler sind dabei."
+          : D.tisch && net.N > n
+            ? `${n} von ${net.N} sind da. Die freien Plätze spielt der Computer.`
+            : n + " Spieler sind dabei."
       : n < 2 ? "Schick den Link an deine Freunde. Los geht es ab zwei Spielern." : !ok ? "In jedem Team muss jemand sitzen." : `${Math.max(count(0), count(1))} gegen ${Math.min(count(0), count(1))}, ${S.num} ${S.num == 1 ? "Flasche" : "Flaschen"}, ${["Locker", "Schwer", "Profi"][S.lvl]}`;
+    if (n > max) $("oninfo").textContent = `Hier spielen ${max} gleichzeitig. ${n - max == 1 ? "Einer schaut" : n - max + " schauen"} zu, nach jeder Partie wird durchgewechselt.`;
     $("onset").hidden = h != myId || auf || !deckel;
     $("onend").hidden = h != myId || !auf;
     $("onstart").disabled = !auf && (h != myId || !ok || !men.length);
     $("onstart").textContent = auf ? "Weiterspielen" : !men.length ? "Bar wird geladen …" : h == myId ? "Spiel starten" : "Warte auf den Gastgeber";
     if (R && R.over) endBtn();
   }
+  // Spielerzahl, Tischbild und (ohne Teams) die Leute mit ihren Farben
+  let plk = "";
+  function plaetze(D, h) {
+    const N = net.N,
+      ich = h == myId && !locked(),
+      k = JSON.stringify([N, D.id, h, ich, net.players.map((p) => [p.id, p.name, live(p.id)])]);
+    if (k == plk) return;
+    plk = k;
+    $("onn-").disabled = !ich || N <= Math.max(2, D.tisch ? 2 : net.players.length);
+    $("onn+").disabled = !ich || N >= DFPlaetze.MAX;
+    $("onzahl").textContent = N;
+    $("onzahl").nextSibling.textContent = " Spieler";
+    const r = 21,
+      kopf = D.tisch ? N : Math.min(D.max || 4, N);
+    $("ontisch").innerHTML =
+      `<circle cx="32" cy="32" r="${r - 5}" fill="#1d4a3d" stroke="#8a5a35" stroke-width="4"/>` +
+      Array.from({ length: kopf }, (_, i) => {
+        const w = (i / kopf) * Math.PI * 2,
+          da = net.players[i];
+        return `<circle cx="${(32 + Math.sin(w) * 26).toFixed(1)}" cy="${(32 + Math.cos(w) * 26).toFixed(1)}" r="${kopf > 10 ? 3.6 : 4.8}" fill="${da ? DFPlaetze.COL[i] : "none"}" stroke="${da ? "#fbf3e4" : "#ffffff80"}" stroke-width="1.2"/>`;
+      }).join("");
+    $("onleute").replaceChildren(
+      ...net.players.map((p, i) => {
+        const e = document.createElement("div");
+        e.className = "leut" + (live(p.id) ? "" : " off");
+        e.style.setProperty("--t", DFPlaetze.COL[i]);
+        e.textContent = p.name;
+        const s = document.createElement("small");
+        s.textContent = [p.id == myId && "du", p.id == h && "Gastgeber", !live(p.id) && "offline"].filter(Boolean).join(", ");
+        if (s.textContent) e.append(s);
+        return e;
+      }),
+    );
+  }
+  for (const [n, d] of [["onn-", -1], ["onn+", 1]])
+    $(n).onclick = () => {
+      if (!amHost() || locked()) return;
+      zahl(net.N + d);
+      snd.tick(1);
+      lobbySend();
+    };
   $("onb").onclick = () => {
     lobby();
     page("pgnet");
@@ -2877,15 +2945,25 @@
     if (!amHost() || !men.length) return;
     const D = DFGames.get(net.g);
     if (D.create) {
-      const pl = net.players.slice(0, D.max).map(({ id, name, k }) => ({ id, name, k })),
+      const da = net.players.filter((p) => live(p.id)), // wer offline ist, bekommt keinen Platz, solange andere warten
+        wer = DFPlaetze.wahl(da.length > 1 ? da : net.players, D.tisch ? net.N : D.max),
+        l = wer.map(({ id, name, k }) => ({ id, name, k })),
+        pl = D.tisch ? DFPlaetze.auffuellen(l, net.N) : l,
         r = DFNet.id();
+      wer.forEach((p) => (p.z = (p.z || 0) + 1));
       say({ m: "start", g: D.id, pl, r });
+      lobbySend();
       return spielAuf(D.id, pl, r);
     }
     if (!count(0) || !count(1)) return;
     spielZu();
-    const a = net.players.filter((p) => p.k == 0),
-      b = net.players.filter((p) => p.k == 1);
+    const wer = DFPlaetze.wahl(net.players, 4, 2),
+      a = wer.filter((p) => p.k == 0),
+      b = wer.filter((p) => p.k == 1);
+    if (net.players.length > 4) {
+      wer.forEach((p) => (p.z = (p.z || 0) + 1));
+      lobbySend();
+    }
     S.mode = a.length > 1 && b.length > 1 ? 2 : a.length > 1 ? 3 : b.length > 1 ? 4 : 1;
     net.seats = [a[0], b[0], a[1] || a[0], b[1] || b[0]].map((p) => p.id);
     S.names = [a[0], b[0], a[1] || a[0], b[1] || b[0]].map((p) => p.name);
@@ -2900,6 +2978,7 @@
   DFGames.list.unshift({
     id: "deckel",
     name: "Deckelflug",
+    max: 4,
     kurz: "Kronkorken über den Tisch schnippen, die anderen rauskicken, zuerst leer sein. Zwei Teams.",
     icon: '<circle cx="24" cy="25" r="17" stroke="#8f1d2e" stroke-width="6" stroke-dasharray="3.2 2.14"/><circle cx="24" cy="25" r="16" fill="#c92f45"/><path d="m24 15 2.9 6.1 6.6.9-4.8 4.7 1.2 6.7-5.9-3.2-5.9 3.2 1.2-6.7-4.8-4.7 6.6-.9z" fill="#fbf3e4"/>',
   });
