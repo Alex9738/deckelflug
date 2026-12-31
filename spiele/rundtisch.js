@@ -79,18 +79,19 @@ window.DFRundtisch = (() => {
       zu = (x, z, k = 1) => [Math.atan2(x - x0, z - z0), Math.min(0.97, (Math.hypot(x - x0, z - z0) * k) / o.weit)],
       // Auf den Platz unter der Krone zielen viele zugleich, da räumt einer den anderen ab
       mal = (j) => (o.mal(j) > 1 ? (o.mal(j) * g.krone) / (1 + 0.12 * (m - 2)) : 1),
-      flaschen = da.flatMap((_, j) => [0, 1].map((f) => ({ ...P.flasche(j, f), j })));
-    // Wie weit kommt er auf diesem Strahl, bis eine Flasche im Weg steht? Die Flaschen am Ziel selbst fangen ihn höchstens dort auf
-    const bis = (ex, ez, d, j) => {
+      flaschen = da.flatMap((_, j) => [0, 1].map((f) => P.flasche(j, f)));
+    // Wie weit kommt er auf diesem Strahl, bis er an einer Flasche hängt?
+    const bis = (ex, ez) => {
       let r = 1e9;
       for (const b of flaschen) {
         const v = (b.x - x0) * ex + (b.z - z0) * ez;
-        if (v > 0 && v < r && Math.abs((b.x - x0) * ez - (b.z - z0) * ex) < RB + R - 0.4 && !(b.j == j && v > d - 16)) r = v;
+        if (v > 0 && v < r && Math.abs((b.x - x0) * ez - (b.z - z0) * ex) < RB + R) r = v - Math.sqrt((RB + R) ** 2 - ((b.x - x0) * ez - (b.z - z0) * ex) ** 2);
       }
-      return r - RB - R;
+      return r;
     };
     // 1. Je Nachbar der beste Zielpunkt. Zählt, was der eigene Fehler im Mittel übrig lässt. Alle Plätze sind gleich gebaut, darum reicht einmal rechnen
-    const ziele = [];
+    const ziele = [],
+      bunt = 0.02 + 0.4 * Math.max(0, Math.min(1, (m - 6) / 8)); // am vollen Tisch etwas Abwechslung, sonst ärgert jeder nur seinen Nachbarn
     for (let q = 1; q < m; q++) {
       const j = (sitz + q) % m,
         k = [m, q, bot.winkel, bot.kraft, bot.stil].join();
@@ -107,15 +108,16 @@ window.DFRundtisch = (() => {
             const r = a * bot.winkel,
               fx = ex - ez * r,
               fz = ez + ex * r,
-              ende = bis(fx, fz, d, j);
+              ende = bis(fx, fz);
             for (const [b, v] of NETZ) {
               const l = Math.min(ende, d * (1 + b * bot.kraft));
               n += u * v * lohn(P.wert(x0 + fx * l, z0 + fz * l, j));
               s += u * v;
             }
           }
-          // Quer über die Mitte fliegen alle durcheinander
-          n *= 1 - 0.35 * Math.min(1, (m - 2) / 6) * Math.max(0, 1 - Math.abs(x0 * ez - z0 * ex) / (P.TR * 0.5));
+          // Weit über den vollen Tisch stößt jeder dritte Korken unterwegs mit einem anderen zusammen (gemessen)
+          n *= 1 - 0.35 * Math.min(1, (m - 2) / 6) * Math.max(0, 1 - Math.abs(x0 * ez - z0 * ex) / (P.TR * 0.5)); // genau in der Mitte ist es am engsten
+          n *= 1 - 0.38 * Math.min(1, (m - 2) / 10) * Math.min(1, Math.max(0, (d / o.weit - 0.3) / 0.45));
           if (d < o.weit * 0.97 && n / s > best.n) best = { n: n / s, t, soll: lohn(P.wert(c.x, c.z, j)) };
         }
         merk[k] = best;
@@ -124,7 +126,7 @@ window.DFRundtisch = (() => {
       const e = merk[k];
       if (e.n <= 0) continue;
       const c = P.ort(j, 0, e.t);
-      ziele.push({ n: e.n * mal(da[j]) + 0.02 * o.zufall(), soll: e.soll * mal(da[j]), w: zu(c.x, c.z), art: +(o.zufall() < g.flach), k: [m, q, e.t].join() });
+      ziele.push({ n: e.n * mal(da[j]) + bunt * o.zufall(), soll: e.soll * mal(da[j]), w: zu(c.x, c.z), art: +(o.zufall() < g.flach), k: [m, q, e.t].join() });
     }
     ziele.sort((a, b) => b.n - a.n);
     // Punkte, wie sie gerade liegen: meine zählen, fremde stören mich, je nachdem, wie gern ich wegschieße
@@ -145,6 +147,7 @@ window.DFRundtisch = (() => {
     let best = ziele[0] || { w: zu(0, 0), art: 0, n: 0 };
     const raus = (z) => [z.w[0], z.w[1], z.art],
       reihe = [...ziele.slice(0, Math.max(1, bot.prueft - stoss.length)), ...stoss].slice(0, bot.prueft),
+      mehr = ziele.filter((z) => !reihe.includes(z)),
       fertig = [];
     yield raus(best);
     // 3. Die besten im Kopf durchspielen, mit denselben Formeln wie der echte Flug
@@ -175,6 +178,7 @@ window.DFRundtisch = (() => {
       fertig.push({ ...z, n });
       if (!z.stoss && !z.zwei && d < z.soll - 0.9 && reihe.length < bot.prueft + 3) reihe.push({ ...z, art: 1 - z.art, zwei: true }); // steht etwas im Weg? Andere Wurfart
       best = fertig.reduce((a, b) => (b.n > a.n ? b : a));
+      if (q == reihe.length - 1 && best.n < 0.4 && mehr.length && q < bot.prueft + 4) reihe.push(mehr.shift()); // nichts davon geht: weitersuchen
     }
     yield raus(DFBots.waehle(bot, fertig, o.zufall) || best);
   }
