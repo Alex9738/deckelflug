@@ -1047,6 +1047,37 @@
       #gui button {
         pointer-events: auto;
       }
+      .gbar {
+        position: absolute;
+        left: calc(12px + var(--sl));
+        right: calc(12px + var(--sr));
+        bottom: calc(66px + var(--sb));
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+      }
+      .gbtn {
+        flex: 0 1 118px;
+        min-height: 62px;
+        padding: 6px 4px;
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        gap: 3px;
+        font-size: 14px;
+      }
+      .gbtn svg {
+        width: 25px;
+        height: 25px;
+      }
+      .gbtn:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .gbtn.weg {
+        opacity: 0.28;
+        text-decoration: line-through;
+      }
       body:has(#setup:not([hidden])) :is(#gtip, #gui),
       body:has(#gend:not([hidden])) #gtip {
         display: none;
@@ -1263,6 +1294,7 @@
     <script src="net.js"></script>
     <script src="spiele.js"></script>
     <script src="spiele/curling.js"></script>
+    <script src="spiele/turm.js"></script>
     <script src="game.js"></script>
     <script>
       (function check() {
@@ -1281,7 +1313,7 @@
           if (window.THREE && window.makePerson && window.makeBar) {
             if (!window.DFNet) await add("net.js");
             if (!window.DFGames) await add("spiele.js");
-            for (const n of ["curling"]) if (!DFGames.get(n)) await add("spiele/" + n + ".js");
+            for (const n of ["curling", "turm"]) if (!DFGames.get(n)) await add("spiele/" + n + ".js");
             await add("game.js");
           }
           check();

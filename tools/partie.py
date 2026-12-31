@@ -16,7 +16,20 @@ def curling(t,i):
         m=p.mouse;m.move(120,500);m.down()
         for k in range(6):m.move(120+(k%2)*160,500)
         t.tick(.2);m.up()
-SPIELER={'curling':curling}
+def turm(t,i):
+    p=t.P[i];g=json.loads(t.js(i,"JSON.stringify([R.g.state(),R.api.ich])"));s,ich=g
+    if s['ph'] not in('zug','legen'):return
+    if s['c']!=ich:
+        b=p.locator('.gbtn:not([disabled])')
+        if random.random()<.12 and b.count():b.nth(random.randrange(b.count())).click(timeout=1000)
+        return
+    if s['ph']=='legen':p.mouse.click(195,300);return
+    # Mittleren Stein einer vollen Lage nehmen; der liegt auf dem Bildschirm am Turm entlang
+    x,y=195+random.randint(-45,45),random.randint(330,600);m=p.mouse;m.move(x,y);m.down()
+    for k in range(36):
+        m.move(x+(k+1)*(4 if x>195 else -4),y+(k+1)*1.5);t.tick(.09)
+    m.up()
+SPIELER={'curling':curling,'turm':turm}
 def gleich(t,was):
     # Alle müssen denselben Stand haben, sobald Ruhe ist
     import re
