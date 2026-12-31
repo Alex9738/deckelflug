@@ -469,8 +469,10 @@ function makeBar(T, W) {
   const tb = flush("matt", mat("#fff", { vertexColors: true, roughness: 0.5, envMapIntensity: 0.4 }));
   tb.castShadow = tb.receiveShadow = true;
   // Hocker am Tisch: eigene Netze, damit sie mit dem Tisch verschwinden können
-  stool(0, 160, -64);
-  stool(0, -160, -64);
+  stool(-33, 160, -64);
+  stool(33, 160, -64);
+  stool(-33, -160, -64);
+  stool(33, -160, -64);
   const hk = [flush("matt", tb.material), flush("metal", metal, (P, N, i) => Array(3).fill(P[i + 1] < -60 ? 0.35 : 0.8))];
   hk[0].castShadow = hk[0].receiveShadow = true;
   // Große Runde bringt ihren eigenen Tisch mit; r = Radius, den die Lampe ausleuchten soll
