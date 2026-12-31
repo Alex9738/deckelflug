@@ -284,10 +284,10 @@ def sitzen(h):
         D.append(R_);p[i]=h[i] if o<0 else p[o]+D[o]@(h[i]-h[o]);t.append(p[i]-R_@h[i])
     return np.array(D),np.array(t)
 def einheit(a):return a/np.maximum(np.linalg.norm(a,axis=-1,keepdims=True),1e-12)
-def falten(Y,T,F,g,hemd,h,haut,n=5,schritte=700,weite=1.055):
+def falten(Y,T,F,g,hemd,h,haut,n=5,schritte=700,weite=1.055,lage=None,weg=.022):
     """gibt neue Punkte, Normalentextur (n,n,3 in -1…1), Maske und Schatten der Falten zurück"""
-    D,t=sitzen(h);RM=np.einsum('vb,bij->vij',g,D);tv=g@t;pose=lambda X:np.einsum('vij,vj->vi',RM,X)+tv
-    K=F[hemd[F[:,0,1]]];FI=K[:,:,0];L=pose(Y);NL=einheit(np.einsum('vij,vj->vi',RM,normalen(Y,F[:,:,0])));NY=normalen(Y,F[:,:,0])
+    D,t=sitzen(h);D,t=(lage[:2] if lage else (D,t));RM=np.einsum('vb,bij->vij',g,D);tv=g@t;pose=lambda X:np.einsum('vij,vj->vi',RM,X)+tv
+    K=F[hemd[F[:,0,1]]];FI=K[:,:,0];L=lage[2] if lage else pose(Y);NL=normalen(L,F[:,:,0]) if lage else einheit(np.einsum('vij,vj->vi',RM,normalen(Y,F[:,:,0])));NY=normalen(Y,F[:,:,0])
     # Jedes Dreieck in n x n Teile
     bi=[(i,j,n-i-j) for i in range(n+1) for j in range(n+1-i)];nr={b:k for k,b in enumerate(bi)};B=np.array(bi);sub=[]
     for i,j,k in bi:
@@ -315,7 +315,7 @@ def falten(Y,T,F,g,hemd,h,haut,n=5,schritte=700,weite=1.055):
         alt=x.copy();x=x+v*.965+np.array([0,-9.81*(1/90)**2*.35,0])*fr[:,None]
         for _ in range(4):
             d=x[A[:,1]]-x[A[:,0]];l=np.sqrt((d*d).sum(1))+1e-12;c=(k*.5*(1-l0/l))[:,None]*d;x=x+1.6*np.column_stack([np.bincount(A[:,0],c[:,j],m)-np.bincount(A[:,1],c[:,j],m) for j in range(3)])/grad[:,None]
-        q=x-a0;z=(q*nn).sum(1);ta=q-z[:,None]*nn;z=np.clip(z,-tiefer*fr,.022*fr);tl=np.sqrt((ta*ta).sum(1))+1e-12;ta*=np.minimum(1,.022*fr/tl)[:,None];x=a0+ta+z[:,None]*nn;v=(x-alt)*(.5 if s_>schritte*.8 else 1)
+        q=x-a0;z=(q*nn).sum(1);ta=q-z[:,None]*nn;z=np.clip(z,-tiefer*fr,weg*fr);tl=np.sqrt((ta*ta).sum(1))+1e-12;ta*=np.minimum(1,weg*fr/tl)[:,None];x=a0+ta+z[:,None]*nn;v=(x-alt)*(.5 if s_>schritte*.8 else 1)
     # weich gemittelte Verschiebung in die Form
     d=x-a0;glatt=d
     for _ in range(n*2):glatt=.5*glatt+.5*mit(glatt)
