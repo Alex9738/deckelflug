@@ -983,23 +983,24 @@ th.length > 1
     const bx = $("akt").getBoundingClientRect(),
       quer = bx.left > innerWidth * 0.4,
       frei1 = quer || $("akt").hidden ? 0.8 : clamp((bx.top - 70) / h, 0.3, 0.8), // freier Anteil über dem Fenster
-      s = net && net.run ? sgn((meine()[0] ?? 0)) : S.mode == 0 ? 1 : 1,
+      s = net && net.run ? sgn(meine()[0] ?? 0) : 1, // online sieht jeder von seiner Seite
+      ox = quer && !$("akt").hidden ? 0.5 - bx.left / 2 / innerWidth : 0,
       mitte1 = 0.5 - (quer ? 0.5 : (70 + (frei1 * h) / 2) / h);
     if (G.akt == "karten") {
       P.set(s * 40, 132, s * 122);
       L.set(0, 0, s * -22);
-      return [mitte1, 52, 2.4];
+      return [mitte1, 52, 2.4, ox];
     }
     if (G.akt == "verteilen" && teilK >= 0) {
       const q = sgn(teilK);
       P.set(0, 56, q * -6);
       L.set(0, 12, q * W.GZ);
-      return [mitte1, 46, 3];
+      return [mitte1, 46, 3, ox];
     }
     const d = 205 / Math.min(frei1 * 0.95, (innerWidth / h) * 2.4);
     P.set(0, d * 0.93, s * d * 0.36);
     L.set(0, 0, s * 4);
-    return [mitte1, 52, 3];
+    return [mitte1, 52, 3, ox];
   }
 
   /* Physik: gleiten, prallen, hüpfen, vom Tisch fallen */
@@ -1553,7 +1554,7 @@ th.length > 1
       o = tall > 1.1 ? 0.27 : 0;
       rate = 1.6;
     } else if (G && G.akt != "ziel" && G.akt != "trinken" && G.akt != "ende") {
-      [o, zoom, rate] = aktCam(tall, h);
+      [o, zoom, rate, ox] = aktCam(tall, h);
     } else if (!$("note").hidden || (G && G.akt == "trinken")) {
       // Wer etwas tut, kommt ganz ins Bild, und zwar in den freien Teil über dem Fenster
       const l = [0, 1].filter((k) => men[k] && men[k].st.mood != "idle").sort((a, b) => (men[a].st.mood == "sad") - (men[b].st.mood == "sad")),
@@ -1624,7 +1625,7 @@ th.length > 1
         P.set(lerp(shot.x, x, 0.62) - cx * w - cz * 15 * f, lerp(44, 34, n) - 12 * f, lerp(shot.z, z, lerp(0.7, 0.82, n)) - cz * w + cx * 15 * f);
         L.set(x * 0.85, n * 5 + Math.max(0, q.y) * 0.5, z - s * (12 - 6 * f));
         zoom = 51 - n * 4;
-        rate = 5.5;
+        rate = 5.5 * ease(clamp((t - shot.t) / 0.45, 0.06, 1)); // weich anfahren
       }
     }
     camGo(dt, o, ox, rate, zoom);
