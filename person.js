@@ -1,7 +1,8 @@
 /* Person: baut einen Menschen aus p0.json / p1.json und bewegt ihn über Gelenke. Einheiten der Szene: 1 = 6 mm.
    Formen und Bilder werden je Datei nur einmal angelegt, viele Gäste teilen sie sich. o macht aus derselben Datei jemand anderen:
      stufe  2 alles, 1 ohne Kleinstrelief, 0 schlicht (auch später mit .stufe(n), Vorgabe für alle: makePerson.stufe)
-     farbe  Hemd in dieser Farbe (Stoff und Falten bleiben)   haut, haar  Farbton   bart 0…1   gross  Körpergröße   einfach  weniger Netze für die Ferne */
+     farbe  Hemd in dieser Farbe (Stoff und Falten bleiben)   haut, haar  Farbton   bart 0…1   gross  Körpergröße   einfach  weniger Netze für die Ferne
+     sparsam  true: für Runden mit vielen: auf Handys auch die Haut der Gäste halb so groß, Zähne nur bei offenem Mund   schatten  false: wirft keinen Schatten (später mit .schatten(an)) */
 function makePerson(T, d, k, tex, o = {}) {
   // Neue Gäste (leute/*.bin) teilen sich Zähne, Wimpern und Schuhe mit p0 und bringen ihre Form schon ausgepackt mit
   const S = (1000 / 6) * (o.gross || 1),
@@ -43,6 +44,8 @@ function makePerson(T, d, k, tex, o = {}) {
     uAt = { value: 0 }, // Atem 0…1
     uLa = { value: new T.Vector3(0, 0.6, 0.8) }, // Richtung der Lampe, die sich in den Augen spiegelt
     stoffe = [],
+    werfer = [],
+    mund = [],
     weich = [];
   let stufe = o.stufe ?? (o.einfach ? 0 : (makePerson.stufe ?? (typeof matchMedia == "function" && matchMedia("(pointer: coarse)").matches ? 1 : 2)));
   // Brust hebt sich beim Atmen: Hemd und Haut darunter gleich
@@ -55,10 +58,14 @@ function makePerson(T, d, k, tex, o = {}) {
         .replace("#include <begin_vertex>", "#include <begin_vertex>\n{ float ay = (position.y - uBr.x) / .13; transformed += normal * uAt * .007 * exp(-ay * ay) * smoothstep(-.02, .09, position.z - uBr.y) * smoothstep(.22, .1, abs(position.x)); }");
     };
   let eyes = null;
+  const HANDY = navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 1000; // wie klein in bar.js
   const bild = (n, srgb) => {
     const e = d.tex[n] ? d : d.basis;
     e.bilder = e.bilder || {};
-    const q = e.bilder[n + srgb] || (e.bilder[n + srgb] = tex(e.tex[n], srgb, e.basis && !/^haut/.test(n)));
+    // Handys: alles mit halber Kantenlänge, die Haut der Gäste nur auf Wunsch (Nahsicht im klassischen Spiel). Beide Größen getrennt gemerkt
+    const halb = !HANDY || !e.basis || !!o.sparsam || !/^haut/.test(n),
+      w = n + srgb + halb,
+      q = e.bilder[w] || (e.bilder[w] = tex(e.tex[n], srgb, halb));
     q.fest = true;
     return q;
   };
@@ -349,7 +356,8 @@ function makePerson(T, d, k, tex, o = {}) {
     }
     const me = new T.SkinnedMesh(G, mat);
     me.frustumCulled = false;
-    me.castShadow = !soft;
+    if (!soft && !/teeth|tongue/.test(m.kind)) werfer.push(me);
+    me.castShadow = werfer.includes(me) && o.schatten !== false;
     me.receiveShadow = !soft && m.ku != 2;
     me.renderOrder = soft ? (m.kind == "eyes" ? 2 : 3) : 0;
     me.bind(skel, new T.Matrix4());
@@ -424,7 +432,7 @@ function makePerson(T, d, k, tex, o = {}) {
         sh.bind(skel, new T.Matrix4());
         sh.morphTargetInfluences = m.mo.map(() => 0);
         g.add(sh);
-        if (l % 2) weich.push([sh, 1]);
+        weich.push([sh, l % 2 ? 2 : 0]);
         faces.push(sh);
         heads.push(sh);
       }
@@ -433,6 +441,7 @@ function makePerson(T, d, k, tex, o = {}) {
       me.morphTargetInfluences = m.mo.map(() => 0);
       m.kind == "eyes" ? (eyes = me) : faces.push(me);
     }
+    if (/teeth|tongue/.test(m.kind)) mund.push(me);
     if (!/body|clothes/.test(m.kind)) heads.push(me);
     else {
       // Ich-Sicht: nur der rechte Arm bleibt sichtbar
@@ -751,7 +760,8 @@ function makePerson(T, d, k, tex, o = {}) {
       }
     });
   }
-  let fpv = null;
+  let fpv = null,
+    offen = true;
   // Eigenes Leben: Atem ohne festen Takt, winzige Kopfbewegungen, unruhiger Blick, Lider öffnen langsamer als sie schließen
   const n0 = Math.random() * 99,
     leb = { t: 0, lid: 0, x: 0, y: 0, z: 0 },
@@ -769,6 +779,9 @@ function makePerson(T, d, k, tex, o = {}) {
       return dt;
     };
   const R = {
+    schatten(an) {
+      werfer.forEach((q) => (q.castShadow = an));
+    },
     stufe(n) {
       if (n == null || n === stufe) return stufe;
       stufe = n;
@@ -780,6 +793,7 @@ function makePerson(T, d, k, tex, o = {}) {
       if (on === fpv) return;
       fpv = on;
       heads.forEach((h) => (h.visible = !on));
+      if (!on) mund.forEach((h) => (h.visible = offen));
       if (!on) weich.forEach(([q, a]) => (q.visible = stufe >= a));
       parts.forEach((q) => {
         q.G.setIndex(on ? q.arm : q.full);
@@ -853,6 +867,12 @@ function makePerson(T, d, k, tex, o = {}) {
       leb.lid = Math.max(a[3] || 0, leb.lid * Math.exp(-Math.min(0.1, Math.max(0, t - (leb.lt || 0))) * 17));
       leb.lt = t;
       uK.value = Math.max(0, Math.min(1, leb.lid));
+      // Sparsam: hinter geschlossenen Lippen kosten Zähne und Zunge nur Dreiecke. Von Nahem sieht man sie durch den Lippenspalt
+      const auf = !o.sparsam || a[1] > 0.04 || a[0] > 0.3 || a[7] > 0.2;
+      if (auf !== offen) {
+        offen = auf;
+        if (!fpv) mund.forEach((h) => (h.visible = auf));
+      }
       const w = [0.05 * Math.max(0, welle(0.29, 0.67)), 0, 0, 0, 0.09 * Math.max(0, welle(0.37, 0.83))];
       faces.forEach((m) => {
         for (let i = 0; i < m.morphTargetInfluences.length; i++) m.morphTargetInfluences[i] = i == 3 ? leb.lid : (a[i] || 0) + (w[i] || 0);
