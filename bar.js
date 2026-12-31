@@ -77,7 +77,7 @@ function makeBar(T, W) {
   sn.background = lin("#0d0807");
   sn.fog = new T.Fog(lin("#120b08"), 330, 1100);
   // Licht
-  const sun = new T.SpotLight("#fff0dc", 1.32, 900, 0.56, 0.85, 0);
+  const sun = new T.SpotLight("#fff0dc", 1.5, 900, 0.56, 0.85, 0);
   sun.position.set(-70, 330, 40);
   sun.target.position.set(0, 0, 0);
   sun.castShadow = true;
@@ -88,10 +88,10 @@ function makeBar(T, W) {
   sun.shadow.normalBias = 0.5;
   sun.shadow.radius = 3.2;
   sn.add(sun, sun.target);
-  const hemi = new T.HemisphereLight("#f4ede4", "#4d4137", 0.36),
+  const hemi = new T.HemisphereLight("#f4ede4", "#4d4137", 0.1),
     rim = [
-      ["#c2d0ec", 0.34, -150, 38, -120],
-      ["#ffd3a8", 0.34, 170, 34, 60],
+      ["#c2d0ec", 0.26, -150, 38, -120],
+      ["#ffd3a8", 0.26, 170, 34, 60],
     ].map(([c, i, x, y, z]) => {
       const l = new T.DirectionalLight(c, i);
       l.position.set(x, y, z);
@@ -217,7 +217,8 @@ function makeBar(T, W) {
     q.needsUpdate = true;
     return q;
   })();
-  const holzBild = texImg("raum/tisch.webp", true, true);
+  const klein = navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 1000; // Handys bekommen die halbe Kantenlänge
+  const holzBild = texImg(`raum/tisch${klein ? "_k" : ""}.webp`, true);
   holzBild.wrapS = holzBild.wrapT = T.MirroredRepeatWrapping;
   holzBild.anisotropy = Math.min(8, aniso);
   // Verschmelzen: add() sammelt Teile je Gruppe, flush() macht daraus ein Netz
@@ -279,11 +280,11 @@ function makeBar(T, W) {
     bm = new T.Matrix4(),
     hell = (c, k) => lin(c).multiplyScalar(k).toArray(),
     uD = { value: 1e4 }, // darüber wird der Raum weggelassen: Balken und Decke, wenn die Kamera höher steht
-    uR = { value: new T.Color(1, 1, 1) }, // Helligkeit des Raums, für das Ereignis Licht aus
-    klein = navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 1000; // Handys bekommen die halbe Kantenlänge
+    uR = { value: new T.Color(1, 1, 1) }; // Helligkeit des Raums, für das Ereignis Licht aus
   /* Verdeckung am Boden unter Tisch und Hockern: gerechnet als sichtbarer Anteil der Decke, dazu der Schatten der Lampe und
      die dunklen Ränder um Beine und Füße. r = 0 eckiger Tisch, sonst Halbmesser der großen Runde. Den Raum selbst backt Blender leer. */
-  const AO = [128, 224],
+  const BZ = 62, // Tischbeine weit innen: Vorn sitzen vier Leute, ihre Knie reichen bis z = ±100
+    AO = [128, 224],
     aoD = new Uint8Array(AO[0] * AO[1] * 4),
     aoT = new T.DataTexture(aoD, ...AO, T.RGBAFormat),
     uAO = { value: aoT },
@@ -317,11 +318,11 @@ function makeBar(T, W) {
           k = 1 - 0.85 * (ecke(W.TX - x, W.TZ - z) + ecke(W.TX + x, W.TZ - z) + ecke(W.TX - x, W.TZ + z) + ecke(W.TX + x, W.TZ + z));
           k *= 1 - 0.42 * weich(Math.max(Math.abs(sx) - W.TX, Math.abs(sz) - W.TZ), 3);
           const bx = Math.max(0, Math.abs(Math.abs(x) - W.TX + 10) - 3.6),
-            bz = Math.max(0, Math.abs(Math.abs(z) - W.TZ + 11) - 3.6),
+            bz = Math.max(0, Math.abs(Math.abs(z) - BZ) - 3.6),
             b = Math.hypot(bx, bz),
             d = Math.hypot(Math.abs(x) - 33, Math.abs(z) - 160);
-          k *= (1 - 0.72 * Math.exp(-b / 4)) * (1 - 0.35 * Math.exp(-b / 15));
-          k *= (1 - 0.6 * scheibe(d, 20, 58)) * (1 - 0.75 * Math.exp(-Math.max(0, d - 17) / 5));
+          k *= (1 - 0.7 * Math.exp(-b / 6)) * (1 - 0.35 * Math.exp(-b / 20));
+          k *= (1 - 0.6 * scheibe(d, 20, 58)) * (1 - 0.75 * Math.exp(-Math.max(0, d - 17) / 8));
         }
         const rand = Math.min(1, 6 * (1 - Math.max(Math.abs(x) / m.x, Math.abs(z) / m.y)));
         aoD[(j * w + i) * 4] = 255 * (1 + (k - 1) * rand);
@@ -337,12 +338,12 @@ function makeBar(T, W) {
       diffuseColor.rgb *= mix(vec3(1.), pow(ma / vec3(.6, .47, .33), vec3(1.7)), .85) * (.8 + .4 * ab);
       diffuseColor.rgb *= 1. - .75 * (1. - smoothstep(.1, .22 + fw, min(cf, 1. - cf) * 21.)) * min(1., .35 / fw);
       // Spiegelung im Lack: Rundumbild auf die Wände des Raums bezogen, damit Lampen und Fenster an ihrem Platz bleiben
-      vec3 bl = normalize(vP - cameraPosition), nb = normalize(vec3((h1 - .5) * .022 + (cf - .5) * .035 + (lu - .45) * .05, 1., (h2 - .5) * .014));
+      vec3 bl = normalize(vP - uKam), nb = normalize(vec3((h1 - .5) * .022 + (cf - .5) * .035 + (lu - .45) * .05, 1., (h2 - .5) * .014));
       vec3 rf = reflect(bl, nb); rf.y = max(rf.y, .02);
       vec3 tt = (vec3(520., 392., 640.) * sign(rf) - vP) / rf; float tm = min(tt.x, min(tt.y, tt.z));
       vec3 zi = vP + rf * tm - vec3(0., 50., 0.); zi = normalize(zi);
       vec3 en = texture2DLodEXT(uEnv, vec2(atan(zi.z, zi.x) * .15915494 + .5, asin(clamp(zi.y, -1., 1.)) * .31830989 + .5), 1.5 * (1. - ab) + tm / 700.).rgb;
-      diffuseColor.rgb += pow(en, vec3(3.2)) * 12. * uR * (.05 + .85 * pow(1. - max(0., -dot(bl, nb)), 4.)) * smoothstep(.05, .5, lu) * (.6 + .9 * ab);
+      diffuseColor.rgb += pow(en, vec3(3.2)) * 12. * uR * (.045 + .7 * pow(1. - max(0., -dot(bl, nb)), 4.)) * smoothstep(.05, .5, lu) * (.6 + .9 * ab);
       vec2 aq = vP.xz / uAM * .5 + .5;
       if (aq == clamp(aq, 0., 1.)) diffuseColor.rgb *= texture2D(uAO, aq).r;
     }`;
@@ -457,7 +458,7 @@ function makeBar(T, W) {
       g = new T.Group();
     const fertig = await Promise.all([
       ...H.teile.map((t) => bild(`${u}_${t.name}${klein ? "_k" : ""}.webp`).then((q) => (on && on(1), q))),
-      bild(u + "_licht.png").catch(() => null),
+      bild(u + "_licht.webp").catch(() => null),
       holzBild.da,
     ]);
     H.teile.forEach((t, i) => {
@@ -475,10 +476,10 @@ function makeBar(T, W) {
       m.onBeforeCompile = (s) => {
         s.uniforms.uR = uR;
         s.uniforms.uD = uD;
-        if (boden) Object.assign(s.uniforms, { uW: { value: webe }, uH: { value: holzBild }, uEnv, uAO, uAM });
+        if (boden) Object.assign(s.uniforms, { uW: { value: webe }, uH: { value: holzBild }, uEnv, uAO, uAM, uKam: { value: cam.position } }); // cameraPosition füllt three.js bei diesem Material nicht
         s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = position;");
         s.fragmentShader = s.fragmentShader
-          .replace("#include <common>", "#include <common>\nuniform vec3 uR; uniform float uD; varying vec3 vP;" + (boden ? "uniform sampler2D uW, uH, uEnv, uAO; uniform vec2 uAM;" : ""))
+          .replace("#include <common>", "#include <common>\nuniform vec3 uR; uniform float uD; varying vec3 vP;" + (boden ? "uniform sampler2D uW, uH, uEnv, uAO; uniform vec2 uAM; uniform vec3 uKam;" : ""))
           .replace("#include <map_fragment>", `if (vP.y > uD) discard; diffuseColor.rgb = pow(texture2D(map, vUv).rgb, vec3(3.2)) * ${H.max.toFixed(2)} * uR;${boden ? bodenGL : ""}`);
       };
       m.customProgramCacheKey = () => "raum" + H.max + boden;
@@ -572,7 +573,7 @@ function makeBar(T, W) {
   const metal = mat("#fff", { vertexColors: true, metalness: 1, roughness: 0.3, envMapIntensity: 0.75 });
   // Tisch
   // Holz: ein Bild der ganzen Platte (tools/blender/tisch.py). Glanz und Relief folgen aus seiner Helligkeit
-  const wood = mat("#a99783", { map: holzBild, bumpMap: holzBild, bumpScale: 0.12, roughness: 0.4, envMapIntensity: 0.8, vertexColors: true });
+  const wood = mat("#948573", { map: holzBild, bumpMap: holzBild, bumpScale: 0.12, roughness: 0.4, envMapIntensity: 0.75, vertexColors: true });
   wood.onBeforeCompile = (s) => {
     s.uniforms.uW = { value: webe };
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uW;").replace(
@@ -624,10 +625,10 @@ function makeBar(T, W) {
     [1, -1],
     [-1, 1],
     [1, 1],
-  ].forEach(([a, b], i) => add("holz", balken(10.5, W.TY - DI - FL, 10.5, 1.1, 1, [0.075, 0.24, 0.41, 0.74][i], i * 0.23, 0.3), "#c9bdb2", a * (W.TX - 10), (FL + W.TY - DI) / 2, b * (W.TZ - 11)));
+  ].forEach(([a, b], i) => add("holz", balken(10.5, W.TY - DI - FL, 10.5, 1.1, 1, [0.075, 0.24, 0.41, 0.74][i], i * 0.23, 0.3), "#c9bdb2", a * (W.TX - 10), (FL + W.TY - DI) / 2, b * BZ));
   [-1, 1].forEach((k) => {
-    add("holz", balken(W.TX * 2 - 26, 10, 3, 0.7, 0, 0.57, 0.3 + k * 0.2), "#c9bdb2", 0, W.TY - DI - 5, k * (W.TZ - 10));
-    add("holz", balken(3, 10, W.TZ * 2 - 28, 0.7, 2, 0.24 - k * 0.165, 0.5), "#c9bdb2", k * (W.TX - 9), W.TY - DI - 5, 0);
+    add("holz", balken(W.TX * 2 - 26, 10, 3, 0.7, 0, 0.57, 0.3 + k * 0.2), "#c9bdb2", 0, W.TY - DI - 5, k * BZ);
+    add("holz", balken(3, 10, BZ * 2 - 6, 0.7, 2, 0.24 - k * 0.165, 0.5), "#c9bdb2", k * (W.TX - 9), W.TY - DI - 5, 0);
   });
   // Unter der Platte kommt wenig Licht an; bestoßene Kanten sind heller
   const tb = flush("holz", wood, (P, N, i) => {

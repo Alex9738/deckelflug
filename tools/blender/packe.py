@@ -1,5 +1,5 @@
 """Die fertig gebackene Kneipe ins Spiel übernehmen: python3 packe.py kneipe   (PNG -> WebP in voller und halber Größe)"""
-import sys,os,shutil,json,struct
+import sys,os,json,struct
 import numpy as np
 from PIL import Image
 def eng(ab):
@@ -13,7 +13,7 @@ def eng(ab):
 D=os.path.dirname(os.path.abspath(__file__));I=os.path.join(D,'../out/blender/');O=os.path.join(D,'../../raum/');os.makedirs(O,exist_ok=True)
 for n in sys.argv[1:]:
     open(O+n+'.bin','wb').write(eng(open(I+n+'.bin','rb').read()))
-    shutil.copy(I+n+'_licht.png',O+n+'_licht.png')
+    Image.open(I+n+'_licht.png').convert('RGB').save(O+n+'_licht.webp',lossless=True,quality=100,method=6)
     for t in('raum','ding'):
         im=Image.open(I+t+'.png').convert('RGB');im.save(O+f'{n}_{t}.webp',quality=78,method=6);k=im.resize((im.width//2,)*2,Image.LANCZOS);k.save(O+f'{n}_{t}_k.webp',quality=80,method=6)
 os.system('ls -la '+O)

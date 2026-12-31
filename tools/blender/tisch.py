@@ -41,4 +41,4 @@ for _ in range(170):
 bild=misch(bild,C('#b08f6a'),np.asarray(m,np.float32)/255*.5)
 for a in(0,1):bild=.72*bild+.14*(np.roll(bild,1,a)+np.roll(bild,-1,a)) # Poren nicht pixelhart
 im=Image.fromarray((np.clip(bild,0,1)**(1/2.2)*255+.5).astype(np.uint8));os.makedirs(D+'/../out/blender',exist_ok=True)
-im.save(D+'/../../raum/tisch.webp',quality=58,method=6);im.rotate(90,expand=1).save(D+'/../out/blender/v.png')
+im.save(D+'/../../raum/tisch.webp',quality=58,method=6);im.resize((W//2,L//2),Image.LANCZOS).save(D+'/../../raum/tisch_k.webp',quality=66,method=6);im.rotate(90,expand=1).save(D+'/../out/blender/v.png')

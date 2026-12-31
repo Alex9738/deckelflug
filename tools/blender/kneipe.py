@@ -1,4 +1,4 @@
-"""Die Kneipe. Aufruf: blender -b --factory-startup -P kneipe.py -- vorschau | backen [Kantenlänge] [Strahlen]"""
+"""Die Kneipe. Aufruf: blender -b --factory-startup -P kneipe.py -- vorschau | umgebung | backen [Kantenlänge] [Strahlen]"""
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from bau import *
 A=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else ['vorschau']
@@ -272,7 +272,8 @@ if A[0]=='vorschau':
     for n in A[1:] or SICHT:rendern('k_'+n,*SICHT[n],n=48)
 def umgebung(name,ort,w=256,n=512):
     """Rundumbild für Spiegelungen, als PNG mit gemeinsamem Exponenten im Alphakanal"""
-    s=bpy.context.scene;kamera(ort,(ort[0],ort[1],ort[2]-10));c=s.camera;c.data.type='PANO';c.data.panorama_type='EQUIRECTANGULAR';c.rotation_euler=(PI/2,0,0)
+    s=bpy.context.scene;s.render.use_compositing=False;s.compositing_node_group=None # sonst liefert der Entrauscher von backe() sein Bild statt der Rundumsicht
+    kamera(ort,(ort[0],ort[1],ort[2]-10));c=s.camera;c.data.type='PANO';c.data.panorama_type='EQUIRECTANGULAR';c.rotation_euler=(PI/2,0,0)
     s.render.resolution_x=w*2;s.render.resolution_y=w;s.cycles.samples=n;s.cycles.use_denoising=True;s.render.image_settings.file_format='OPEN_EXR';s.render.image_settings.color_depth='32';s.render.filepath=B(name+'.exr');bpy.ops.render.render(write_still=True)
     q=bpy.data.images.load(B(name+'.exr'));a=np.empty(w*2*w*4,np.float32);q.pixels.foreach_get(a);a=a.reshape(w,w*2,4)[...,:3]
     m=np.maximum(a.max(2),1e-6);e=np.clip(np.ceil(np.log2(m))+128,1,255);r=np.clip(a/np.exp2(e-128)[...,None],0,1)
@@ -290,6 +291,9 @@ def backen(gross,n):
         im,a=backe(o,gross,n,auge=(0,130,0));print(k,'gebacken',a[...,:3].mean(),np.percentile(a[...,:3],[50,95,99.5]),flush=True)
         a=entrausche(im,B(k+'.exr'));speichere(a,k,MAX);teile.append((k,o))
     packen(teile,B('kneipe.bin'),{'max':MAX,'hof':HOF+[[o.location.x/E,o.location.z/E,-o.location.y/E,16,1+i*2.3] for i,o in enumerate(q for q in bpy.data.objects if q.type=='LIGHT' and q.data.energy<1.2*bau.HELL)]})
-    e=umgebung('umgebung',(0,50,0));h,w=e.shape[:2];e=np.concatenate([e,np.ones((h,w,1))],2)
+    rundum()
+def rundum():
+    e=umgebung('umgebung',(0,50,0));h,w=e.shape[:2];e=np.roll(e,-w//4,1);e=np.concatenate([e,np.ones((h,w,1))],2) # three.js zählt ab +x, Blender ab Blickrichtung -z
     im=bpy.data.images.new('e',w,h,alpha=False);im.colorspace_settings.name='Non-Color';im.pixels.foreach_set(e.astype(np.float32).ravel());im.filepath_raw=B('kneipe_licht.png');im.file_format='PNG';im.save()
 if A[0]=='backen':backen(int(A[1]) if len(A)>1 else 1024,int(A[2]) if len(A)>2 else 64)
+if A[0]=='umgebung':rundum()   # nur das Rundumbild neu, dauert eine Minute
