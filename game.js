@@ -361,7 +361,7 @@
     men.forEach((m) => (m.st.mood = "idle"));
     $("msgs").classList.remove("unten", "ziel");
   }
-  const demoSoll = () => !calm && !demo && !R && (men.filter(Boolean).length == 4 || (men.length && t > 5)) && !$("setup").hidden && (!G || (G.over && !net)) && !(net && net.run);
+  const demoSoll = () => !calm && !demo && !R && (men.filter((m) => m && m.da).length == 4 || (men.length && t > 5)) && !$("setup").hidden && (!G || (G.over && !net)) && !(net && net.run);
   function newGame() {
     demoAus();
     const nr = G ? G.nr : 0;
@@ -1809,11 +1809,19 @@ th.length > 1
       x ? mixv(th, [th[0] - 0.25, th[1] * 0.6, th[2] * 0.4, th[3]], Math.min(1, x)) : th,
     ];
   };
+  // Erst zeigen, wenn alle Bilder da sind, sonst sitzt kurz eine schwarze Gestalt am Tisch. Nach 5 Sekunden trotzdem
+  function geladen(m) {
+    m.seit = m.seit ?? t;
+    let da = true;
+    m.g.traverse((o) => o.isMesh && ["map", "normalMap"].forEach((n) => o.material[n] && !o.material[n].version && (da = false)));
+    return da || t - m.seit > 5;
+  }
   function people(dt) {
     const kf = 1 - Math.exp(-dt * 9),
       up = V(0, 1, 0);
     const eigen = !demo && $("setup").hidden && G && G.akt == "ziel";
     men.forEach((m, k) => {
+      if (!m.da && !(m.da = geladen(m))) return void (m.g.visible = false);
       const s = sgn(k),
         x0 = seitX(k),
         H0 = (x, y, z) => V(x0 + x * 0.72, y, z), // Hände: Neben jedem sitzt noch jemand, darum enger am Körper
