@@ -3,8 +3,21 @@
      stufe  2 alles, 1 ohne Kleinstrelief, 0 schlicht (auch später mit .stufe(n), Vorgabe für alle: makePerson.stufe)
      farbe  Hemd in dieser Farbe (Stoff und Falten bleiben)   haut, haar  Farbton   bart 0…1   gross  Körpergröße   einfach  weniger Netze für die Ferne
      sparsam  true: für Runden mit vielen: auf Handys auch die Haut der Gäste halb so groß, Zähne nur bei offenem Mund   schatten  false: wirft keinen Schatten (später mit .schatten(an)) */
+// Schuhe je Person: Turnschuh?, Schaft, Sohle, Senkel, Socke
+const SCHUHE = {
+  0: [0, "#87664f", "#4a3b31", "#5a4638", "#3d4350"],
+  1: [0, "#5c4f47", "#3a332f", "#463d37", "#4b4a4a"],
+  elke: [1, "#d9d5cd", "#ebe8e1", "#f0ede6", "#d8d5cf"],
+  rosi: [1, "#8c5452", "#e4e0d6", "#ebe7dd", "#cfcac2"],
+  gerda: [0, "#6b4a4c", "#40332f", "#533c3d", "#a3978c"],
+  inge: [0, "#8a6c55", "#4a3a30", "#604b3d", "#6d6259"],
+  moni: [1, "#c2b49c", "#e2dccf", "#ebe6db", "#e0dbd0"],
+  kalle: [1, "#4d5a73", "#e2ded3", "#e9e5db", "#c9c6c0"],
+  pit: [1, "#dfddd8", "#ebe9e3", "#f0eee9", "#41444c"],
+  schorsch: [0, "#957a5c", "#4b3d32", "#6e5a47", "#6a6e68"],
+};
 function makePerson(T, d, k, tex, o = {}) {
-  // Neue Gäste (leute/*.bin) teilen sich Zähne, Wimpern und Schuhe mit p0 und bringen ihre Form schon ausgepackt mit
+  // Neue Gäste (leute/*.bin) teilen sich Zähne und Wimpern mit p0 und bringen ihre Form schon ausgepackt mit
   const S = (1000 / 6) * (o.gross || 1),
     B = d.bones,
     id = {};
@@ -109,6 +122,7 @@ function makePerson(T, d, k, tex, o = {}) {
     return { G, P };
   };
   d.meshes.forEach((m) => {
+    if (/shoes/.test(m.tex)) return;
     if (m.kind == "teeth") g.userData.mouth = V(m.lo[0] + m.s[0] * 32767, m.lo[1] + m.s[1] * 32767, m.lo[2] + m.s[2] * 65535);
     if (o.einfach && /teeth|tongue|eyelashes/.test(m.kind)) return;
     const { G: G0, P } = m.form || (m.form = bauen(m)),
@@ -134,7 +148,7 @@ function makePerson(T, d, k, tex, o = {}) {
     if (m.nrm) mat.normalScale.set(m.fal ? 1 : 1.5, m.fal ? 1 : -1.5); // Falten der Kleidung (Y wie in glTF)
     if (m.kind == "body" && o.haut) mat.color.multiply(LIN(o.haut));
     if (m.nrm) (mat.onBeforeCompile = atme), (mat.customProgramCacheKey = () => "atem");
-    if (m.kind == "clothes" && o.farbe && (m.hm || (!m.eng && m.n > 2600))) {
+    if (m.kind == "clothes" && o.farbe && (m.hm || (m.alt && m.n > 2600))) {
       // Hemd umfärben: Webmuster und Falten kommen aus der Helligkeit des Stoffs. Hose und Schuhe bleiben
       mat.onBeforeCompile = (s) => {
         atme(s);
@@ -205,7 +219,7 @@ function makePerson(T, d, k, tex, o = {}) {
     }
     let bc0 = m.beard;
     if (m.kind == "body") {
-      mat.customProgramCacheKey = () => "haut" + !!m.eng;
+      mat.customProgramCacheKey = () => "haut" + !m.alt;
       mat.bumpMap = mat.map; // Poren und Falten aus der Hauttextur
       mat.bumpScale = 0.12;
       // Ohren (Licht scheint durch), glattere Haut an Stirn und Nase, Lippen: aus der Lage zu Augen und Zähnen
@@ -249,7 +263,7 @@ function makePerson(T, d, k, tex, o = {}) {
         s.uniforms.uB = { value: new T.Vector4(...bc) };
         s.uniforms.uZ = { value: m.cz };
         s.uniforms.uS = { value: new T.Vector2(...(m.us2 || [1, 1])) };
-        s.uniforms.uF2 = { value: m.eng ? 1 : 0.84 };
+        s.uniforms.uF2 = { value: m.alt ? 0.84 : 1 };
         s.uniforms.uN = { value: B[id.Head].h[1] * 420 };
         s.uniforms.uH = { value: new T.Color(o.haar || m.hc).convertSRGBToLinear().multiplyScalar(0.55) };
         s.vertexShader = s.vertexShader
@@ -459,8 +473,72 @@ function makePerson(T, d, k, tex, o = {}) {
       parts.push({ me, G, full: I, arm: new T.BufferAttribute(new Uint16Array(ar), 1) });
     }
   });
-  const h = (n) => V(...B[id[n]].h),
-    D = B.map(Q),
+  const h = (n) => V(...B[id[n]].h);
+  // Schuhe und Socken: Form und Bilder aus Schuh (unten), Farben und Machart je Person
+  const fuss = d.fuss || { sohle: -0.025 },
+    gk = (B[id.LeftToeBase].h[2] - B[id.LeftFoot].h[2]) / 0.148;
+  {
+    const F = B[id.LeftFoot].h,
+      y0 = fuss.sohle,
+      grob = !!o.einfach,
+      socke = fuss.socke || [0.06, 0.1, 0.13].map((y) => [y0 + y * gk, F[0], F[2], 0.034 * gk, 0.044 * gk]),
+      art = SCHUHE[d.name || k] || SCHUHE[0],
+      [sport, ...far] = art;
+    d.schuh = d.schuh || {};
+    const G0 = (d.schuh[grob] =
+      d.schuh[grob] ||
+      (() => {
+        const f = Schuh.form(T, { sohle: y0, k: gk, x: F[0], z: F[2], socke }, sport, far, grob),
+          n = f.P.length / 3,
+          G = new T.BufferGeometry(),
+          po = new Float32Array(n * 6),
+          ji = new Uint8Array(n * 8),
+          wt = new Uint8Array(n * 8);
+        for (let q = 0; q < 2; q++)
+          for (let i = 0; i < n; i++) {
+            const j = q * n + i;
+            po.set([f.P[i * 3] * (q ? -1 : 1), f.P[i * 3 + 1], f.P[i * 3 + 2]], j * 3);
+            const s = q ? "Right" : "Left",
+              w = Math.round(f.SK[i] * 255);
+            ji.set([id[s + "Foot"], id[s + "Leg"], 0, 0], j * 4);
+            wt.set([255 - w, w, 0, 0], j * 4);
+          }
+        const ix = f.I.slice();
+        for (let i = 0; i < f.I.length; i += 3) ix.push(f.I[i] + n, f.I[i + 2] + n, f.I[i + 1] + n);
+        G.setAttribute("position", new T.BufferAttribute(po, 3));
+        G.setAttribute("uv", new T.BufferAttribute(new Float32Array(f.U.concat(f.U)), 2));
+        G.setAttribute("color", new T.BufferAttribute(new Float32Array(f.C.concat(f.C)), 3));
+        G.setAttribute("skinIndex", new T.BufferAttribute(ji, 4));
+        G.setAttribute("skinWeight", new T.BufferAttribute(wt, 4, true));
+        G.setIndex(ix);
+        G.computeVertexNormals();
+        // Naht an der Ferse: gleiche Punkte, gleiche Normale
+        const N = G.attributes.normal.array,
+          m = {};
+        for (let i = 0; i < n * 2; i++) (m[[0, 1, 2].map((c) => Math.round(po[i * 3 + c] * 2e4))] = m[[0, 1, 2].map((c) => Math.round(po[i * 3 + c] * 2e4))] || []).push(i);
+        for (const q of Object.values(m))
+          if (q.length > 1) {
+            const v = V(0, 0, 0);
+            q.forEach((i) => v.add(V(N[i * 3], N[i * 3 + 1], N[i * 3 + 2])));
+            v.normalize();
+            q.forEach((i) => N.set([v.x, v.y, v.z], i * 3));
+          }
+        return G;
+      })());
+    const G = new T.BufferGeometry();
+    for (const n in G0.attributes) G.setAttribute(n, G0.attributes[n]);
+    G.setIndex(G0.index);
+    const bi = Schuh.bilder(T, HANDY),
+      me = new T.SkinnedMesh(G, new T.MeshStandardMaterial({ skinning: true, vertexColors: true, map: bi.map, normalMap: bi.nor, roughness: sport ? 0.8 : 0.42, envMapIntensity: 0.6 }));
+    me.frustumCulled = false;
+    me.castShadow = o.schatten !== false;
+    me.receiveShadow = true;
+    me.bind(skel, new T.Matrix4());
+    werfer.push(me);
+    g.add(me);
+    parts.push({ me, G, full: G.index, arm: new T.BufferAttribute(new Uint16Array(0), 1) });
+  }
+  const D = B.map(Q),
     p = B.map(() => V(0, 0, 0)),
     X = V(1, 0, 0),
     Y = V(0, 1, 0),
@@ -760,6 +838,44 @@ function makePerson(T, d, k, tex, o = {}) {
       }
     });
   }
+  /* Beine: Die Sohlen stehen fest auf dem Boden (y = 0), das Knie richtet sich nach Beinlänge und Hocker.
+     Ein Fuß steht etwas vor, einer etwas zurück, bei jedem ein wenig anders */
+  const beine = ["Left", "Right"].map((s, i) => {
+    const x = i ? -1 : 1,
+      [ob, un, fu, ze] = ["UpLeg", "Leg", "Foot", "ToeBase"].map((n) => id[s + n]),
+      hh = h(s + "UpLeg"),
+      kk = h(s + "Leg"),
+      ff = h(s + "Foot"),
+      L1 = hh.distanceTo(kk),
+      L2 = kk.distanceTo(ff),
+      z = Math.sin(B[id.Head].h[1] * 977 + i * 2.1),
+      nei = i ? -0.2 - 0.05 * z : 0.12 + 0.05 * z, // Neigung des Unterschenkels
+      aus = 0.13 + 0.04 * z,
+      hu = hh.clone().sub(h("Hips")).add(V(0, 84 / S, 0)),
+      hoch = Math.max(-0.5, Math.min(0.42, (ff.y - fuss.sohle + L2 * Math.cos(nei) - hu.y) / L1)),
+      w = Math.sqrt(1 - hoch * hoch) * L1,
+      knie = hu.clone().add(V(x * Math.sin(aus) * w, hoch * L1, Math.cos(aus) * w)),
+      ziel = V(knie.x + x * 0.012, ff.y - fuss.sohle, knie.z + Math.sin(nei) * L2);
+    return { ob, un, fu, ze, L1, L2, knie, ziel, r1: kk.clone().sub(hh).normalize(), r2: ff.clone().sub(kk).normalize(), dreh: x * (0.12 + 0.05 * z) };
+  });
+  function bein(b) {
+    follow(b.ob);
+    const di = v2.copy(b.ziel).sub(p[b.ob]),
+      l = Math.min(di.length(), (b.L1 + b.L2) * 0.998);
+    di.normalize();
+    const c = (b.L1 * b.L1 + l * l - b.L2 * b.L2) / (2 * b.L1 * l),
+      po = v3.copy(b.knie).sub(p[b.ob]);
+    po.addScaledVector(di, -po.dot(di)).normalize();
+    const e = di.clone().multiplyScalar(b.L1 * c).addScaledVector(po, b.L1 * Math.sqrt(Math.max(0, 1 - c * c))),
+      u = di.multiplyScalar(l).sub(e).normalize();
+    D[b.ob].setFromUnitVectors(b.r1, e.normalize());
+    place(b.un);
+    // Das Knie knickt um eine Achse, der Unterschenkel dreht sich nicht in sich
+    D[b.un].copy(D[b.ob]).premultiply(q1.setFromUnitVectors(v1.copy(b.r2).applyQuaternion(D[b.ob]), u));
+    place(b.fu);
+    D[b.fu].setFromAxisAngle(Y, b.dreh);
+    follow(b.ze);
+  }
   let fpv = null,
     offen = true;
   // Eigenes Leben: Atem ohne festen Takt, winzige Kopfbewegungen, unruhiger Blick, Lider öffnen langsamer als sie schließen
@@ -887,7 +1003,7 @@ function makePerson(T, d, k, tex, o = {}) {
       B.forEach((b, i) => {
         if (!i) return;
         const n = b.n;
-        if (/^(Right|Left)(Shoulder|Arm|ForeArm|Hand)/.test(n)) return;
+        if (/^(Right|Left)(Shoulder|Arm|ForeArm|Hand|UpLeg|Leg|Foot|Toe)/.test(n)) return;
         follow(i);
         if (/^Spine/.test(n)) {
           rel(i, X, st.lean / 3);
@@ -901,12 +1017,10 @@ function makePerson(T, d, k, tex, o = {}) {
           rel(i, Y, st.yaw * 0.55 + leb.x);
           rel(i, X, st.pitch * 0.6 - st.lean * 0.4 + leb.y);
           rel(i, Z, st.roll * 0.6 - st.sway * 0.5 + leb.z);
-        } else if (/UpLeg/.test(n)) {
-          rel(i, X, -1.48 - st.lean * 0.3);
-          rel(i, Y, n[0] == "R" ? -0.12 : 0.12);
-        } else if (/(Right|Left)Leg/.test(n)) rel(i, X, 1.45);
+        }
       });
       sides.forEach(arm);
+      beine.forEach(bein);
       B.forEach((b, i) => {
         bones[i].quaternion.copy(b.p < 0 ? D[i] : q1.copy(D[b.p]).invert().multiply(D[i]));
         if (b.p < 0) bones[i].position.copy(p[0]);
@@ -916,3 +1030,315 @@ function makePerson(T, d, k, tex, o = {}) {
   weich.forEach(([q, a]) => (q.visible = stufe >= a));
   return R;
 }
+
+/* Schuhe: eine gerechnete Form für alle. Maße in Metern für Größe 43, Ursprung am Boden unter dem Knöchel, +x außen, +z Zehen.
+   wo(a, u): a = 0…1 von der Ferse außen herum über die Zehen, u = 0…1 von der Sohle zum Schaftrand */
+const Schuh = (() => {
+  const sm = (a, b, x) => ((x = Math.min(1, Math.max(0, (x - a) / (b - a)))), x * x * (3 - 2 * x)),
+    mix = (a, b, x) => a + (b - a) * x,
+    rand = (a) => {
+      const t = -Math.cos(a * 2 * Math.PI),
+        s = Math.sin(a * 2 * Math.PI) >= 0 ? 1 : -1,
+        z = 0.0755 + t * 0.1395,
+        w = (0.0335 + 0.0155 * sm(0.03, 0.125, z) - 0.006 * Math.exp(-(((z - 0.055) / 0.035) ** 2)) - 0.009 * sm(0.14, 0.215, z)) * Math.pow(Math.max(0, 1 - Math.abs(t) ** 2.7), 0.47);
+      return [s * w * (s < 0 ? 1.04 : 0.98) + 0.004 * sm(0.02, 0.12, z) - 0.011 * sm(0.12, 0.215, z) - 0.001, z];
+    },
+    heb = (z) => 0.009 * sm(0.13, 0.22, z) ** 1.5, // Spitze leicht hochgezogen
+    wo = (a, u) => {
+      const [x, z] = rand(a),
+        w = a * 2 * Math.PI,
+        f = sm(0.02, 0.2, z), // vorn: runde Kappe, dann Rist
+        cx = Math.sin(w) * 0.031,
+        cz = -0.006 - Math.cos(w) * 0.047,
+        cy = 0.081 - 0.012 * Math.sin(w) ** 2 + 0.024 * sm(-0.2, 1, -Math.cos(w)),
+        y0 = 0.021 + heb(z),
+        k = 0.3;
+      let h, y;
+      if (u < k) {
+        const q = (u / k) * (Math.PI / 2);
+        h = (1 - Math.cos(q)) * mix(0.05, 0.17, f);
+        y = y0 + Math.sin(q) * mix(0.028, 0.031, f);
+      } else {
+        const q = (u - k) / (1 - k);
+        h = mix(mix(0.05, 0.17, f), 1, q);
+        y = mix(y0 + mix(0.028, 0.031, f), cy, q) - 0.006 * f * Math.sin(q * Math.PI) * (1 - q);
+      }
+      return [mix(x * 0.965, cx, h), y, mix(mix(0.0755, z, 0.975), cz, h)];
+    };
+  const BILD = {};
+  // Leder oder Leinen, Nähte, Ösen, Sohle, Schnürsenkel, Socke: Helligkeit und Höhe, die Farben kommen je Person an die Punkte
+  function bilder(T, klein) {
+    if (BILD.map) return BILD;
+    const N = klein ? 256 : 512,
+      B = N * 2,
+      H = new Float32Array(B * N),
+      L = new Float32Array(B * N),
+      rs = (() => {
+        const g = new Float32Array(65536);
+        let s = 7;
+        for (let i = 0; i < 65536; i++) g[i] = (s = (s * 16807) % 2147483647) / 2147483647;
+        return (x, y) => {
+          const i = Math.floor(x),
+            j = Math.floor(y),
+            f = x - i,
+            h = y - j,
+            q = (a, b) => g[((a & 255) << 8) | (b & 255)];
+          return mix(mix(q(i, j), q(i + 1, j), f), mix(q(i, j + 1), q(i + 1, j + 1), f), h);
+        };
+      })(),
+      naht = (d, l) => (Math.abs(d) < 0.0009 ? (((l * 330) % 1) + 1) % 1 < 0.68 ? 1 : -0.7 : 0),
+      G = 0.0011;
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < B; i++) {
+        const v = 1 - (j + 0.5) / N,
+          sport = i >= N,
+          a = ((i % N) + 0.5) / N;
+        let h = 0,
+          l = 1;
+        if (v < 0.72) {
+          const u = v / 0.72,
+            [x, y, z] = wo(a, u),
+            X = Math.abs(x + 0.004);
+          const nu = (d) => {
+            h -= Math.exp(-((d / G) ** 2)) * 1.1;
+            l *= 1 - 0.35 * Math.exp(-((d / 0.0016) ** 2));
+          };
+          const st = (d, q) => {
+            const n = naht(d, q);
+            h += n * 0.7;
+            l *= 1 + (n > 0 ? 0.3 : n < 0 ? -0.25 : 0);
+          };
+          if (sport) {
+            // Leinen: Leinwandbindung, Gummikappe, umlaufendes Band
+            const kap = z - 0.168 + x * x * 9;
+            if (kap > 0) (l *= 1.02), (h += 1.6 * sm(0, 0.0015, kap));
+            else {
+              const w1 = Math.sin(a * 1500),
+                w2 = Math.sin(u * 420);
+              h += w1 * w2 * 0.35 + (rs(a * 160, u * 50) - 0.5) * 0.5;
+              l *= 0.92 + 0.07 * w1 * w2 + 0.14 * (rs(a * 40, u * 14) - 0.5);
+            }
+          } else {
+            h += (rs(a * 260, u * 95) - 0.5) * 0.75 + (rs(a * 120, u * 40) - 0.5) * 0.5;
+            l *= 0.93 + 0.2 * (rs(a * 14, u * 5) - 0.5) + 0.1 * (rs(a * 60, u * 22) - 0.5);
+            const kap = z - 0.158 + x * x * 5;
+            nu(kap);
+            st(kap - 0.0035, x * 1.1);
+            st(kap - 0.006, x * 1.1 + 0.002);
+            l *= 1 + 0.12 * sm(0.17, 0.21, z);
+          }
+          // Gehfalten am Ballen
+          h += 1.5 * Math.sin((z + 0.012 * rs(x * 90 + 9, 3)) * 780) * Math.exp(-(((z - 0.128) / 0.012) ** 2)) * sm(0.03, 0.05, y) * (0.4 + 0.6 * rs(x * 70, 1));
+          // Schnürleiste: zwei Lappen, dazwischen die Zunge
+          const le = X - mix(0.0085, 0.012, sm(0.11, 0.03, z)),
+            vorn = sm(0.115, 0.108, z);
+          if (y > 0.05 && z > 0.012 && z < 0.125) {
+            nu(le + (1 - vorn) * 0.05);
+            if (le < 0 && z < 0.112) (h -= 1.2), (l *= 0.72);
+            st(le - 0.0035, z);
+            const la = X - 0.029 - 0.2 * sm(0.06, 0.12, z) * (0.12 - z);
+            nu(la);
+            st(la + 0.003, z);
+            for (let q = 0; q < 5; q++) {
+              const r = Math.hypot(X - 0.0165, z - 0.1 + q * 0.0145);
+              if (r < 0.0032) (h -= r < 0.0018 ? 2 : -1.4), (l *= r < 0.0018 ? 0.25 : 1.15);
+            }
+          }
+          const fe = z + 0.012 + (y - 0.05) * 0.35;
+          nu(fe);
+          st(fe + 0.0035, y);
+          h += 1.3 * sm(0.9, 0.93, u) + (u > 0.97 ? 0.6 : 0);
+          nu((u - 0.89) * 0.06);
+          l *= mix(0.55, 1, sm(0, 0.09, u)); // Schmutz und Schatten über der Sohle
+        } else if (v < 0.86) {
+          // Sohle von der Seite: Rahmen mit Naht, Absatz
+          const q = (v - 0.72) / 0.14;
+          l = 0.88 + 0.16 * (rs(a * 90, q * 6) - 0.5);
+          h = (rs(a * 220, q * 20) - 0.5) * 0.4;
+          if (sport) {
+            if (Math.abs(q - 0.72) < 0.05) l *= 0.35;
+            h += Math.abs(q - 0.72) < 0.08 ? 0.8 : 0;
+            if (q < 0.32) h += Math.sin(a * 900) * 0.8;
+          } else {
+            h -= Math.exp(-(((q - 0.6) / 0.05) ** 2)) * 1.5;
+            l *= 1 - 0.4 * Math.exp(-(((q - 0.6) / 0.06) ** 2));
+            if (q > 0.75) l *= (a * 150) % 1 < 0.6 ? 1.35 : 0.8;
+          }
+          l *= mix(0.55, 1, sm(0, 0.35, q));
+        } else if (v < 0.93) {
+          // Schnürsenkel: Geflecht
+          const q = ((v - 0.86) / 0.07) * 6.283;
+          h = Math.sin(a * 640 + q * 3) * Math.sin(a * 640 - q * 3);
+          l = 0.86 + 0.14 * h;
+        } else {
+          // Socke: Rippen
+          h = Math.sin(a * 6.283 * 46) * 1.1;
+          l = 0.82 + 0.16 * Math.sin(a * 6.283 * 46);
+        }
+        H[j * B + i] = h;
+        L[j * B + i] = l;
+      }
+    const ma = (f) => {
+        const c = document.createElement("canvas");
+        c.width = B;
+        c.height = N;
+        const x = c.getContext("2d"),
+          d = x.createImageData(B, N);
+        for (let j = 0; j < N; j++) for (let i = 0; i < B; i++) d.data.set(f(i, j), (j * B + i) * 4);
+        x.putImageData(d, 0, 0);
+        const t = new T.CanvasTexture(c);
+        t.anisotropy = 4;
+        t.flipY = false;
+        return t;
+      },
+      hh = (i, j) => H[Math.min(N - 1, Math.max(0, j)) * B + ((i + B) % B)];
+    BILD.map = ma((i, j) => {
+      const l = Math.min(255, Math.max(0, L[j * B + i] * 205));
+      return [l, l, l, 255];
+    });
+    const st = klein ? 0.35 : 0.5;
+    BILD.nor = ma((i, j) => {
+      const x = (hh(i - 1, j) - hh(i + 1, j)) * st,
+        y = (hh(i, j + 1) - hh(i, j - 1)) * st,
+        n = 127 / Math.hypot(x, y, 1);
+      return [128 + x * n, 128 + y * n, 128 + n, 255];
+    });
+    BILD.map.fest = BILD.nor.fest = true;
+    return BILD;
+  }
+  // f = {sohle, k (Größe), x, z (Knöchel), socke: [[y, x, z, rx, rz] …]} in Metern der Figur; far = [Schaft, Sohle, Senkel, Socke]
+  function form(T, f, sport, far, grob) {
+    const P = [],
+      U = [],
+      C = [],
+      I = [],
+      SK = [],
+      n = grob ? 20 : 36,
+      m = grob ? 7 : 12,
+      uo = sport ? 0.5 : 0,
+      punkt = (p, u, v, c, w) => {
+        P.push(...p);
+        U.push(uo + u * 0.499, 1 - v);
+        C.push(...c);
+        SK.push(w || 0);
+        return P.length / 3 - 1;
+      },
+      gitter = (nx, ny, fn, um) => {
+        const o = [];
+        for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) o.push(fn(i / nx, j / ny, i, j));
+        for (let j = 0; j < ny; j++)
+          for (let i = 0; i < nx; i++) {
+            const a = o[j * (nx + 1) + i],
+              b = o[j * (nx + 1) + i + 1],
+              c = o[(j + 1) * (nx + 1) + i],
+              d = o[(j + 1) * (nx + 1) + i + 1];
+            um ? I.push(a, b, c, b, d, c) : I.push(a, c, b, b, c, d);
+          }
+        return o;
+      },
+      [cS, cB, cL, cK] = far.map((c) => new T.Color(c).convertSRGBToLinear().toArray()),
+      // Ringe dichter an Kappe und Rand, Punkte dichter an den Zehen
+      ta = (a) => a + (0.055 * Math.sin(a * 4 * Math.PI)) / 2,
+      tu = [0, 0.07, 0.14, 0.21, 0.29, 0.38, 0.5, 0.63, 0.76, 0.87, 0.95, 1];
+    // Schaft und ein Stück Futter nach innen
+    gitter(n, m, (a, q, i, j) => {
+      a = ta(a);
+      const u = grob ? q * (m / (m - 1)) : j < 12 ? tu[j] : 1.1,
+        p = wo(a, Math.min(1, u));
+      if (u > 1.01) (p[0] *= 0.86), (p[2] = (p[2] + 0.006) * 0.86 - 0.006), (p[1] -= 0.022);
+      return punkt(p, a, Math.min(1, u) * 0.715 + 0.002, u > 1.01 ? cS.map((c) => c * 0.25) : cS);
+    });
+    // Sohle: Boden, Kante, Rahmen
+    const so = [
+      [0.93, 0.0005, 0.03],
+      [1.02, 0.003, 0.15],
+      [1.045, 0.013, 0.55],
+      [1.04, 0.0205, 0.93],
+      [0.95, 0.0225, 0.99],
+    ];
+    gitter(n, 4, (a, q, i, j) => {
+      a = ta(a);
+      const [x, z] = rand(a),
+        [k, y, v] = so[j];
+      return punkt([x * k, y + heb(z), 0.0755 + (z - 0.0755) * (1 + (k - 1) * 0.35)], a, 0.725 + v * 0.13, cB);
+    });
+    const bo = [];
+    for (let i = 0; i < n; i++) {
+      const a = ta(i / n),
+        [x, z] = rand(a);
+      bo.push(punkt([x * 0.93, 0.0005 + heb(z), 0.0755 + (z - 0.0755) * 0.975], 0.1, 0.73, cB.map((c) => c * 0.4)));
+    }
+    for (let i = 1; i < n - 1; i++) I.push(bo[0], bo[i], bo[i + 1]);
+    // Senkel: flache Bänder über der Zunge
+    if (!grob) {
+      const G = [];
+      for (let a = 0.25; a <= 0.75; a += 0.0125) for (let u = 0.3; u <= 1; u += 0.025) G.push(wo(a, u));
+      const hoch = (x, z) => {
+          let s = 0,
+            w = 0;
+          for (const p of G) {
+            const d = 1 / (1e-7 + ((p[0] - x) ** 2 + (p[2] - z) ** 2) ** 2);
+            s += p[1] * d;
+            w += d;
+          }
+          return s / w;
+        },
+        band = (Q, b, d) => {
+          const V3 = (p) => new T.Vector3(...p),
+            up = V3([0, 1, 0]),
+            q = Q.map(V3);
+          gitter(q.length - 1, 4, (t, r, i, j) => {
+            const ri = q[Math.min(q.length - 1, i + 1)].clone().sub(q[Math.max(0, i - 1)]).normalize(),
+              se = new T.Vector3().crossVectors(up, ri).normalize(),
+              ho = new T.Vector3().crossVectors(ri, se),
+              e = [
+                [-1, 0],
+                [0, 1],
+                [1, 0],
+                [0, -1],
+                [-1, 0],
+              ][j],
+              p = q[i].clone().addScaledVector(se, e[0] * b).addScaledVector(ho, e[1] * d);
+            return punkt(p.toArray(), t * 0.12, 0.865 + (j / 4) * 0.06, cL);
+          }, 1);
+        };
+      for (let r = 0; r < 5; r++) {
+        const z = 0.1 - r * 0.0145,
+          Q = [];
+        for (let i = 0; i <= 4; i++) {
+          const x = -0.004 + (i / 4 - 0.5) * 0.036,
+            zz = z - (r && r < 4 ? (i / 4) * 0.004 : 0);
+          Q.push([x, hoch(x, zz) + [0.0015, 0.0065, 0.0085, 0.0065, 0.0015][i], zz]);
+        }
+        band(Q, 0.0036, 0.0014);
+      }
+      const z0 = 0.044,
+        y0 = hoch(-0.004, z0) + 0.011;
+      for (const s of [-1, 1]) {
+        const Q = [];
+        for (let i = 0; i <= 7; i++) {
+          const w = (i / 7) * Math.PI * 2,
+            r = (1 - Math.cos(w)) * 0.5,
+            x = -0.004 + s * (0.004 + 0.027 * r);
+          Q.push([x, Math.max(hoch(x, z0) + 0.005, y0 + 0.002 * Math.sin(w) - 0.02 * r * r), z0 + 0.012 * r + Math.sin(w) * 0.008]);
+        }
+        band(Q, 0.003, 0.0013);
+        band([[-0.004, y0, z0], [-0.004 + s * 0.01, y0 - 0.001, z0 + 0.012], [-0.004 + s * 0.018, hoch(-0.004 + s * 0.018, z0 + 0.026) + 0.005, z0 + 0.026]], 0.003, 0.0012);
+      }
+    }
+    const nS = P.length / 3;
+    for (let i = 0; i < nS; i++) {
+      P[i * 3] = f.x + P[i * 3] * f.k;
+      P[i * 3 + 1] = f.sohle + P[i * 3 + 1] * f.k;
+      P[i * 3 + 2] = f.z + P[i * 3 + 2] * f.k;
+    }
+    // Socke: eigene Maße der Figur, unten am Fuß, oben am Unterschenkel fest
+    const R = f.socke;
+    gitter(grob ? 8 : 14, R.length - 1, (a, q, i, j) => {
+      const [y, x, z, rx, rz] = R[j];
+      return punkt([x + Math.sin(a * 6.2832) * rx, y, z - Math.cos(a * 6.2832) * rz], a, 0.94 + q * 0.055, cK, sm(f.sohle + 0.08, f.sohle + 0.15, y));
+    });
+    return { P, U, C, I, SK };
+  }
+  return { bilder, form };
+})();
