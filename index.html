@@ -779,6 +779,27 @@
         gap: 9px;
         margin: 8px 0 0;
       }
+      #onein {
+        display: grid;
+        grid-template-columns: 1fr 108px;
+        gap: 8px;
+      }
+      #onqr[aria-expanded="true"] {
+        background: #fbf3e4;
+        color: #1b120e;
+      }
+      #qr {
+        margin: 10px 0 4px;
+        text-align: center;
+      }
+      #qr svg {
+        width: min(210px, 52vh);
+        border-radius: 12px;
+      }
+      #qr p {
+        margin: 4px 0 0;
+        font-size: 14px;
+      }
       /* Spielarten ohne Teams: jeder mit seiner Farbe */
       #onleute {
         display: grid;
@@ -1360,7 +1381,9 @@
       <button class="go" id="ongo" disabled>Lobby erstellen</button>
       <button id="local" class="alt2">An einem Handy spielen<small>Zu mehreren oder solo gegen den Computer</small></button>
       <div id="onroom" hidden>
-        <button class="alt2 link" id="onlink"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12.5V2.5M6.5 5.5 10 2l3.5 3.5M4 10v6.5h12V10" /></svg><span id="onlt">Link verschicken</span></button>
+        <div id="onein"><button class="alt2 link" id="onlink"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12.5V2.5M6.5 5.5 10 2l3.5 3.5M4 10v6.5h12V10" /></svg><span id="onlt">Link verschicken</span></button>
+        <button class="alt2 link" id="onqr" aria-expanded="false" aria-controls="qr">QR-Code</button></div>
+        <div id="qr" hidden><svg role="img" aria-label="QR-Code zum Beitreten" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path fill="#1b120e" /></svg><p>Mit der Handykamera scannen und mitspielen</p></div>
         <input id="onurl" readonly hidden aria-label="Einladungslink" />
         <div id="onplus"><svg id="ontisch" viewBox="0 0 64 64" fill="none" aria-hidden="true"></svg><p aria-live="polite"><b id="onzahl">4</b> Spieler</p><button id="onn-" aria-label="Ein Spieler weniger">−</button><button id="onn+" aria-label="Ein Spieler mehr">+</button></div>
         <div class="teams" id="onteams"><div style="--t: var(--a)"><b>Blau</b><div id="on0"></div></div><div style="--t: var(--b)"><b>Rot</b><div id="on1"></div></div></div>
@@ -1462,6 +1485,8 @@
     <script src="person.js?v=5"></script>
     <script src="bar.js?v=5"></script>
     <script src="net.js?v=5"></script>
+    <script src="qr.js?v=5"></script>
+    <script src="zuruf.js?v=5"></script>
     <script src="spiele/plaetze.js?v=5"></script>
     <script src="spiele.js?v=5"></script>
     <script src="flug.js?v=5"></script>
@@ -1484,6 +1509,8 @@
           if (!window.makeBar) await add("bar.js");
           if (window.THREE && window.makePerson && window.makeBar) {
             if (!window.DFNet) await add("net.js");
+            if (!window.DFQR) await add("qr.js");
+            if (!window.DFZuruf) await add("zuruf.js");
             if (!window.DFPlaetze) await add("spiele/plaetze.js");
             if (!window.DFGames) await add("spiele.js");
             if (!window.DFFlug) await add("flug.js");

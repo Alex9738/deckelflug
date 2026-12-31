@@ -16,6 +16,7 @@ wait
 run runde8 $PY tools/partie.py runde 8 45 20
 run handy $PY tools/handy.py
 run viele $PY tools/viele.py
+run zuruf $PY tools/zuruf.py
 wait
 run runde16 $PY tools/partie.py runde 16
 run laden $PY tools/laden.py

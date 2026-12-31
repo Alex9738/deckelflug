@@ -2407,6 +2407,7 @@
       if (id == host() && men.length && (!R || R.id != m.r) && !tot[m.r]) spielAuf(m.g, m.pl, m.r);
       return;
     }
+    if (m.m == "emo") return zuruf(id, m.i);
     if (m.m == "home") {
       if (id == host()) heim();
       return;
@@ -2625,6 +2626,7 @@
     caps.forEach((c) => bar.sn.remove(c.m));
     caps = [];
     $("note").hidden = true;
+    $("dock").classList.add("off"); // sonst liegen die Knöpfe über der nächsten Spielart
     hud();
   }
   // Meldung nur auf diesem Handy
@@ -2925,8 +2927,33 @@
     lobbySend();
   };
   $("onset").onclick = () => page("pgopt");
+  // Zurufe an alle, solange online gespielt wird
+  const rufe = DFZuruf({
+    ich: () => myId,
+    senden: (i) => {
+      say({ m: "emo", i });
+      zuruf(myId, i);
+    },
+  });
+  function zuruf(id, i) {
+    const p = net && locked() && net.players.find((q) => q.id == id),
+      s = p && R ? R.players.findIndex((q) => q.id == id) : -1;
+    if (p && rufe.zeig(id, p.name, s < 0 ? COL[p.k] : DFPlaetze.COL[s], i)) snd.tick(0.5);
+  }
+  setInterval(() => rufe.an(net && locked() ? $(R ? "gmenu" : "menu") : null), 300);
+  const einladung = () => WEB.replace(/.*/, location.origin + location.pathname) + net.c.link;
+  // QR-Code: Freunde am selben Tisch halten nur die Handykamera hin
+  $("onqr").onclick = () => {
+    const m = $("qr").hidden && window.DFQR ? DFQR(einladung()) : null,
+      s = $("qr").firstElementChild;
+    $("qr").hidden = !m;
+    $("onqr").setAttribute("aria-expanded", !!m);
+    if (!m) return;
+    s.setAttribute("viewBox", `0 0 ${m.length + 8} ${m.length + 8}`);
+    s.lastElementChild.setAttribute("d", m.flatMap((r, y) => r.map((d, x) => (d ? `M${x + 4} ${y + 4}h1v1h-1z` : ""))).join(""));
+  };
   $("onlink").onclick = async () => {
-    const u = WEB.replace(/.*/, location.origin + location.pathname) + net.c.link,
+    const u = einladung(),
       done = (x) => {
         $("onlt").textContent = x;
         setTimeout(() => ($("onlt").textContent = "Link verschicken"), 2200);

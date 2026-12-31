@@ -42,6 +42,7 @@ Kein Build nötig, ein einfacher Webserver genügt: `python3 -m http.server 8123
 - `spiele/`: je Spielart eine Datei
 - `spiele/plaetze.js`: Rundensystem. Macht aus einer Spielerzahl Farben, Plätze, Tischgröße und Reihenfolge.
 - `bar.js`: Licht, Spiegelungen und Laden der Kneipe, `person.js`: Menschen, `leute.js`: Gäste rund um den Tisch, `flug.js`: räumlicher Flug der Korken, `net.js`: Verbindung
+- `qr.js`: QR-Code des Einladungslinks für die Lobby, `zuruf.js`: kurze Sprüche an alle während des Spiels
 - `raum/`: die Kneipe. Gebaut und beleuchtet in Blender mit den Skripten in `tools/blender/`, das Licht steckt fertig in den Bildern.
 
 **Neue Spielart:** Datei in `spiele/` anlegen, sich darin mit `DFGames.add({…})` anmelden und die Datei in `index.html` an zwei Stellen eintragen (Skriptliste und Nachladeliste darunter).
@@ -78,6 +79,7 @@ Einrichten steht oben in `tools/play.py`. Alles auf einmal: `sh tools/alles.sh`.
 - `runde.py [Breite] [Höhe]`: alle Spielarten nacheinander, prüft Aufräumen und Zeichenaufwand
 - `viele.py`: mehr Leute als Plätze, Zuschauen, Durchwechseln
 - `handy.py`: kleine und große Handys, Drehen, Zurückwischen, App-Wechsel, alte Einladungslinks
+- `zuruf.py`: QR-Code in der Lobby, Zurufe in beiden Spielarten
 - `messen.py <Spieler> [Verzögerung] [Schwankung] [netz]`: Verkehr und Bildrate der Großen Runde
 - `laden.py`: Ladezeit bei langsamem Netz (LTE etwa 4 s, schwaches 4G etwa 11 s, 3G etwa 27 s) und Herunterregeln der Grafik
 - `smoke.py`, `fuzz.py`, `online.py`, `node.js`: das klassische Spiel
