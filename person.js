@@ -148,11 +148,11 @@ function makePerson(T, d, k, tex, o = {}) {
     if (m.nrm) mat.normalScale.set(m.fal ? 1 : 1.5, m.fal ? 1 : -1.5); // Falten der Kleidung (Y wie in glTF)
     if (m.kind == "body" && o.haut) mat.color.multiply(LIN(o.haut));
     if (m.nrm) (mat.onBeforeCompile = atme), (mat.customProgramCacheKey = () => "atem");
-    if (m.kind == "clothes" && o.farbe && (m.hm || (m.alt && m.n > 2600))) {
+    if (m.kind == "clothes" && (o.farbe || d.hemd) && m.hm) {
       // Hemd umfärben: Webmuster und Falten kommen aus der Helligkeit des Stoffs. Hose und Schuhe bleiben
       mat.onBeforeCompile = (s) => {
         atme(s);
-        s.uniforms.uF = { value: LIN(o.farbe) };
+        s.uniforms.uF = { value: LIN(o.farbe || d.hemd) };
         s.uniforms.uG = { value: m.hm ? 1.15 : 6.5 };
         s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nvarying float vO; ${m.hm ? "attribute float hemd;" : ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvO = ${m.hm ? "hemd" : "smoothstep(.93, .97, position.y)"};`);
         s.fragmentShader = s.fragmentShader
@@ -161,7 +161,7 @@ function makePerson(T, d, k, tex, o = {}) {
             "#include <map_fragment>",
             // k = 1: Die Streifen sind in die Textur gemalt und verzerren an den Schultern, darum einfarbig mit feinem Garn. Falten kommen aus der Normalentextur
             `#include <map_fragment>
-            float hl = ${k ? ".44 + .14 * (1. - smoothstep(.2, .7, max(fwidth(vUv.x), fwidth(vUv.y)) * 420.)) * sin(vUv.x * 2600.) * sin(vUv.y * 2600.)" : "dot(diffuseColor.rgb, vec3(.3, .55, .15)) * uG"};
+            float hl = ${k && !m.fal ? ".44 + .14 * (1. - smoothstep(.2, .7, max(fwidth(vUv.x), fwidth(vUv.y)) * 420.)) * sin(vUv.x * 2600.) * sin(vUv.y * 2600.)" : "dot(diffuseColor.rgb, vec3(.3, .55, .15)) * uG"};
             ${
               m.fal // Stoff der neuen Gäste: feine Maschen von nah, ungleichmäßiges Garn auch aus der Entfernung
                 ? `vec2 gw = vUv * 1500.; float gn = 1. - smoothstep(.25, .9, max(fwidth(gw.x), fwidth(gw.y)));
@@ -206,6 +206,7 @@ function makePerson(T, d, k, tex, o = {}) {
           "#include <map_fragment>",
           `#include <map_fragment>
           float ws = smoothstep(.2, .55, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
+          diffuseColor.rgb = mix(mix(vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), diffuseColor.rgb, .55) * (.74 + 1.5 * (1. - smoothstep(.01, .14, dot(diffuseColor.rgb, vec3(.33))))), diffuseColor.rgb, ws);
           diffuseColor.rgb *= mix(vec3(1.), vec3(.74, .68, .64), ws) * mix(1., .22, smoothstep(-.02, .6, vE.y)) * mix(1., .62, smoothstep(.55, 1.15, abs(vE.x))) * mix(1., .75, smoothstep(-.25, -.7, vE.y));`,
         ).replace(
           "#include <lights_fragment_end>",
@@ -228,7 +229,7 @@ function makePerson(T, d, k, tex, o = {}) {
         az = mi("eyes", 2, 1),
         zy = mi("teeth", 1, 0.5),
         zz = mi("teeth", 2, 1),
-        zo = new Uint8Array(m.n * 3),
+        zo = new Uint8Array(m.n * 4),
         gl = (a, b, x) => ((x = Math.min(1, Math.max(0, (x - a) / (b - a)))), x * x * (3 - 2 * x)),
         gk = (x, y, z) => Math.exp(-(x * x + y * y + z * z));
       let nase = [0, 0, -9];
@@ -237,11 +238,14 @@ function makePerson(T, d, k, tex, o = {}) {
         const x = P[i],
           y = P[i + 1],
           z = P[i + 2];
-        zo[i] = 255 * gl(0.066, 0.078, Math.abs(x)) * gl(-0.075, -0.06, y - ay) * gl(0.05, 0.035, y - ay) * gl(-0.03, -0.05, z - az);
-        zo[i + 1] = 255 * Math.min(1, gk(x / 0.017, (y - nase[1] - 0.008) / 0.024, (z - nase[2]) / 0.03) + 0.75 * gk(x / 0.045, (y - ay - 0.055) / 0.025, (z - az) / 0.05) + 0.4 * gk((Math.abs(x) - 0.042) / 0.018, (y - ay + 0.03) / 0.015, (z - az) / 0.05));
-        zo[i + 2] = 255 * gl(1.25, 0.75, Math.hypot(x / 0.027, (y - zy) / 0.0135)) * gl(-0.012, 0, z - zz);
+const j = (i / 3) * 4;
+        zo[j] = 255 * gl(0.066, 0.078, Math.abs(x)) * gl(-0.075, -0.06, y - ay) * gl(0.05, 0.035, y - ay) * gl(-0.03, -0.05, z - az);
+        zo[j + 1] = 255 * Math.min(1, gk(x / 0.017, (y - nase[1] - 0.008) / 0.024, (z - nase[2]) / 0.03) + 0.75 * gk(x / 0.045, (y - ay - 0.055) / 0.025, (z - az) / 0.05) + 0.4 * gk((Math.abs(x) - 0.042) / 0.018, (y - ay + 0.03) / 0.015, (z - az) / 0.05));
+        zo[j + 2] = 255 * gl(1.25, 0.75, Math.hypot(x / 0.027, (y - zy) / 0.0135)) * gl(-0.012, 0, z - zz);
+        // Durchblutung: Wangen, Nase, Kinn, Augenwinkel
+        zo[j + 3] = 255 * Math.min(1, gk((Math.abs(x) - 0.047) / 0.022, (y - (ay + zy) / 2 - 0.004) / 0.022, (z - az + 0.01) / 0.05) + 0.9 * gk(x / 0.016, (y - nase[1]) / 0.014, (z - nase[2]) / 0.02) + 0.45 * gk(x / 0.02, (y - zy + 0.04) / 0.012, (z - zz) / 0.04));
       }
-      G.setAttribute("zone", new T.BufferAttribute(zo, 3, true));
+      G.setAttribute("zone", new T.BufferAttribute(zo, 4, true));
       // Haut: weiches Licht, Poren, Bart
       bc0 = o.bart == null ? m.beard : [...(o.haar ? LIN(o.haar).toArray().map((v) => Math.sqrt(v) * 0.8) : m.beard.slice(0, 3)), m.beard[3] * o.bart];
       G.setAttribute("beard", new T.BufferAttribute(view(Uint8Array, m.bd), 3, true));
@@ -263,18 +267,18 @@ function makePerson(T, d, k, tex, o = {}) {
         s.uniforms.uB = { value: new T.Vector4(...bc) };
         s.uniforms.uZ = { value: m.cz };
         s.uniforms.uS = { value: new T.Vector2(...(m.us2 || [1, 1])) };
-        s.uniforms.uF2 = { value: m.alt ? 0.84 : 1 };
+        s.uniforms.uF2 = { value: 0.84 };
         s.uniforms.uN = { value: B[id.Head].h[1] * 420 };
         s.uniforms.uH = { value: new T.Color(o.haar || m.hc).convertSRGBToLinear().multiplyScalar(0.55) };
         s.vertexShader = s.vertexShader
-          .replace("#include <common>", "#include <common>\nattribute vec3 beard; attribute float tipm; attribute vec3 zone; varying vec3 vZo; varying vec3 vB; varying vec2 vF; uniform float uZ; uniform float uK; varying float vT;")
+          .replace("#include <common>", "#include <common>\nattribute vec3 beard; attribute float tipm; attribute vec4 zone; varying vec4 vZo; varying vec3 vB; varying vec2 vF; uniform float uZ; uniform float uK; varying float vT;")
           .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nobjectNormal = normalize(mix(objectNormal, vec3(objectNormal.x, .25, 1.), beard.z * uK * .9));")
           .replace("#include <begin_vertex>", "#include <begin_vertex>\nvZo = zone; vB = vec3(beard.xy, beard.z * (1. - uK * .75)); vT = tipm; vF = vec2(atan(position.x, position.z - uZ) * 70., position.y * 420.);");
         s.fragmentShader = s.fragmentShader
           .replace(
             "#include <common>",
             `#include <common>
-          varying vec3 vB; varying vec3 vZo; varying vec2 vF; varying float vT; float haOhr = 0.; vec3 hautSchatten(float s) { return pow(vec3(s), vec3(.6, .95, 1.08)); } uniform vec2 uS; uniform float uT, uA, uN, uF2; uniform vec4 uB; uniform vec3 uH; float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+          varying vec3 vB; varying vec4 vZo; varying vec2 vF; varying float vT; float haOhr = 0.; vec3 hautSchatten(float s) { return pow(vec3(s), vec3(.6, .95, 1.08)); } uniform vec2 uS; uniform float uT, uA, uN, uF2; uniform vec4 uB; uniform vec3 uH; float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
           float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }`,
           )
           .replace(
@@ -285,18 +289,20 @@ function makePerson(T, d, k, tex, o = {}) {
           vec2 hu = vUv * uS, px = fwidth(hu); float fine = 1. - smoothstep(.25, .8, max(px.x, px.y) * 1500.), fw = max(fwidth(vF.x), fwidth(vF.y)) * 2., fib = 1. - smoothstep(.4, 1.3, fw);
           float pore = mix(.5, vn(hu * 1500.), fine), lip = vZo.z * smoothstep(.04, .14, diffuseColor.r - diffuseColor.g), strand = mix(.5, vn(vF * 2.), fib) * .5 + .5 * mix(.5, vn(vF * .9 + 7.), 1. - smoothstep(.4, 1.3, fw * .45)), blot = vn(hu * 34.);
           float bA = clamp(smoothstep(0., 1., vB.x) * uB.a * (.62 + .22 * blot + .55 * strand), 0., .93), sA = smoothstep(.05, .95, vB.y + (strand - .5) * .5 * fib) * .9;
+          float fle = vn(hu * 95. + 3.);
+          diffuseColor.rgb *= mix(vec3(1.), vec3(1.05, .82, .79), clamp(vZo.w * (.45 + .75 * blot) + (fle - .5) * .26, 0., 1.)); diffuseColor.rgb *= .955 + .09 * fle;
           haOhr = vZo.x; diffuseColor.rgb *= mix(vec3(1.), vec3(1.1, .9, .86), vZo.x); diffuseColor.rgb *= mix(vec3(1.), vec3(.8, .66, .62), vB.z); diffuseColor.rgb *= .95 + .1 * pore; diffuseColor.rgb *= mix(vec3(1.), vec3(1.02, .8 - .22 * uT, .76 - .24 * uT), vT); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .25 + uB.rgb * uB.rgb * .75, bA); diffuseColor.rgb = mix(diffuseColor.rgb, uH * (.75 + .5 * strand), sA);`,
           )
           .replace(
             "#include <roughnessmap_fragment>",
-            "#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + .04 + (pore - .5) * .22 + (blot - .5) * .14 + max(bA, sA) * .3 - vZo.y * (.1 + .16 * blot) - lip * .24, .2, 1.);",
+            "#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + .04 + (pore - .5) * .34 + (fle - .5) * .16 + (blot - .5) * .12 + max(bA, sA) * .3 - vZo.y * (.1 + .16 * blot) - lip * .24, .2, 1.);",
           )
           .replace(
             "#include <normal_fragment_maps>",
             // Kleinstrelief: Poren und feine Fältchen fangen das Licht einzeln
             `#include <normal_fragment_maps>
             #if STUFE > 1
-            { float ph = (vn(hu * 900.) * .8 + vn(hu * vec2(2300., 1900.)) * .5) * fine * (1. - .6 * lip) * (1. - bA); normal = perturbNormalArb(-vViewPosition, normal, vec2(dFdx(ph), dFdy(ph)) * .02, faceDirection); }
+            { float ph = (vn(hu * 420.) * .7 + vn(hu * 900.) * .8 + vn(hu * vec2(2300., 1900.)) * .5) * fine * (1. - .6 * lip) * (1. - bA); normal = perturbNormalArb(-vViewPosition, normal, vec2(dFdx(ph), dFdy(ph)) * .034, faceDirection); }
             #endif`,
           )
           .replace("#include <lights_fragment_begin>", T.ShaderChunk.lights_fragment_begin.replace(/(directLight\.color \*= )(all\( bvec2\( directLight\.visible, receiveShadow \) \) \? getShadow\( spotShadowMap[^;]*);/, "$1hautSchatten($2);"))
@@ -323,7 +329,7 @@ function makePerson(T, d, k, tex, o = {}) {
     if (m.kind == "eyelashes")
       mat.onBeforeCompile = (s) => {
         // nur die Deckkraft der Textur nutzen, sonst helle Säume
-        s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "diffuseColor.a *= smoothstep(.15, .8, texture2D(map, vUv).a) * .8;");
+        s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "diffuseColor.a *= smoothstep(.3, 1., texture2D(map, vUv).a) * .62;");
       };
     if (hair) {
       mat.alphaTest = 0.3;
@@ -801,22 +807,24 @@ function makePerson(T, d, k, tex, o = {}) {
     const c = (L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist),
       sx = H.s == "Right" ? -1 : 1,
       quer = L1 * Math.sqrt(Math.max(0, 1 - c * c)),
-      pole = V(sx * 0.75, -0.85, -0.25);
+      pole = V(sx * 0.4, -0.85, -0.5);
     pole.addScaledVector(dir, -pole.dot(dir)).normalize();
-    // Hand auf dem Tisch: Ellbogen so tief sinken lassen, dass der Unterarm gerade noch über der Tischkante liegt
-    const auf = Math.min(1, Math.max(0, (13 - H.wp.y * S + 125) / 6));
+    // Hand auf oder über dem Tisch: Ellbogen nach hinten statt zum Nachbarn, so tief, dass der Unterarm noch über der Tischkante liegt
+    const auf = Math.min(1, Math.max(0, (50 - H.wp.y * S + 125) / 20));
     if (auf > 0) {
-      const tief = V(sx * 0.35, -1, -0.12),
-        ziel = 129.5 / S - p[a].y - dir.y * L1 * c;
+      const hin = V(sx * 0.1, 0.45, -1),
+        tief = V(sx * 0.02, -0.8, -1),
+        ziel = 131.5 / S - p[a].y - dir.y * L1 * c;
+      hin.addScaledVector(dir, -hin.dot(dir)).normalize();
       tief.addScaledVector(dir, -tief.dot(dir)).normalize();
       let u = 0,
         o = 1;
       for (let i = 0; i < 6; i++) {
         const m = (u + o) / 2;
-        v1.copy(pole).lerp(tief, m).normalize();
+        v1.copy(hin).lerp(tief, m).normalize();
         v1.y * quer > ziel ? (u = m) : (o = m);
       }
-      pole.lerp(tief, u * auf).normalize();
+      pole.lerp(hin.lerp(tief, u).normalize(), auf).normalize();
     }
     const e = dir
       .clone()
@@ -1006,7 +1014,8 @@ function makePerson(T, d, k, tex, o = {}) {
         offen = auf;
         if (!fpv) mund.forEach((h) => (h.visible = auf));
       }
-      const w = [0.05 * Math.max(0, welle(0.29, 0.67)), 0, 0, 0, 0.09 * Math.max(0, welle(0.37, 0.83))];
+      const ernst = Math.min(1, (a[1] || 0) * 3 + (a[2] || 0) * 2 + (a[5] || 0) * 2 + (a[7] || 0) * 2 + (a[0] || 0) * 2), // freundliche Ruhemiene, solange nichts anderes im Gesicht steht
+        w = [(1 - ernst) * (0.2 + 0.05 * Math.sin(n0 * 7)) + 0.07 * Math.max(0, welle(0.29, 0.67)), 0, 0, 0, 0.09 * Math.max(0, welle(0.37, 0.83))];
       faces.forEach((m) => {
         for (let i = 0; i < m.morphTargetInfluences.length; i++) m.morphTargetInfluences[i] = i == 3 ? leb.lid : (a[i] || 0) + (w[i] || 0);
       });
