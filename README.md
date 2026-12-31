@@ -10,6 +10,7 @@ Spielen: https://alex9738.github.io/deckelflug/
 | --- | --- | --- |
 | **Klassisch** | bis 4 | 1 gegen 1 bis 2 gegen 2. Geht auch solo gegen den Computer oder zu mehreren an einem Handy. |
 | **Große Runde** | bis 16 | Der Tisch wächst mit der Spielerzahl, alle zielen gleichzeitig, dann fliegen alle Korken auf einmal. |
+| **Letzter am Tisch** | 4 bis 16 | Große Runde mit Rausfliegen: Wer am wenigsten trifft, steht auf, der Tisch wird kleiner. Ausgeschiedene stellen Hindernisse auf. |
 
 Fehlende Mitspieler übernimmt der Computer. Fällt jemand aus, geht es weiter, und wer den Link wieder öffnet, ist wieder dabei. Nach dem Spiel kommen alle zurück in dieselbe Lobby.
 
@@ -45,6 +46,8 @@ Ein mittlerer Spieler gewinnt gegen Locker 80 %, gegen Schwer 42 % und gegen Pro
 
 Der Gastgeber stellt in der Lobby die Spielerzahl ein (2 bis 16). Danach richten sich Tischgröße, Plätze, Farben, Figuren und Kamera. Kommen mehr Leute, wächst die Zahl von selbst, freie Plätze spielt der Computer.
 
+Jeder Platz hat dieselben Felder wie die klassische Matte: 1, 2, 3 und zwischen seinen zwei Flaschen die Theke mit 4 Punkten.
+
 Alle schnippen gleichzeitig, jeder gegen jeden. So wartet niemand, eine Partie dauert mit 16 Leuten kaum länger als mit 2, und Verzögerung im Netz stört nicht.
 
 Gemessen mit getrennten Browsern auf einem Rechner (`tools/messen.py`):
@@ -67,9 +70,10 @@ Kein Build nötig, ein einfacher Webserver genügt: `python3 -m http.server 8123
 - `feld.js`: die Matte. Zeichnung und Wertung kommen aus denselben Maßen (`MASS`).
 - `regeln.js`: die Regeln des klassischen Spiels als reine Logik, dazu Freibier und Verteilung des Computers
 - `spiele.js`: Anmeldung der Spielarten und Leitung einer Runde. Oben in der Datei steht, wie sich eine Spielart anmeldet.
-- `spiele/`: je Spielart eine Datei
+- `spiele/rundtisch.js`: der runde Tisch für viele (Szene, Flug, Kamera, Ablauf). `spiele/runde.js` und `spiele/letzter.js` bringen nur noch ihre Regeln mit.
 - `spiele/plaetze.js`: Rundensystem. Macht aus einer Spielerzahl Farben, Plätze, Tischgröße und Reihenfolge.
 - `bar.js`: Licht, Spiegelungen und Laden der Kneipe, `person.js`: Menschen, `leute.js`: Gäste rund um den Tisch, `flug.js`: räumlicher Flug der Korken, `net.js`: Verbindung
+- `qr.js`: QR-Code des Einladungslinks für die Lobby, `zuruf.js`: kurze Sprüche an alle während des Spiels
 - `raum/`: die Kneipe. Gebaut und beleuchtet in Blender mit den Skripten in `tools/blender/`, das Licht steckt fertig in den Bildern.
 
 **Neue Spielart:** Datei in `spiele/` anlegen, sich darin mit `DFGames.add({…})` anmelden und die Datei in `index.html` an zwei Stellen eintragen (Skriptliste und Nachladeliste darunter).
@@ -106,12 +110,13 @@ Einrichten steht oben in `tools/play.py`. Alles auf einmal: `sh tools/alles.sh`.
 - `runde.py [Breite] [Höhe]`: alle Spielarten nacheinander, prüft Aufräumen und Zeichenaufwand
 - `viele.py`: mehr Leute als Plätze, Zuschauen, Durchwechseln
 - `handy.py`: kleine und große Handys, Drehen, Zurückwischen, App-Wechsel, alte Einladungslinks
+- `zuruf.py`: QR-Code in der Lobby, Zurufe in beiden Spielarten
 - `messen.py <Spieler> [Verzögerung] [Schwankung] [netz]`: Verkehr und Bildrate der Großen Runde
 - `laden.py`: Ladezeit bei langsamem Netz (LTE etwa 4 s, schwaches 4G etwa 11 s, 3G etwa 27 s) und Herunterregeln der Grafik
 - `online.py [Handys] [Zufallszahl]`: klassische Partie mit mehreren Browsern, Neuladen beim Zielen, in der Wertung, beim Freibier und beim Verteilen
 - `smoke.py`, `fuzz.py`: klassisches Spiel in allen Besetzungen, Zufallstest der Physik
 - `node.js "SIM.series('ki','ki',1,30)"`: ganze Partien ohne Browser mit echter Physik, misst Trefferquoten und Dauer
-- `regeln_test.js`, `feld_test.js`: Regeln und Matte, `regeln_sim.js`: Partielänge schnell durchrechnen
+- `regeln_test.js`, `feld_test.js`: Regeln und Matte, `rundtisch_test.js`, `letzter_test.js`: runder Tisch und Rausfliegen, `regeln_sim.js`: Partielänge schnell durchrechnen
 - `feld_bild.py`: Bilder der Matte aus mehreren Blickwinkeln
 
 ## Fremde Teile

@@ -2649,6 +2649,7 @@ th.length > 1
       if (id == host() && men.length && (!R || R.id != m.r) && !tot[m.r]) spielAuf(m.g, m.pl, m.r);
       return;
     }
+    if (m.m == "emo") return zuruf(id, m.i);
     if (m.m == "home") {
       if (id == host()) heim();
       return;
@@ -2761,10 +2762,11 @@ th.length > 1
   const count = (k) => net.players.filter((p) => p.k == k).length,
     platz = () => Math.max(2, Math.ceil(net.players.length / 2)); // so viele dürfen in ein Team
   const lobbySend = () => (say({ m: "lobby", players: net.players, S: { lvl: S.lvl, extras: S.extras }, g: net.g, N: net.N }), lobby());
+  const mind = () => Math.max(2, DFGames.get(net.g).min || 2); // so viele Plätze braucht die gewählte Spielart
   // Spielerzahl setzen. Ab fünf passt Klassisch nicht mehr für alle, dann schlägt die Lobby die Große Runde vor
   function zahl(n) {
     const v = net.N;
-    net.N = clamp(n, 2, DFPlaetze.MAX);
+    net.N = clamp(n, mind(), DFPlaetze.MAX);
     if (v <= 4 && net.N > 4 && !locked() && net.g == DFGames.list[0].id) net.g = "runde";
   }
   const rejoin = () => {
@@ -2871,6 +2873,7 @@ th.length > 1
     caps.forEach((c) => bar.sn.remove(c.m));
     caps = [];
     $("note").hidden = true;
+    $("dock").classList.add("off"); // sonst liegen die Knöpfe über der nächsten Spielart
     hud();
   }
   // Meldung nur auf diesem Handy
@@ -3020,11 +3023,12 @@ th.length > 1
           b.innerHTML = `<svg viewBox="0 0 48 48" fill="none" aria-hidden="true">${d.icon}</svg>`;
           n.textContent = d.name;
           const m = document.createElement("small");
-          m.textContent = "bis " + (d.max || 4);
+          m.textContent = (d.min > 2 ? d.min + " " : "") + "bis " + (d.max || 4);
           b.append(n, m);
           b.onclick = () => {
             if (!amHost() || locked()) return;
             net.g = d.id;
+            zahl(net.N);
             lobbySend();
             snd.tick(1);
           };
@@ -3124,7 +3128,7 @@ th.length > 1
       k = JSON.stringify([N, D.id, h, ich, net.players.map((p) => [p.id, p.name, live(p.id)])]);
     if (k == plk) return;
     plk = k;
-    $("onn-").disabled = !ich || N <= Math.max(2, D.tisch ? 2 : net.players.length);
+    $("onn-").disabled = !ich || N <= Math.max(mind(), D.tisch ? 2 : net.players.length);
     $("onn+").disabled = !ich || N >= DFPlaetze.MAX;
     $("onzahl").textContent = N;
     $("onzahl").nextSibling.textContent = " Spieler";
@@ -3171,8 +3175,34 @@ th.length > 1
     lobbySend();
   };
   $("onset").onclick = () => page("pgopt");
+  // Zurufe an alle, solange online gespielt wird
+  const rufe = DFZuruf({
+    ich: () => myId,
+    senden: (i) => {
+      say({ m: "emo", i });
+      zuruf(myId, i);
+    },
+  });
+  function zuruf(id, i) {
+    const p = net && locked() && net.players.find((q) => q.id == id),
+      s = p && R ? R.players.findIndex((q) => q.id == id) : -1;
+    if (p && rufe.zeig(id, p.name, s < 0 ? COL[p.k] : DFPlaetze.COL[s], i)) snd.tick(0.5);
+  }
+  setInterval(() => rufe.an(net && locked() ? $(R ? "gmenu" : "menu") : null), 300);
+  const einladung = () => WEB.replace(/.*/, location.origin + location.pathname) + net.c.link;
+  // QR-Code: Freunde am selben Tisch halten nur die Handykamera hin
+  $("onqr").onclick = () => {
+    const m = $("qr").hidden && window.DFQR ? DFQR(einladung()) : null,
+      s = $("qr").firstElementChild;
+    $("qr").hidden = !m;
+    $("onqr").setAttribute("aria-expanded", !!m);
+    if (!m) return;
+    s.setAttribute("viewBox", `0 0 ${m.length + 8} ${m.length + 8}`);
+    s.lastElementChild.setAttribute("d", m.flatMap((r, y) => r.map((d, x) => (d ? `M${x + 4} ${y + 4}h1v1h-1z` : ""))).join(""));
+    $("qr").scrollIntoView({ block: "nearest" });
+  };
   $("onlink").onclick = async () => {
-    const u = WEB.replace(/.*/, location.origin + location.pathname) + net.c.link,
+    const u = einladung(),
       done = (x) => {
         $("onlt").textContent = x;
         setTimeout(() => ($("onlt").textContent = "Link verschicken"), 2200);
@@ -3198,7 +3228,7 @@ th.length > 1
       const da = net.players.filter((p) => live(p.id)), // wer offline ist, bekommt keinen Platz, solange andere warten
         wer = DFPlaetze.wahl(da.length > 1 ? da : net.players, D.tisch ? net.N : D.max, D.teams ? D.max / 2 : undefined),
         l = wer.map(({ id, name, k }) => ({ id, name, k })),
-        pl = D.tisch ? DFPlaetze.auffuellen(l, net.N) : l,
+        pl = D.tisch ? DFPlaetze.auffuellen(l, Math.max(net.N, mind())) : l,
         r = DFNet.id();
       wer.forEach((p) => (p.z = (p.z || 0) + 1));
       say({ m: "start", g: D.id, pl, r });
