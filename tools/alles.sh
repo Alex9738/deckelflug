@@ -10,6 +10,7 @@ run tisch node tools/rundtisch_test.js
 run raus node tools/letzter_test.js
 run knoten node tools/node.js "SIM.series('mit','ki',1,8,2)"
 run rauch $PY tools/smoke.py
+run start $PY tools/start.py
 run zufall $PY tools/fuzz.py 1200
 wait # in Schüben, sonst wird der Rechner zu voll
 run online2 $PY tools/online.py 2 1

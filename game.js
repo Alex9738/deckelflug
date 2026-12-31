@@ -29,7 +29,7 @@
   const T = window.THREE,
     calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
   let bar = null,
-    men = [],
+    men = [], // vier Leute, je Ecke einer: Team + 2 * Ecke. Lücken, bis alle geladen sind
     leib = [], // Körperdaten: 0 und 1 von Anfang an, weitere Gäste unter ihrem Namen
     G = null,
     caps = [],
@@ -51,7 +51,11 @@
     bots = [[], []],
     trans = null,
     tray = null;
-  const sgn = (k) => (k ? -1 : 1),
+  const sgn = (k) => (k & 1 ? -1 : 1), // Platz 0 bis 3: gerade = Blau, ungerade = Rot
+    HANDY = navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 1000, // wie klein in bar.js
+    LINKS = 33, // so weit sitzen die beiden eines Teams von der Tischmitte weg
+    seitX = (f) => (f > 1 ? LINKS : -LINKS),
+    sitz = (d) => d.team + 2 * d.ecke, // wer an dieser Ecke sitzt
     clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
     lerp = (a, b, k) => a + (b - a) * k,
     ease = (u) => u * u * (3 - 2 * u),
@@ -60,12 +64,14 @@
   /* Ton: kurze Geräusche statt Dateien. Der AudioContext entsteht erst bei einer Berührung (iOS). */
   const puff = (...a) => !quiet && bar && bar.puff(...a);
   let quiet = false, // true, während der Computer im Kopf probiert
+    demo = false, // im Startbild spielen die beiden am Tisch von allein, siehe demoAn()
+    still = false, // true, während diese Partie rechnet: kein Ton, kein Rütteln, keine Meldung
     out = null,
     nb = null,
     rub = null;
   const last1 = {},
     bus = () => {
-      if (!S.sound || quiet || !ac || ac.state != "running") return null;
+      if (!S.sound || quiet || still || !ac || ac.state != "running") return null;
       return out;
     },
     // gleiche Geräusche nicht übereinander stapeln
@@ -230,25 +236,26 @@
   };
   const buzz = (n) => {
     try {
-      !quiet && navigator.vibrate && navigator.vibrate(n);
+      !quiet && !still && navigator.vibrate && navigator.vibrate(n);
     } catch (e) {}
   };
 
   /* Spielablauf */
-  const duo = (k) => S.mode == 2 || (S.mode == 3 && !k) || (S.mode == 4 && !!k), // Team k hat zwei Spieler
+  const stufe = () => (demo ? 1 : S.lvl); // Stärke des Computers
+  const duo = (k) => !demo && (S.mode == 2 || (S.mode == 3 && !k) || (S.mode == 4 && !!k)), // Team k hat zwei Spieler
     tn = (k) => (duo(k) ? S.names[k] + " + " + S.names[k + 2] : S.mode == 0 && k ? "Computer" : S.names[k]);
   /* Der Stand G ist reines JSON und online für alle gleich.
      akt = Abschnitt: karten, ziel, wertung, joker, verteilen, trinken, ende. nr zählt jeden Abschnitt.
      r = Stand der Regeln (regeln.js), dran = wer gerade schnippt, w = Wertung der Runde.
      In „ziel“ rechnet, wer dran ist, sonst der Gastgeber. Alle anderen schicken nur ihre Wahl. */
   const team = () => G.dran.team,
-    isAI = () => (net && net.run ? gone() && !far() : S.mode == 0 && team() == 1);
+    isAI = () => demo || (net && net.run ? gone() && !far() : S.mode == 0 && team() == 1);
   const who = () => {
     if (net && net.run && G.akt != "ziel" && G.akt != "karten") return (net.players.find((p) => p.id == boss()) || {}).name || "den Gastgeber";
     return duo(team()) ? S.names[team() + 2 * G.dran.spieler] : tn(team());
   };
   function table(ev) {
-    if (!S.extras) return [];
+    if (!S.extras || demo) return [];
     const o = [],
       far = ev == "wander" ? 13 : 0; // Platz, den das wandernde Glas braucht
     for (const [k, q] of [
@@ -280,7 +287,7 @@
     flummi: ["Gummi-Abend!", "Heute prallt alles doppelt so gern."],
   };
   const pickEv = () => {
-      if (!S.extras) return "";
+      if (!S.extras || demo) return "";
       G.seen = G.seen || [];
       let k = Object.keys(EV).filter((e) => !G.seen.includes(e)); // erst alle einmal, dann von vorn
       if (!k.length) (G.seen = [G.ev]), (k = Object.keys(EV).filter((e) => e != G.ev));
@@ -305,6 +312,7 @@
     }, ms);
   }
   function toast(h, p) {
+    if (still) return;
     if (net && net.run && !applying) say({ m: "toast", h, p });
     $("toast").innerHTML = "<b></b><span></span>";
     $("toast").firstChild.textContent = h;
@@ -331,7 +339,31 @@
     }
     for (const c of caps) if (c.cup) (c.x = c.cup.x), (c.z = c.cup.z); // Korken im Glas fährt mit
   }
+  /* Startbild: Die beiden am Tisch sind schon mitten in einer Partie. Sie läuft über denselben Ablauf wie das echte Spiel,
+     nur entscheidet auf beiden Seiten der Computer. Ein echtes Spiel, eine Runde oder eine Einladung räumt sie ab. */
+  function demoAn() {
+    const n = () => 2 + ((Math.random() * 4) | 0),
+      r = DFRegeln.neu({ start: Math.random() < 0.5 ? 0 : 1, spieler: [1, 1] }),
+      f = [0, 1].map(() => [n(), n()]);
+    demo = still = true;
+    cur = shot = drag = null;
+    G = { nr: G ? G.nr : 0, r: { ...r, flaschen: f, getrunken: f.map((q) => 2 * r.schluck - q[0] - q[1]) }, dran: { team: 0, spieler: 0, ecke: 0, korken: [], rest: 0 }, obs: [], ev: "", seen: [], wer: naechste };
+    besetze();
+    fresh();
+    stat();
+    neueRunde();
+    still = false;
+  }
+  function demoAus() {
+    if (!demo) return;
+    demo = false;
+    leer();
+    men.forEach((m) => (m.st.mood = "idle"));
+    $("msgs").classList.remove("unten", "ziel");
+  }
+  const demoSoll = () => !calm && !demo && !R && (men.filter(Boolean).length == 4 || (men.length && t > 5)) && !$("setup").hidden && (!G || (G.over && !net)) && !(net && net.run);
   function newGame() {
+    demoAus();
     const nr = G ? G.nr : 0;
     G = { nr, r: DFRegeln.neu({ start: 0, spieler: [0, 1].map((k) => (duo(k) ? 2 : 1)) }), dran: { team: 0, spieler: 0, ecke: 0, korken: [], rest: 0 }, obs: [], ev: "", seen: [], wer: naechste };
     besetze();
@@ -360,14 +392,14 @@
     zeig.stufe = -1;
     $("msgs").classList.toggle("unten", G.akt == "trinken"); // Gesicht frei lassen
     $("msgs").classList.toggle("ziel", G.akt == "ziel");
-    if (G.akt == "ziel" && !G.r.schuss) $("toast").className = "";
+    if (G.akt == "ziel" && !G.r.schuss && !demo) $("toast").className = "";
     if (G.akt == "ziel") return richte();
     cur = shot = null;
     phase = "idle";
-    if (G.akt == "ende") return schluss();
+    if (G.akt == "ende") return demo ? moods(...(G.r.sieger ? ["sad", "cheer"] : ["cheer", "sad"])) : schluss();
     $("note").hidden = true;
     $("say").className = "";
-    if (G.akt == "wertung") $("toast").className = ""; // die Schilder am Tisch sagen es jetzt
+    if (G.akt == "wertung" && !demo) $("toast").className = ""; // die Schilder am Tisch sagen es jetzt
     hud();
   }
   // Nächster Schuss oder, wenn alle dran waren, die Wertung
@@ -395,13 +427,10 @@
       nr = n.find((i) => caps[i].k == k && caps[i].i == G.dran.ecke) ?? n.find((i) => caps[i].k == k) ?? n[0];
     cur = caps[nr];
     if (cur.st == "go" && rim(cur) > -W.R - 0.6 && !far()) setCap(cur.x, cur.z); // halb von der Matte gerutscht: zurechtlegen
-    if ((shot && shot.k != k) || !shot) trans = { t, from: bar.cam.position.clone(), look: look.clone(), s: sgn(k) };
+    if (!demo && ((shot && shot.k != k) || !shot)) trans = { t, from: bar.cam.position.clone(), look: look.clone(), s: sgn(k) };
     shot = null;
     if (men.some((m) => /cheer|sad/.test(m.st.mood) && t - m.st.since < 1)); // Reaktion auf den letzten Schuss läuft noch
-    else if (Math.random() < 0.35 && men[1 - k]) {
-      men[1 - k].st.mood = "drink";
-      men[1 - k].st.since = t;
-    } else if (men[1 - k]) men[1 - k].st.mood = "idle";
+    else men.forEach((m, i) => (i & 1) != k && (m.st.mood = "idle"));
     phase = "aim";
     aiT = t + 2.1;
     plan = null;
@@ -545,7 +574,7 @@
   function shoot(a, p) {
     if (cur.st == "fly") return;
     lande();
-    shot = { k: team(), x: cur.x, z: cur.z, a, t, p, c: cur, sx: sp[0], sy: sp[1] };
+    shot = { k: team(), f: sitz(G.dran), x: cur.x, z: cur.z, a, t, p, c: cur, sx: sp[0], sy: sp[1] };
     phase = "flick";
     if (net && net.run && !applying) say({ m: "shot", a, p, sp, x: cur.x, z: cur.z, c: caps.indexOf(cur), nr: G.nr, t, obs: G.obs });
     if (!tip && !isAI() && !far()) tip = 1;
@@ -592,7 +621,7 @@
   const moods = (a, b) => {
     if (net && net.run && !applying) say({ m: "mood", a, b });
     men.forEach((m, i) => {
-      m.st.mood = [a, b][i];
+      m.st.mood = [a, b][i & 1];
       m.st.since = t;
     });
   };
@@ -676,7 +705,7 @@
   /* Entscheiden. Jeder darf nur für sein eigenes Team wählen, es gilt die erste Antwort. */
   const FRIST = { karten: 12, wertung: 12, verteilen: 12 },
     // Computer oder niemand da: dann entscheidet der Computer
-    kiTeam = (k) => (net && net.run ? ![k, k + 2].some((i) => live(net.seats[i])) : S.mode == 0 && k == 1),
+    kiTeam = (k) => demo || (net && net.run ? ![k, k + 2].some((i) => live(net.seats[i])) : S.mode == 0 && k == 1),
     // Teams, für die an diesem Handy gewählt wird
     meine = () => (net && net.run ? [0, 1].filter((k) => [k, k + 2].some((i) => net.seats[i] == myId)) : [0, 1].filter((k) => !kiTeam(k))),
     frist = () => FRIST[G.akt] * (net ? 1 : 2) - (G.akt == "wertung" && ![0, 1].some((k) => DFRegeln.darfJoker(G.r, G.w, k)) ? (net ? 5 : 12) : 0);
@@ -731,9 +760,10 @@
     snd.win();
     akt("ende", { over: 1 });
   }
-  const DAUER = (a) => (a.art == "theke" ? 3.4 : 2.7);
+  const DAUER = (a) => (a.art == "theke" ? 4.7 : 3.4); // Greifen, trinken und abstellen dauert 3,3 Sekunden
   // Läuft in jedem Bild. Alle zeigen den Abschnitt, weiter schaltet nur, wer rechnet.
   function schritt() {
+    if (demo && G.akt == "ende" && t - aktT > 6) return demoAn();
     if (G.akt == "ziel" || G.akt == "ende") return;
     const z = t - aktT;
     uhr(z);
@@ -751,10 +781,10 @@
       if (G.karten.zug != null) z > 3.4 && neueRunde();
       else if (z > (isAI() ? 1.5 : frist())) ziehen(Math.random() < 0.5 ? 0 : 1);
     } else if (G.akt == "wertung") {
-      const warten = net && net.run ? [...new Set(net.seats)].filter((id) => live(id) && !G.ok[id]).length : !G.ok.hier;
+      const warten = net && net.run ? [...new Set(net.seats)].filter((id) => live(id) && !G.ok[id]).length : !demo && !G.ok.hier;
       if (z < 1.4 || (warten && z < frist())) return;
       // Beide entscheiden mit demselben Wissen, gespielt wird danach
-      const will = [0, 1].map((k) => (kiTeam(k) ? DFRegeln.kiJoker(G.r, G.w, k, [2, 4, 4][S.lvl]) : G.jok[k]));
+      const will = [0, 1].map((k) => (kiTeam(k) ? DFRegeln.kiJoker(G.r, G.w, k, [2, 4, 4][stufe()]) : G.jok[k]));
       if (!will[0] && !will[1]) return verteilen();
       let r = G.r,
         w = G.w;
@@ -771,7 +801,8 @@
   function schluck(i) {
     const a = G.ablauf[i];
     zeig.voll = false;
-    men.forEach((m, k) => ((m.st.mood = k == a.team ? "drink" : "idle"), (m.st.since = t)));
+    // Jeder trinkt nur aus der Flasche seiner Ecke
+    men.forEach((m, f) => ((m.st.mood = (f & 1) == a.team && a.getrunken[f >> 1] ? "drink" : "idle"), (m.st.since = t)));
     const h = a.art == "theke" ? "Theke!" : sips(a.getrunken[0] + a.getrunken[1]);
     tell(h, a.art == "theke" ? tn(a.team) + vb(a.team, " trinken", " trinkt") + " aus und" + vb(a.team, " bekommen", " bekommt") + " zwei volle Flaschen." : tn(a.team) + vb(a.team, " trinken.", " trinkt."));
     hud();
@@ -1449,24 +1480,24 @@ th.length > 1
   function ideas() {
     const k = team(),
       s = sgn(k),
-      L = AI[S.lvl],
+      L = AI[stufe()],
       list = [],
       wet = G.ev == "nass" ? 0.62 : 1,
       gl = G.obs.find((o) => o.k == "glas");
     for (const nr of G.dran.korken) {
       const c = caps[nr],
         // räumen, was auf der eigenen Seite für die anderen zählt; Profi auch Korken, die drüben noch warten
-        ziele = S.lvl ? caps.filter((o) => o != c && o.st == "go" && !o.cup && (liegt(o)?.seite == k || (S.lvl > 1 && o.k != k && DFFeld.ecke(o.x, o.z, W.R)?.seite == 1 - k))) : [],
+        ziele = stufe() ? caps.filter((o) => o != c && o.st == "go" && !o.cup && (liegt(o)?.seite == k || (stufe() > 1 && o.k != k && DFFeld.ecke(o.x, o.z, W.R)?.seite == 1 - k))) : [],
         teil = [];
-      for (const e of ziele) for (const b of lanes(e, c)) for (const f of liegt(e) ? (S.lvl > 1 ? [0.4, 0.65, 0.9] : [0.6, 0.85]) : [0.95]) teil.push({ ...b, nr, p: f, sx: 0, sy: f > 0.5 ? -0.8 : 0 });
+      for (const e of ziele) for (const b of lanes(e, c)) for (const f of liegt(e) ? (stufe() > 1 ? [0.4, 0.65, 0.9] : [0.6, 0.85]) : [0.95]) teil.push({ ...b, nr, p: f, sx: 0, sy: f > 0.5 ? -0.8 : 0 });
       const n = Math.min(teil.length, L.n) * 0.6 + L.n / G.dran.korken.length;
       if (teil.length > L.n * 0.8) teil.sort(() => Math.random() - 0.5).splice((L.n * 0.8) | 0);
       for (let i = 0; teil.length < n; i++) {
-        const theke = S.lvl > 1 && i % 5 == 4,
+        const theke = stufe() > 1 && i % 5 == 4,
           X = gauss() * (theke ? 1 : 5),
-          Z = -s * (theke ? W.GZ : L.z + gauss() * (S.lvl ? 5 : 9)),
-          sx = S.lvl && i % 3 == 1 ? (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6) : 0,
-          hop = S.lvl && gl && i % 7 == 6 ? 0.95 : 0,
+          Z = -s * (theke ? W.GZ : L.z + gauss() * (stufe() ? 5 : 9)),
+          sx = stufe() && i % 3 == 1 ? (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6) : 0,
+          hop = stufe() && gl && i % 7 == 6 ? 0.95 : 0,
           f = 0.94 + Math.random() * 0.14;
         teil.push({
           nr,
@@ -1484,7 +1515,7 @@ th.length > 1
   }
   // Wird in jedem Bild aufgerufen, solange der Computer dran ist: denken, Ecke wählen, zielen, ziehen, loslassen
   function ai() {
-    const L = AI[S.lvl] || AI[1];
+    const L = AI[stufe()] || AI[1];
     if (!plan) plan = { list: ideas(), i: 0, done: [], a0: A, until: Math.max(aiT, t + 0.5) };
     const q = plan;
     if (!q.best) {
@@ -1538,6 +1569,38 @@ th.length > 1
     offx = 0,
     lies = 0; // wer die Schrift auf der Matte gerade richtig herum liest
   const ZK = { x: 0.1, h: 108, d: 88, l: 78, f: 62, o: 0.045 }; // Zielkamera
+  // Freier Platz im Startbild, gemessen höchstens zweimal pro Sekunde
+  let freiT = -9,
+    freiR = null;
+  function luecke() {
+    if (freiR && t - freiT < 0.5) return freiR;
+    freiT = t;
+    const q = ["pgnet", "pgmain", "pgopt", "pgrules", "pgspiel"].map($).find((e) => !e.hidden && e.offsetHeight),
+      b = q && q.getBoundingClientRect(),
+      w = innerWidth,
+      h = innerHeight,
+      l = $("logo").hidden ? 0 : Math.min(h * 0.16, $("logo").getBoundingClientRect().bottom),
+      voll = { y: 0, h, w };
+    if (!b) return (freiR = voll);
+    if (h > w * 1.1) return (freiR = b.top - l > h * 0.22 ? { y: l, h: b.top - l, w } : { ...voll, h: h * 0.55 });
+    return (freiR = b.left > w * 0.4 ? { y: 0, h, w: b.left } : voll);
+  }
+  // Kürzester Abstand, bei dem Köpfe und Schultern von beiden in den Platz f passen. x, y = Mitte des Paars im Bild
+  const PAAR = [-1, 1].flatMap((s) => [[-33, 72, s * 146], [33, 72, s * 146], [-58, 26, s * 146], [58, 26, s * 146]]); // prettier-ignore
+  function passend(a, n, f, w, h, fov) {
+    const sa = Math.sin(a), ca = Math.cos(a), sn = Math.sin(n), cn = Math.cos(n), k = 0.5 / Math.tan(fov); // prettier-ignore
+    for (let d = 200; ; d += 12) {
+      let x0 = 9, x1 = -9, y0 = 9, y1 = -9; // prettier-ignore
+      for (const [x, y, z] of PAAR) {
+        const v = sa * x + ca * z,
+          r = Math.max(20, d - cn * v - sn * (y - 14)),
+          px = (((ca * x - sa * z) * k) / r) * (h / w),
+          py = ((cn * (y - 14) - sn * v) * k) / r;
+        (x0 = Math.min(x0, px)), (x1 = Math.max(x1, px)), (y0 = Math.min(y0, py)), (y1 = Math.max(y1, py));
+      }
+      if (d > 640 || (x1 - x0 < (f.w / w) * 0.94 && y1 - y0 < (f.h / h) * 0.94)) return { d, x: (x0 + x1) / 2, y: -(y0 + y1) / 2 };
+    }
+  }
   function camera(dt) {
     const c = bar.cam,
       w = innerWidth,
@@ -1548,18 +1611,26 @@ th.length > 1
       rate = 5,
       zoom = 52;
     if (phase == "menu" || !$("setup").hidden) {
-      const a = calm ? 0.7 : 0.7 + Math.sin(t * 0.13) * 0.35;
-      P.set(Math.sin(a) * 250, 95, Math.cos(a) * 250);
-      L.set(0, 22, 0);
-      o = tall > 1.1 ? 0.27 : 0;
+      // Beide Spieler passen in den Platz, den das Fenster frei lässt: hochkant darüber, quer links daneben
+      const f = luecke(),
+        hoch = tall > 1.1,
+        a = (hoch ? 0.42 : 1.12) + (calm ? 0 : Math.sin(t * 0.13) * (hoch ? 0.12 : 0.2)),
+        n = hoch ? 0.55 : 0.3, // Blick von oben
+        q = passend(a, n, f, w, h, ((hoch ? 1 : 0.81) * zoom * Math.PI) / 360);
+      P.set(Math.sin(a) * Math.cos(n) * q.d, 14 + Math.sin(n) * q.d, Math.cos(a) * Math.cos(n) * q.d);
+      L.set(0, 14, 0);
+      o = 0.5 - f.y / h - f.h / 2 / h + q.y;
+      ox = 0.5 - f.w / 2 / w + q.x;
       rate = 1.6;
     } else if (G && G.akt != "ziel" && G.akt != "trinken" && G.akt != "ende") {
       [o, zoom, rate, ox] = aktCam(tall, h);
     } else if (!$("note").hidden || (G && G.akt == "trinken")) {
       // Wer etwas tut, kommt ganz ins Bild, und zwar in den freien Teil über dem Fenster
-      const l = [0, 1].filter((k) => men[k] && men[k].st.mood != "idle").sort((a, b) => (men[a].st.mood == "sad") - (men[b].st.mood == "sad")),
+      const l = [0, 1, 2, 3].filter((k) => men[k] && men[k].st.mood != "idle").sort((a, b) => (men[a].st.mood == "sad") - (men[b].st.mood == "sad")),
         u = (t - (l.length ? men[l[0]].st.since || 0 : 0)) % 8.4,
-        k = l.length ? l[l.length > 1 && u > 4.6 ? 1 : 0] : 1,
+        l2 = l.filter((k) => (k & 1) != (l[0] & 1)), // die andere Seite, falls dort auch jemand etwas tut
+        k = l.length ? (l2.length && u > 4.6 ? l2[0] : l[0]) : 1,
+        zwei = !l.length || l.includes(k ^ 2), // beide eines Teams
         md = men[k] ? men[k].st.mood : "idle",
         [y0, y1, wd] = { cheer: [28, 126, 112], sad: [10, 104, 100], drink: [14, 110, 100] }[md] || [0, 104, 104],
         bx = $("note").hidden ? { left: 0, top: h * 0.86 } : $("note").getBoundingClientRect(),
@@ -1567,12 +1638,12 @@ th.length > 1
         up = quer ? h - 70 : Math.max(90, bx.top - 66),
         wf = quer ? bx.left : w,
         tn2 = 2 * Math.tan((c.fov * Math.PI) / 360),
-        d = Math.min(300, (Math.max((y1 - y0) / up, wd / wf) * h) / tn2),
+        d = Math.min(380, (Math.max((y1 - y0) / up, (wd + (zwei ? 62 : 0)) / wf) * h) / tn2),
         a = 0.42 + (calm ? 0 : Math.sin(t * 0.3) * 0.1),
         s = sgn(k),
         ym = (y0 + y1) / 2;
-      P.set(Math.sin(a) * d, ym + d * 0.12, s * 126 - s * Math.cos(a) * d);
-      L.set(0, ym, s * 126);
+      P.set(Math.sin(a) * d + (zwei ? 0 : seitX(k)), ym + d * 0.12, s * 126 - s * Math.cos(a) * d);
+      L.set(zwei ? 0 : seitX(k), ym, s * 126);
       o = 0.5 - (66 + up / 2) / h;
       ox = 0.5 - wf / 2 / w;
       rate = 2.6;
@@ -1702,7 +1773,7 @@ th.length > 1
         return { ...c, x: c.x + c.vx * l, z: c.z + c.vz * l, l: l * v };
       };
     slo = Math.max(0, slo - dt);
-    if (phase != "move" || !s || calm) slo = 0;
+    if (phase != "move" || !s || calm || demo) slo = 0;
     else {
       const c = s.c,
         e = end(c);
@@ -1741,18 +1812,23 @@ th.length > 1
   function people(dt) {
     const kf = 1 - Math.exp(-dt * 9),
       up = V(0, 1, 0);
+    const eigen = !demo && $("setup").hidden && G && G.akt == "ziel";
     men.forEach((m, k) => {
       const s = sgn(k),
+        x0 = seitX(k),
+        H0 = (x, y, z) => V(x0 + x * 0.72, y, z), // Hände: Neben jedem sitzt noch jemand, darum enger am Körper
         st = m.st,
         me =
-          (phase == "aim" && cur && team() == k && !placing) ||
-          (phase == "flick" && shot.k == k) ||
-          (phase == "move" && shot && shot.k == k && t - shot.t < 0.75),
+          (phase == "aim" && cur && sitz(G.dran) == k && !placing) ||
+          (phase == "flick" && shot.f == k) ||
+          (phase == "move" && shot && shot.f == k && t - shot.t < 0.75),
         fwd = V(0, 0, -s),
         right = V(s, 0, 0);
+      // Aus den Augen eines Spielers: Wer neben ihm sitzt, stünde der Kamera im Weg. Dann auch nichts rechnen
+      if (eigen && s * pos.z > 118 && !me) return void (m.g.visible = false);
       // Wer schnippt, rückt hinter seinen Korken: So kommt der Unterarm gerade von unten ins Bild und nicht quer über die Matte
-      st.platz = (st.platz || 0) + ((me ? (phase == "aim" ? cur : shot).x * HND.sx : 0) - (st.platz || 0)) * kf;
-      st.fern = (st.fern || 0) + ((me ? HND.sz : 0) - (st.fern || 0)) * kf;
+      st.platz = (st.platz ?? x0) + ((me ? (phase == "aim" ? cur : shot).x * HND.sx * (demo ? 0.65 : 1) : x0) - (st.platz ?? x0)) * kf;
+      st.fern = (st.fern || 0) + ((me && !demo ? HND.sz : 0) - (st.fern || 0)) * kf;
       m.g.position.x = st.platz;
       m.g.position.z = s * (151 + st.fern);
       let q, f, n;
@@ -1779,7 +1855,7 @@ th.length > 1
       const kg = kf * Math.min(1, 0.3 + tt * 3), // weich anfahren
         va = st.force == null ? st.va : st.force,
         en = 0.3 + 0.7 * Math.exp(-Math.max(0, tt - 2.5) / 2.5),
-        opp = men[1 - k],
+        opp = men[k ^ 1], // sitzt genau gegenüber
         slot = Math.floor((t + k * 3.7) / 6.5),
         inSlot = (t + k * 3.7) % 6.5;
       let roll = 0,
@@ -1793,7 +1869,7 @@ th.length > 1
         if (c) see = V(clamp(c.x, -90, 90), Math.max(c.y, -20), c.z);
         // zwischendurch dem Gegner ins Gesicht sehen, beim Zielen gespannt zusehen
         if (foe && (!c || (phase == "aim" && inSlot < 1.7 && !(drag && drag.pull)))) see = foe;
-        if (!c && inSlot > 4.6) see = slot % 2 ? V(s * 30, 0, s * 40) : V(s * 47, 30, s * 110);
+        if (!c && inSlot > 4.6) see = slot % 2 ? V(s * 30, 0, s * 40) : men[k ^ 2] ? men[k ^ 2].mouth().addScaledVector(up, 7) : V(0, 0, 0);
         if (c && phase == "aim" && drag && drag.pull) {
           lean = 0.24 + br;
           fc[5] = 0.3;
@@ -1858,27 +1934,27 @@ th.length > 1
           // beide Fäuste hoch
           f = up.clone().addScaledVector(fwd, 0.15);
           n = fwd.clone().addScaledVector(right, -0.5);
-          m.aim(0, V(s * 40, 98 + w * 5, s * 126), m.handQ(0, f, n), FI, kg);
+          m.aim(0, H0(s * 40, 98 + w * 5, s * 126), m.handQ(0, f, n), FI, kg);
           lean = -0.02 + w * 0.03;
         } else if (va == 1) {
           // Siegerfaust vor der Brust
           const e = Math.exp(-((tt * 1.1) % 1.6) * 3) * en;
           f = up.clone().addScaledVector(fwd, 0.35).addScaledVector(right, -0.25);
           n = right.clone().multiplyScalar(-1).addScaledVector(fwd, -0.3);
-          m.aim(0, V(s * 33, 50 - e * 13, s * 116), m.handQ(0, f, n), FI, 1 - Math.exp(-dt * (tt < 0.5 ? 9 : 16)));
+          m.aim(0, H0(s * 33, 50 - e * 13, s * 116), m.handQ(0, f, n), FI, 1 - Math.exp(-dt * (tt < 0.5 ? 9 : 16)));
           lean = 0.1 + e * 0.12;
         } else if (va == 2) {
           // Arme weit offen
           f = right.clone().addScaledVector(up, 0.75).addScaledVector(fwd, 0.35);
           n = up.clone().addScaledVector(fwd, 0.6).addScaledVector(right, -0.3);
-          m.aim(0, V(s * 66, 62 + w * 3, s * 116), m.handQ(0, f, n), m.curls.relax, kg);
+          m.aim(0, H0(s * 66, 62 + w * 3, s * 116), m.handQ(0, f, n), m.curls.relax, kg);
           lean = -0.06 + w * 0.02;
           roll = Math.sin(t * 2.1) * 0.08 * en;
         } else {
           // auf den Gegner zeigen und lachen
           f = fwd.clone().addScaledVector(up, 0.12).addScaledVector(right, -0.2);
           n = right.clone().multiplyScalar(-1).addScaledVector(up, -0.4);
-          m.aim(0, V(s * 27, 53 + w * 1.6, s * 82), m.handQ(0, f, n), (m.fp1 = m.fp1 || m.fist(0, 1)), kg);
+          m.aim(0, H0(s * 27, 53 + w * 1.6, s * 82), m.handQ(0, f, n), (m.fp1 = m.fp1 || m.fist(0, 1)), kg);
           lean = 0.12 + ha * 0.04;
           roll = 0.1;
         }
@@ -1901,7 +1977,7 @@ th.length > 1
           // Kopf schütteln, Hände auf dem Tisch
           f = fwd.clone().multiplyScalar(0.75).addScaledVector(right, -0.6).addScaledVector(up, -0.05);
           n = up.clone().multiplyScalar(-1);
-          m.aim(0, V(s * 30, 3.4, s * 124), m.handQ(0, f, n), m.curls.relax, kg);
+          m.aim(0, H0(s * 30, 3.4, s * 124), m.handQ(0, f, n), m.curls.relax, kg);
           lean = 0.26;
           yaw = no * 0.3;
           pitch = 0.3;
@@ -1911,7 +1987,7 @@ th.length > 1
           const u = tt < 0.42 ? ease(clamp(tt / 0.42, 0, 1)) : 1 - clamp((tt - 0.42) / 0.09, 0, 1);
           f = fwd.clone().addScaledVector(up, u * 0.7).addScaledVector(right, -0.35);
           n = right.clone().multiplyScalar(-1);
-          m.aim(0, V(s * 29, 5.6 + u * 26, s * 120), m.handQ(0, f, n), FI, 1 - Math.exp(-dt * (tt < 0.4 ? 5 + tt * 25 : 40)));
+          m.aim(0, H0(s * 29, 5.6 + u * 26, s * 120), m.handQ(0, f, n), FI, 1 - Math.exp(-dt * (tt < 0.4 ? 5 + tt * 25 : 40)));
           lean = 0.22 + (tt > 0.45 ? 0.1 * Math.exp(-(tt - 0.45) * 4) : 0);
           yaw = tt > 1 ? no * 0.2 : 0;
           pitch = 0.22;
@@ -1921,7 +1997,7 @@ th.length > 1
           const z = Math.exp(-(((tt - 0.9) / 0.7) ** 2)) + 0.8 * Math.exp(-(((tt - 3) / 0.6) ** 2));
           f = right.clone().addScaledVector(fwd, 0.75).addScaledVector(up, 0.2);
           n = up.clone().addScaledVector(right, -0.25);
-          m.aim(0, V(s * 41, 21 + z * 9, s * 112), m.handQ(0, f, n), m.curls.relax, kg);
+          m.aim(0, H0(s * 41, 21 + z * 9, s * 112), m.handQ(0, f, n), m.curls.relax, kg);
           lean = 0.14;
           shrug = 0.03 + z * 0.22;
           roll = 0.14 * z;
@@ -1929,50 +2005,42 @@ th.length > 1
           see = opp && opp.mouth().addScaledVector(up, 7);
           fc = [0.1, 0.08, 0.45, 0, 0.8 * z, 0, 0, 0.15];
         }
-      } else {
-        // Flasche in der Hand, bei "drink" zum Mund
-        const u0 = act == "drink" ? clamp(((tt - 0.3 - k * 0.25) % 5) / 0.9, 0, 1) - clamp((((tt - 0.3 - k * 0.25) % 5) - 3) / 0.9, 0, 1) : 0,
-          e = tt < 0.3 && act == "drink" ? 0 : ease(clamp(u0, 0, 1)),
-          M = m.mouth(),
-          ax = up.clone().lerp(fwd.clone().multiplyScalar(-0.93).addScaledVector(up, -0.28), e).normalize(),
-          grip = 15,
-          base = V(s * 47, W.TY, s * 118),
-          hold = base.clone().addScaledVector(up, grip),
-          mo = M.clone()
-            .addScaledVector(fwd, 1.1)
-            .addScaledVector(ax, -(42 - grip));
-        hold.lerp(mo, e);
-        n = right
-          .clone()
-          .multiplyScalar(-1)
-          .addScaledVector(fwd, 0.25 * (1 - e));
-        n.addScaledVector(ax, -n.dot(ax)).normalize();
-        const h = m.handN(0, n, ax);
-        const wr = hold.clone().addScaledVector(h.f, -14.5).addScaledVector(n, -8);
-        m.aim(0, wr, h.q, m.curls.grip, act == "drink" ? 1 - Math.exp(-dt * 14) : kf);
-        pitch -= e * 0.55;
-        lean -= e * 0.14;
-        fc[1] = e * 0.1;
-        if (act == "drink") {
-          // Schlucken, danach zufrieden absetzen
-          const cy = (tt - 0.3 - k * 0.25) % 5;
-          see = e > 0.15 ? null : see;
-          if (e > 0.5) yaw = 0;
-          pitch += Math.sin(t * 7) * 0.018 * e;
-          tilt *= 1 - e;
-          roll *= 1 - e;
-          fc = [e < 0.2 ? 0.55 : 0, e * 0.07, 0, e * 0.38, e < 0.2 && cy > 3.6 ? 0.4 : 0, 0, 0, e * 0.7];
+      } else if (act == "drink") {
+        // Nimmt eine der eigenen zwei Flaschen, setzt an und stellt sie zurück
+        if (st.trank !== st.since) {
+          st.trank = st.since;
+          st.fl = bots[k & 1][k >> 1];
         }
+        const hin = ease(clamp(tt / 0.5, 0, 1)),
+          e = ease(clamp((tt - 0.55) / 0.65, 0, 1)) - ease(clamp((tt - 2.2) / 0.65, 0, 1)),
+          los = ease(clamp((tt - 2.95) / 0.35, 0, 1)),
+          ax = up.clone().lerp(fwd.clone().multiplyScalar(-0.93).addScaledVector(up, -0.28), e).normalize(),
+          halt = V(st.fl.fx, 15, st.fl.fz).lerp(m.mouth().addScaledVector(fwd, 1.1).addScaledVector(ax, -27), e);
+        n = right.clone().multiplyScalar(-1).addScaledVector(fwd, 0.25 * (1 - e));
+        n.addScaledVector(ax, -n.dot(ax)).normalize();
+        const h = m.bottleQ(0, n, ax);
+        m.aim(0, halt.addScaledVector(h.f, -14.5).addScaledVector(n, -8 - 6 * (1 - hin) - 8 * los), h.q, tt > 0.4 && !los ? m.curls.grip : m.curls.relax, 1 - Math.exp(-dt * (tt < 0.5 ? 10 : 26)));
+        lean = 0.17 + 0.2 * (1 - e) * (1 - los) - e * 0.02;
+        pitch = 0.2 - e * 0.55 + Math.sin(t * 7) * 0.018 * e;
+        if (e > 0.15) (see = null), (yaw = 0);
+        tilt *= 1 - e;
+        roll *= 1 - e;
+        fc = [los * 0.55, e * 0.07, 0, e * 0.38, 0, 0, 0, e * 0.7];
+      } else {
+        // Rechte Hand liegt auf dem Tisch
+        f = fwd.clone().multiplyScalar(0.6).addScaledVector(right, -0.75).addScaledVector(up, -0.06);
+        n = up.clone().multiplyScalar(-1);
+        m.aim(0, H0(s * 34, 3.6, s * 128), m.handQ(0, f, n), m.curls.relax, kf);
       }
       // Linke Hand
       if (act == "cheer" && va == 0) {
         f = up.clone().addScaledVector(fwd, 0.15);
         n = fwd.clone().addScaledVector(right, 0.5);
-        m.aim(1, V(-s * 40, 96 - Math.sin(t * 6.5 + k) * 5 * en, s * 126), m.handQ(1, f, n), (m.fi1 = m.fi1 || m.fist(1)), kg);
+        m.aim(1, H0(-s * 40, 96 - Math.sin(t * 6.5 + k) * 5 * en, s * 126), m.handQ(1, f, n), (m.fi1 = m.fi1 || m.fist(1)), kg);
       } else if (act == "cheer" && va == 2) {
         f = right.clone().multiplyScalar(-1).addScaledVector(up, 0.75).addScaledVector(fwd, 0.35);
         n = up.clone().addScaledVector(fwd, 0.6).addScaledVector(right, 0.3);
-        m.aim(1, V(-s * 66, 62 - Math.sin(t * 6.5 + k) * 3 * en, s * 116), m.handQ(1, f, n), m.curls.relax, kg);
+        m.aim(1, H0(-s * 66, 62 - Math.sin(t * 6.5 + k) * 3 * en, s * 116), m.handQ(1, f, n), m.curls.relax, kg);
       } else if (act == "sad" && va == 0) {
         f = up.clone().multiplyScalar(0.45).addScaledVector(right, 0.75).addScaledVector(fwd, -0.35);
         n = up.clone().multiplyScalar(-0.75).addScaledVector(right, 0.5).addScaledVector(fwd, -0.2);
@@ -1981,18 +2049,18 @@ th.length > 1
         const z = Math.exp(-(((tt - 0.9) / 0.7) ** 2)) + 0.8 * Math.exp(-(((tt - 3) / 0.6) ** 2));
         f = right.clone().multiplyScalar(-1).addScaledVector(fwd, 0.75).addScaledVector(up, 0.2);
         n = up.clone().addScaledVector(right, 0.25);
-        m.aim(1, V(-s * 41, 21 + z * 9, s * 112), m.handQ(1, f, n), m.curls.relax, kg);
+        m.aim(1, H0(-s * 41, 21 + z * 9, s * 112), m.handQ(1, f, n), m.curls.relax, kg);
       } else if (me) {
         f = fwd.clone().addScaledVector(up, -0.4);
         n = up.clone().multiplyScalar(-1);
-        m.aim(1, V(-s * 34, -24, s * 158), m.handQ(1, f, n), m.curls.relax, kf);
+        m.aim(1, H0(-s * 34, -24, s * 158), m.handQ(1, f, n), m.curls.relax, kf);
       } else {
         f = fwd.clone().multiplyScalar(0.6).addScaledVector(right, 0.75).addScaledVector(up, -0.06);
         n = up.clone().multiplyScalar(-1);
         // abwartend mit den Fingern trommeln
         const tr = act == "idle" && slot % 3 == 1 && inSlot > 1 && inSlot < 4 ? 1 : 0,
           cu = tr ? m.curls.relax.map((q, i) => (i < 4 ? [q[0] - 0.12 + 0.3 * Math.max(0, Math.sin(t * 11 + i * 0.9)), q[1], q[2]] : q)) : m.curls.relax;
-        m.aim(1, V(-s * 34, 3.6, s * 128), m.handQ(1, f, n), cu, tr ? 1 - Math.exp(-dt * 25) : kf);
+        m.aim(1, H0(-s * 34, 3.6, s * 128), m.handQ(1, f, n), cu, tr ? 1 - Math.exp(-dt * 25) : kf);
       }
       // Blick: Kopf übernimmt den größeren Teil, die Augen den Rest
       if (see) {
@@ -2032,26 +2100,26 @@ th.length > 1
       for (let i = 0; i < 8; i++) st.face[i] += ((fc[i] || 0) - st.face[i]) * (i == 3 ? 0.7 : kf * 0.8);
       m.face(st.face);
       m.update();
-      m.g.visible = !(placing && cur && team() == k);
-      m.beer.visible = m.g.visible;
-      const fp = (me && !trans) || (me && trans && t - trans.t > 1.05);
+      m.g.visible = !(placing && cur && team() == (k & 1));
+      const fp = demo ? false : (me && !trans) || (me && trans && t - trans.t > 1.05);
       m.fp(!!fp);
-      // Flasche folgt der Hand
-      const B = m.beer,
-        held = !me && act != "cheer" && act != "sad";
-      if (held) {
-        const H = m.sides[0],
-          n2 = m.off(H.n.clone().divideScalar(m.S), H.q),
-          f2 = m.off(H.f.clone().divideScalar(m.S), H.q),
-          a2 = m.off(H.ax.clone().multiplyScalar(H.sgn / m.S), H.q),
-          w = m.wrist(0);
-        B.quaternion.setFromUnitVectors(up, a2.normalize());
-        B.position.copy(w).addScaledVector(f2, 14.5).addScaledVector(n2, 8).addScaledVector(a2, -15);
-        if (B.position.y < W.TY) B.position.y = W.TY;
-        B.last = B.position.clone();
-      } else {
-        B.position.lerp(me && (cur || shot) ? V((cur || shot).x > 0 ? -56 : 56, W.TY, s * 96) : V(s * (me ? 47 : 4), W.TY, s * (me ? 118 : 112)), me ? kf : kf * 0.6); // bei Gesten steht sie zwischen den Händen
-        B.quaternion.slerp(new T.Quaternion(), kf);
+      // Die Flasche folgt der Hand, sonst steht sie auf ihrem Platz
+      const hat = act == "drink" && tt > 0.52 && tt < 2.95 ? st.fl : null;
+      for (const B of [bots[k & 1][k >> 1]]) {
+        if (B == hat) {
+          const H = m.sides[0],
+            a2 = m.off(H.ax.clone().multiplyScalar(H.sgn / m.S), H.q).normalize();
+          B.quaternion.setFromUnitVectors(up, a2);
+          B.position
+            .copy(m.wrist(0))
+            .addScaledVector(m.off(H.f.clone().divideScalar(m.S), H.q), 14.5)
+            .addScaledVector(m.off(H.n.clone().divideScalar(m.S), H.q), 8)
+            .addScaledVector(a2, -15);
+          if (B.position.y < 0) B.position.y = 0;
+        } else if (B.position.x != B.fx || B.position.y || B.position.z != B.fz) {
+          B.position.lerp(V(B.fx, 0, B.fz), 1 - Math.exp(-dt * 22));
+          if (B.position.distanceTo(V(B.fx, 0, B.fz)) < 0.02) B.position.set(B.fx, 0, B.fz);
+        }
       }
     });
   }
@@ -2103,7 +2171,8 @@ th.length > 1
     bots.forEach((q, k) =>
       q.forEach((b, i) => {
         b.t += dt;
-        const f = G ? flaschen(k)[i] / G.r.schluck : 1;
+        // Leerer wird sie erst, wenn sie am Mund ist
+        const f = G && G.akt == "trinken" && !zeig.voll && men[k + 2 * i] && men[k + 2 * i].st.mood == "drink" && t - men[k + 2 * i].st.since < 1.2 ? (b.voll ?? 1) : G ? flaschen(k)[i] / G.r.schluck : 1;
         if (b.voll !== f) b.fill((b.voll = Math.abs((b.voll ?? f) - f) < 0.01 || calm ? f : lerp(b.voll, f, 1 - Math.exp(-dt * 4))));
         b.setRotationFromAxisAngle(b.ax, b.t < 2 ? b.w * Math.exp(-b.t * 3.6) * Math.cos(b.t * 21) * Math.min(1, b.t * 30) : 0);
       }),
@@ -2136,8 +2205,8 @@ th.length > 1
     if (R.def.leute) {
       people(dt);
       // Wer vor der Kamera sitzt, würde alles verdecken
-      men.forEach((m, k) => sgn(k) * pos.z > 92 && (m.g.visible = m.beer.visible = false));
-    } else men.forEach((m) => (m.g.visible = m.beer.visible = false));
+      men.forEach((m, k) => sgn(k) * pos.z > 92 && (m.g.visible = false));
+    } else men.forEach((m) => (m.g.visible = false));
     if (c) {
       P.copy(c.P);
       L.copy(c.L);
@@ -2222,7 +2291,7 @@ th.length > 1
   // Bildschirm bleibt an, solange gespielt wird: Wer nur zuschaut, tippt lange nicht
   let wach = null;
   async function wachen() {
-    const an = !document.hidden && (!!R || !!G || !!net);
+    const an = !document.hidden && (!!R || (!!G && !demo) || !!net);
     try {
       if (an && !wach && navigator.wakeLock) {
         wach = true;
@@ -2264,7 +2333,9 @@ th.length > 1
     last = n;
     t += dt;
     perf(raw);
-    if (G && !R && ($("setup").hidden || (net && net.run))) {
+    if (demoSoll()) demoAn();
+    still = demo;
+    if (G && !R && ($("setup").hidden || demo || (net && net.run))) {
       if (phase == "flick" && t - shot.t > 0.045) launch();
       if (phase == "move") {
         acc += dt;
@@ -2283,6 +2354,7 @@ th.length > 1
       // Jubel und Ärger kurz stehen lassen, auch wenn schon der Nächste zielt
       if (phase == "aim") men.forEach((m) => /cheer|sad/.test(m.st.mood) && t - m.st.since > 2.4 && (m.st.mood = "idle"));
     }
+    still = false;
     if (net) pump(), streamAim();
     render(dt);
     coach();
@@ -2446,7 +2518,7 @@ th.length > 1
       $("p1").classList.toggle("solo", S.mode == 3);
       $("p1").hidden = S.mode == 0;
       $("p0").classList.toggle("solo", S.mode == 0);
-      const run = !!G && (!G.over || !!(net && net.run));
+      const run = !!G && !demo && (!G.over || !!(net && net.run));
       $("start").hidden = !!(net && net.run) || !$("err").hidden;
       $("resume").hidden = $("later").hidden = !run;
       $("setup").classList.toggle("paused", run);
@@ -2593,11 +2665,12 @@ th.length > 1
     };
   }
   const pub = () => {
-    if (applying) return;
+    if (applying || demo) return;
     seqn++;
     if (net && net.run) say(pack());
   };
   function apply(m, id) {
+    demoAus();
     const first = !net.run || !G;
     spielZu();
     net.g = DFGames.list[0].id;
@@ -2921,7 +2994,7 @@ th.length > 1
         sv.copy(v).project(bar.cam);
         return { x: ((sv.x + 1) / 2) * innerWidth, y: ((1 - sv.y) / 2) * innerHeight };
       },
-      moods: (a, b) => men.forEach((m, i) => [a, b][i] && ((m.st.mood = [a, b][i]), (m.st.since = t))),
+      moods: (a, b) => men.forEach((m, i) => [a, b][i & 1] && ((m.st.mood = [a, b][i & 1]), (m.st.since = t))),
       puff: (...a) => puff(...a),
       mensch: (k, o) => makePerson(T, leib[k] || leib[0], k === 1 ? 1 : 0, bar.texImg, o),
       da: (n) => !!leib[n],
@@ -2935,6 +3008,7 @@ th.length > 1
   function spielAuf(gid, pl, rid) {
     const def = DFGames.get(gid);
     spielZu();
+    demoAus();
     if (net.run) (net.run = false), leer();
     if (!def || !def.create) return tell("Neue Spielart!", "Bitte die Seite neu laden, dann bist du dabei.");
     net.g = gid;
@@ -3271,30 +3345,40 @@ th.length > 1
      Online lädt die Lobby alle, sonst kommen nur die beiden, die als Nächste am Tisch sitzen. */
   const GAST = ["rosi", "kalle", "gerda", "inge", "pit", "elke", "moni", "schorsch"],
     geholt = {}, // Name -> Versprechen
-    sitzt = [{}, {}], // je Seite: schon gebaute Leute
+    sitzt = [{}, {}, {}, {}], // je Platz: schon gebaute Leute
     sparsam = typeof DecompressionStream == "undefined" || !!navigator.connection?.saveData;
-  let naechste = [0, 1]; // wer im nächsten klassischen Spiel bei Blau und Rot sitzt
+  let naechste = [0, 1, 0, 1]; // wer im nächsten klassischen Spiel auf den vier Plätzen sitzt
   const gast = (n) => (geholt[n] = geholt[n] || holeGast(n).then(() => besetze(true), (e) => (delete geholt[n], console.warn("Gast fehlt", e))));
   function vormerken() {
     if (sparsam) return;
+    // Zwei Neue je Spiel, damit wenig nachgeladen wird. Die beiden anderen bleiben sitzen
     const q = GAST.filter((n) => !naechste.includes(n)),
-      zieh = () => q.splice(Math.floor(Math.random() * q.length), 1)[0];
-    naechste = [zieh(), zieh()];
-    if (leib.length) naechste.forEach(gast);
+      zieh = () => q.splice(Math.floor(Math.random() * q.length), 1)[0],
+      erst = naechste[2] === 0,
+      a = erst ? 2 : Math.random() < 0.5 ? 0 : 2;
+    naechste = naechste.slice();
+    naechste[a] = zieh();
+    naechste[erst ? 3 : (a ^ 2) + 1] = zieh();
+    if (leib.length) naechste.forEach((n) => GAST.includes(n) && gast(n));
   }
   // Setzt die richtigen Leute an den Tisch. nach = gerade fertig geladen: dann nur tauschen, solange noch keiner spielt
   function besetze(nach) {
     if (!men.length || (nach && G && $("setup").hidden && G.akt != "karten")) return;
     ((G && G.wer) || naechste).forEach((n, k) => {
       const alt = men[k];
-      if (!leib[n]) return void (GAST.includes(n) && !sparsam && gast(n));
-      if (alt.wer === n) return;
-      const m = (sitzt[k][n] = sitzt[k][n] || makePerson(T, leib[n], n === 1 ? 1 : 0, bar.texImg, n === k ? {} : { farbe: DFPlaetze.COL[k] }));
+      if (!leib[n]) {
+        if (GAST.includes(n) && !sparsam) gast(n);
+        if (alt || !G) return;
+        n = k == 2 ? 1 : 0; // Partie läuft schon: vertreten, bis der Gast geladen ist
+      }
+      if (alt && alt.wer === n) return;
+      const m = (sitzt[k][n] = sitzt[k][n] || makePerson(T, leib[n], n === 1 ? 1 : 0, bar.texImg, n === k ? {} : { farbe: DFPlaetze.COL[k & 1], sparsam: HANDY }));
       m.wer = n;
-      m.g.position.set(0, -125, sgn(k) * 151);
-      m.g.rotation.y = k ? 0 : Math.PI;
-      m.handN = (i, a, u) => m.bottleQ(i, a, u);
-      m.beer = alt.beer;
+      m.g.position.set(seitX(k), -125, sgn(k) * 151);
+      m.g.rotation.y = k & 1 ? 0 : Math.PI;
+      bar.sn.add(m.g);
+      men[k] = m;
+      if (!alt) return void ((m.st.mood = "idle"), (m.st.since = t));
       m.st.mood = alt.st.mood;
       m.st.since = alt.st.since;
       bar.sn.remove(alt.g);
@@ -3306,8 +3390,6 @@ th.length > 1
         o.material.dispose();
         o.skeleton && o.skeleton.dispose();
       });
-      bar.sn.add(m.g);
-      men[k] = m;
     });
   }
   async function holeGast(n) {
@@ -3365,7 +3447,7 @@ th.length > 1
       (k) =>
         (bots[k] = [-1, 1].map((i) => {
           const b = bar.bottle();
-          b.position.set(i * W.BX, 0, sgn(k) * W.GZ);
+          b.position.set((b.fx = i * W.BX), 0, (b.fz = sgn(k) * W.GZ));
           return b;
         })),
     );
@@ -3397,10 +3479,6 @@ th.length > 1
       leib = ds;
       ds.forEach((d, k) => {
         const m = makePerson(T, d, k, bar.texImg);
-        m.handN = (i, n, u) => m.bottleQ(i, n, u);
-        m.beer = bar.bottle();
-        m.beer.fill(0.7);
-        m.beer.position.set(sgn(k) * 47, W.TY, sgn(k) * 118);
         bar.sn.add(m.g);
         m.wer = k;
         sitzt[k][k] = m;
@@ -3421,7 +3499,7 @@ th.length > 1
         zeig();
       }
     } catch (e) {
-      men.splice(0).forEach((m) => (bar.sn.remove(m.g), bar.sn.remove(m.beer)));
+      men.splice(0).forEach((m) => bar.sn.remove(m.g));
       window.dfFail("Die Bar konnte nicht geladen werden. Bitte die Internetverbindung prüfen.", () => load(d));
       console.error(e);
     }

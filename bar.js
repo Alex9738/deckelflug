@@ -319,7 +319,7 @@ function makeBar(T, W) {
           const bx = Math.max(0, Math.abs(Math.abs(x) - W.TX + 10) - 3.6),
             bz = Math.max(0, Math.abs(Math.abs(z) - W.TZ + 11) - 3.6),
             b = Math.hypot(bx, bz),
-            d = Math.hypot(x, Math.abs(z) - 160);
+            d = Math.hypot(Math.abs(x) - 33, Math.abs(z) - 160);
           k *= (1 - 0.72 * Math.exp(-b / 4)) * (1 - 0.35 * Math.exp(-b / 15));
           k *= (1 - 0.6 * scheibe(d, 20, 58)) * (1 - 0.75 * Math.exp(-Math.max(0, d - 17) / 5));
         }
@@ -641,8 +641,7 @@ function makeBar(T, W) {
   add("gummi", box(W.HX * 2 + 1.1, 0.5, W.HZ * 2 + 1.1), "#0d0c0c", 0, W.TY + 0.25, 0);
   add("gummi", box(W.HX * 2 + 0.3, 0.7, W.HZ * 2 + 0.3), "#1b1819", 0, -0.37, 0);
   // Hocker am Tisch: eigene Netze, damit sie mit dem Tisch verschwinden können
-  stool(0, 160, -64);
-  stool(0, -160, -64);
+  for (const x of [-33, 33]) for (const z of [-160, 160]) stool(x, z, -64);
   const hk = [flush("matt", mat("#fff", { vertexColors: true, roughness: 0.42, envMapIntensity: 0.7 })), flush("metal", metal, (P, N, i) => Array(3).fill(P[i + 1] < -60 ? 0.35 : 0.8))];
   hk[0].castShadow = hk[0].receiveShadow = true;
   // Große Runde bringt ihren eigenen Tisch mit; r = Radius, den die Lampe ausleuchten soll
