@@ -69,6 +69,7 @@ function makePerson(T, d, k, tex, o = {}) {
     G.setAttribute("uv", new T.BufferAttribute(m.eng ? Float32Array.from(eng(m.uv, 2), (v, i) => m.ul[i % 2] + v * m.us[i % 2]) : view(Float32Array, m.uv), 2));
     G.setAttribute("skinIndex", new T.BufferAttribute(view(Uint8Array, m.ji), 4));
     G.setAttribute("skinWeight", new T.BufferAttribute(view(Uint8Array, m.wt), 4, true));
+    if (m.st) G.setAttribute("strich", new T.BufferAttribute(view(Int8Array, m.st), 4, true)); // Strichrichtung der Haare
     if (m.hm) G.setAttribute("hemd", new T.BufferAttribute(view(Uint8Array, m.hm), 1, true));
     G.setIndex(new T.BufferAttribute(m.eng ? eng(m.idx, 1) : view(Uint16Array, m.idx), 1));
     if (m.mo) {
@@ -106,7 +107,7 @@ function makePerson(T, d, k, tex, o = {}) {
       side: m.ds ? T.DoubleSide : T.FrontSide,
       envMapIntensity: m.kind == "eyes" ? 1.5 : hair ? 0.35 : m.kind == "body" ? 0.85 : 0.5,
     });
-    if (m.nrm) mat.normalScale.set(m.eng ? 2.6 : 1.5, m.eng ? -2.6 : -1.5); // Falten der Kleidung (Y wie in glTF)
+    if (m.nrm) mat.normalScale.set(m.fal ? 1 : 1.5, m.fal ? 1 : -1.5); // Falten der Kleidung (Y wie in glTF)
     if (m.kind == "body" && o.haut) mat.color.multiply(LIN(o.haut));
     if (m.kind == "clothes" && o.farbe && (m.hm || (!m.eng && m.n > 2600))) {
       // Hemd umfärben: Webmuster und Falten kommen aus der Helligkeit des Stoffs. Hose und Schuhe bleiben
@@ -115,16 +116,23 @@ function makePerson(T, d, k, tex, o = {}) {
         s.uniforms.uG = { value: m.hm ? 1.15 : 6.5 };
         s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nvarying float vO; ${m.hm ? "attribute float hemd;" : ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvO = ${m.hm ? "hemd" : "smoothstep(.93, .97, position.y)"};`);
         s.fragmentShader = s.fragmentShader
-          .replace("#include <common>", "#include <common>\nvarying float vO; uniform vec3 uF; uniform float uG;")
+          .replace("#include <common>", "#include <common>\nvarying float vO; uniform vec3 uF; uniform float uG; float gh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); } float gv(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(gh(i),gh(i+vec2(1,0)),f.x), mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x), f.y); }")
           .replace(
             "#include <map_fragment>",
             // k = 1: Die Streifen sind in die Textur gemalt und verzerren an den Schultern, darum einfarbig mit feinem Garn. Falten kommen aus der Normalentextur
             `#include <map_fragment>
             float hl = ${k ? ".44 + .14 * (1. - smoothstep(.2, .7, max(fwidth(vUv.x), fwidth(vUv.y)) * 420.)) * sin(vUv.x * 2600.) * sin(vUv.y * 2600.)" : "dot(diffuseColor.rgb, vec3(.3, .55, .15)) * uG"};
+            ${
+              m.fal // Stoff der neuen Gäste: feine Maschen von nah, ungleichmäßiges Garn auch aus der Entfernung
+                ? `vec2 gw = vUv * 1500.; float gn = 1. - smoothstep(.25, .9, max(fwidth(gw.x), fwidth(gw.y)));
+            hl *= 1. + gn * .16 * (sin(gw.x * 3.14) * sin(gw.y * 3.14 + sin(gw.x * 3.14) * .8)) + .13 * (gv(vUv * vec2(620., 300.)) - .5) + .1 * (gv(vUv * vec2(170., 190.)) - .5);`
+                : ""
+            }
             diffuseColor.rgb = mix(diffuseColor.rgb, mix(uF, vec3(dot(uF, vec3(.3, .59, .11))), .22) * .72 * (.12 + .88 * min(hl, 1.6)), vO);`,
-          );
+          )
+          .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>${m.fal ? "\nreflectedLight.indirectDiffuse *= 1. + .9 * vO * pow(1. - saturate(dot(normal, geometry.viewDir)), 3.);" : ""}`); // Flaum am Rand
       };
-      mat.customProgramCacheKey = () => "hemd" + k + !!m.hm;
+      mat.customProgramCacheKey = () => "hemd" + k + !!m.hm + !!m.fal;
     }
     if (m.kind == "eyes") {
       // Lidschatten: Augapfel oben und in den Winkeln abdunkeln
@@ -229,18 +237,41 @@ function makePerson(T, d, k, tex, o = {}) {
       mat.alphaTest = 0.3;
       mat.alphaToCoverage = true;
       mat.bumpMap = mat.map;
-      mat.bumpScale = 0.5;
-      // Die Textur ist fast weiß, dunkles Haar wäre ein glatter Helm: Unterschied zur weichgezeichneten Textur zeigt die Strähnen
+      mat.bumpScale = 0.16;
+      // Haare glänzen quer zum Strich. Neue Gäste haben die Strichrichtung in den Farbanteilen der Textur, bei p0 und p1 läuft sie vom Wirbel weg
+      const kopf = B[id.Head].h;
       mat.onBeforeCompile = (s) => {
+        s.uniforms.uW = { value: V(0, kopf[1] + 0.2, kopf[2] - 0.05) };
+        s.vertexShader = s.vertexShader
+          .replace("#include <common>", `#include <common>\nvarying vec3 vW; varying float vK; uniform vec3 uW;${m.st ? ' attribute vec4 strich;' : ''}`)
+          .replace("#include <skinnormal_vertex>", `vec3 hw = ${m.st ? "strich.xyz" : "position - uW"}; vK = ${m.st ? "strich.w" : ".8"};\n#include <skinnormal_vertex>\nvW = normalMatrix * (skinMatrix * vec4(hw, 0.)).xyz;`);
         s.fragmentShader = s.fragmentShader
           .replace(
-            "#include <map_fragment>",
-            `vec4 h0 = texture2D(map, vUv); float h1 = dot(texture2D(map, vUv, 1.).rgb, vec3(.333)), hw = dot(texture2D(map, vUv, 4.5).rgb, vec3(.333)), hs = clamp(.5 + (h1 - hw) * 2.2, 0., 1.);
-            diffuseColor.a *= h0.a; diffuseColor.rgb = diffuseColor.rgb * mix(.28, 1.5, hs) * mix(.55, 1., smoothstep(.15, .7, hw)) + vec3(.05, .036, .024) * smoothstep(.55, 1., hs);`,
+            "#include <lights_physical_pars_fragment>",
+            `varying vec3 vW; varying float vK; vec3 haT = vec3(0., 1., 0.), haF = vec3(0.); float haS = .5, haK = 1.;
+            vec3 haarGlanz(vec3 l, vec3 v, vec3 n) {
+              vec3 h = normalize(l + v), a = normalize(haT + n * (.1 + .16 * (haS - .5))), b = normalize(haT - n * (.16 + .3 * (haS - .5)));
+              float x = dot(a, h), y = dot(b, h);
+              return (vec3(.03) * pow(max(1. - x * x, 0.), 60.) + (haF * .55 + .012) * pow(max(1. - y * y, 0.), 14.) * .55) * haK * (.1 + 2.2 * haS * haS);
+            }
+            ${T.ShaderChunk.lights_physical_pars_fragment.replace(/BRDF_Specular_GGX\(\s*directLight, geometry\.viewDir, geometry\.normal, material\.specularColor, material\.specularRoughness\s*\)/, "haarGlanz(directLight.direction, geometry.viewDir, geometry.normal)")}`,
           )
-          .replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness + .2 - .34 * hs;");
+          .replace(
+            "#include <map_fragment>",
+            `vec4 h0 = texture2D(map, vUv); const vec3 LU = vec3(.299, .587, .114); float h1 = dot(h0.rgb, LU), hw = dot(texture2D(map, vUv, 4.5).rgb, LU), hs = clamp(.5 + (h1 - hw) * ${m.st ? "2.4" : "1.7"}, 0., 1.);
+            diffuseColor.a *= h0.a; haS = hs;
+            diffuseColor.rgb *= mix(.42, 1.16, hs) * mix(.55, 1., smoothstep(.15, .6, hw)); haF = sqrt(diffuseColor.rgb);`,
+          )
+          .replace(
+            "#include <normal_fragment_maps>",
+            `#include <normal_fragment_maps>
+            ${m.ku ? "normal *= faceDirection; geometryNormal = normal;" : ""} haT = vW; haK = max(vK, .3);
+            haT -= normal * dot(haT, normal); haT = normalize(haT + vec3(1e-6));
+            float rand = abs(dot(geometryNormal, normalize(vViewPosition))); diffuseColor.a *= smoothstep(0., .22, rand + (hs - .5) * .3);`,
+          )
+          .replace("#include <roughnessmap_fragment>", "float roughnessFactor = .75 - .2 * hs;");
       };
-      mat.customProgramCacheKey = () => "haar";
+      mat.customProgramCacheKey = () => "haar" + !!m.st + !!m.ku;
     } else if (soft) {
       mat.transparent = true;
       mat.depthWrite = false;
@@ -248,7 +279,7 @@ function makePerson(T, d, k, tex, o = {}) {
     const me = new T.SkinnedMesh(G, mat);
     me.frustumCulled = false;
     me.castShadow = !soft;
-    me.receiveShadow = !soft;
+    me.receiveShadow = !soft && !m.ku;
     me.renderOrder = soft ? (m.kind == "eyes" ? 2 : 3) : 0;
     me.bind(skel, new T.Matrix4());
     g.add(me);
@@ -262,7 +293,7 @@ function makePerson(T, d, k, tex, o = {}) {
       s2.depthWrite = false;
       const h2 = new T.SkinnedMesh(G, s2);
       h2.frustumCulled = false;
-      h2.receiveShadow = true;
+      h2.receiveShadow = !m.ku;
       h2.renderOrder = 4;
       h2.bind(skel, new T.Matrix4());
       g.add(h2);

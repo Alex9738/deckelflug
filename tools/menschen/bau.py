@@ -9,13 +9,13 @@ R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../')
 LEUTE={
  'rosi':dict(g='f',alter=.52,rasse=dict(caucasian=1),fett=.5,muskel=.5,gross=.5,haut='middleage_caucasian_female',haar='ponytail01',hf='#8a5228',auge='green',braue='eyebrow001',zeug='female_casualsuit01',
    form={'nose/nose-scale-horiz-decr':.4,'cheek/#-cheek-bones-incr':.5,'mouth/mouth-scale-horiz-incr':.4,'chin/chin-width-decr':.4,'eyes/#-eye-scale-incr':.35}),
- 'gerda':dict(g='f',alter=.95,rasse=dict(caucasian=1),fett=.62,muskel=.4,gross=.55,haut='old_caucasian_female',haar='afro01',hf='#b8b2a8',auge='lightblue',braue='eyebrow003',zeug='female_elegantsuit01',
+ 'gerda':dict(g='f',alter=.95,rasse=dict(caucasian=1),fett=.62,muskel=.4,gross=.55,haut='old_caucasian_female',haar='afro01',kraus=3,hf='#b8b2a8',auge='lightblue',braue='eyebrow003',zeug='female_elegantsuit01',
    form={'nose/nose-scale-vert-incr':.4,'cheek/#-cheek-volume-incr':.6,'chin/chin-jaw-drop-incr':.3,'head/head-round':.6}),
- 'inge':dict(g='f',alter=.72,rasse=dict(caucasian=1),fett=.6,muskel=.45,gross=.5,haut='middleage_caucasian_female',haar='short03',hf='#8a3c20',auge='brown',braue='eyebrow005',zeug='female_elegantsuit01',
+ 'inge':dict(g='f',alter=.72,rasse=dict(caucasian=1),fett=.6,muskel=.45,gross=.5,haut='middleage_caucasian_female',haar='short03',pony=(.026,.085,.02),hf='#8a3c20',auge='brown',braue='eyebrow005',zeug='female_elegantsuit01',
    form={'nose/nose-hump-incr':.5,'nose/nose-scale-depth-incr':.4,'head/head-oval':.6,'chin/chin-height-incr':.4,'mouth/mouth-upperlip-volume-decr':.4}),
- 'moni':dict(g='f',alter=.5,rasse=dict(african=1),fett=.5,muskel=.5,gross=.55,haut='young_african_female',haar='afro01',hf='#1d1512',auge='brown',braue='eyebrow010',zeug='female_casualsuit01',
+ 'moni':dict(g='f',alter=.5,rasse=dict(african=1),fett=.5,muskel=.5,gross=.55,haut='young_african_female',haar='afro01',kraus=3,hf='#1d1512',auge='brown',braue='eyebrow010',zeug='female_casualsuit01',
    form={'cheek/#-cheek-bones-incr':.6,'chin/chin-width-decr':.3,'eyes/#-eye-scale-incr':.3}),
- 'elke':dict(g='f',alter=.6,rasse=dict(asian=1),fett=.45,muskel=.45,gross=.62,haut='middleage_asian_female',haar='bob01',hf='#1c1614',auge='brown',braue='eyebrow002',zeug='female_casualsuit01',
+ 'elke':dict(g='f',alter=.6,rasse=dict(asian=1),fett=.45,muskel=.45,gross=.62,haut='middleage_asian_female',haar='long01',hf='#2b1f1a',auge='brown',braue='eyebrow002',zeug='female_casualsuit01',
    form={'head/head-round':.4,'nose/nose-scale-horiz-decr':.3}),
  'schorsch':dict(g='m',alter=.97,rasse=dict(caucasian=1),fett=.72,muskel=.45,gross=.45,haut='old_caucasian_male',haar='short04',hf='#b4b0a8',auge='blue',braue='eyebrow012',zeug='male_worksuit01',stirn=.25,bart=.75,fur=4,
    form={'nose/nose-scale-horiz-incr':.7,'nose/nose-volume-incr':.5,'cheek/#-cheek-volume-incr':.6,'ears/#-ear-scale-incr':.5,'head/head-square':.4}),
@@ -166,9 +166,9 @@ def normalen(X,F):
     n=np.cross(X[F[:,1]]-X[F[:,0]],X[F[:,2]]-X[F[:,0]]);o=np.zeros_like(X)
     for i in range(3):np.add.at(o,F[:,i],n)
     return o/np.maximum(np.linalg.norm(o,axis=1,keepdims=True),1e-12)
-def netz(D,X,T,F,G,E=None,extra=None,uvf=None):
+def netz(D,X,T,F,G,E=None,extra=None,uvf=None,N=None):
     # X Punkte, T Texturpunkte (v nach unten), F Dreiecke [Punkt,Textur], G Gewichte, E Mienen je Punkt
-    N=normalen(X,F[:,:,0]);u,idx=np.unique(F.reshape(-1,2),axis=0,return_inverse=True);idx=idx.reshape(-1)
+    N=normalen(X,F[:,:,0]) if N is None else N;u,idx=np.unique(F.reshape(-1,2),axis=0,return_inverse=True);idx=idx.reshape(-1)
     # Reihenfolge der ersten Benutzung: kleine Unterschiede, kleine Datei
     f=np.full(len(u),-1);r=[]
     for i in idx:
@@ -220,6 +220,138 @@ def hautinseln():
         if len(t)>99:o[k==i]=0 if a[0]>.6 and b[1]<.86 else 1 if a[0]>.7 else 2 if a[1]>.8 and a[0]>.3 else 4 if len(t)<400 else 3
     return k,o
 TI=hautinseln()
+HQ,NQ=62,80 # WebP-Güte Haare, Falten
+def weich(a,s):
+    # Gauß über die Fouriertransformation, auch für Kommazahlen
+    f=np.exp(-2*(np.pi*s)**2*(np.fft.fftfreq(a.shape[0])[:,None]**2+np.fft.rfftfreq(a.shape[1])[None]**2));return np.fft.irfft2(np.fft.rfft2(a)*f,a.shape)
+def haarbild(f,kraus,n=1024):
+    """Helligkeit mit feinen Strähnen, Deckkraft und Strichrichtung im Bild (doppelter Winkel, Länge = wie sicher)"""
+    q=np.asarray(Image.open(f).convert('RGBA').resize((n,n),Image.LANCZOS)).astype(float);l=q[...,:3]@[.3,.55,.15];k=((q[...,3]>110)&(l>(0 if kraus else 9))).astype(float)
+    b=lambda a,s:weich(a*k,s)/np.maximum(weich(k,s),.02)
+    r=np.log(l+8);r=(r-b(r,5))*k;gy,gx=np.gradient(weich(r,.8));w=weich(k,2)>.93;gx,gy=gx*w,gy*w;xx,yy,xy=[weich(a,9) for a in(gx*gx,gy*gy,gx*gy)]
+    m=xx+yy+1e-9;c2,s2=-(xx-yy)/m,-2*xy/m;st=np.hypot(c2,s2);an=np.arctan2(s2,c2)/2;vx,vy=np.cos(an),np.sin(an)
+    if kraus: # Locken: Die Haare folgen kleinen Wirbeln statt dem Strich
+        rng=np.random.default_rng(5);an=sum(weich(rng.standard_normal((n,n)),s)*s*3.5*g for s,g in((kraus,2.),))*2;st=st*0+1;c2=c2*0;s2=s2*0
+    # Rauschen entlang der Richtung verwischen: feine, durchgehende Haare
+    rng=np.random.default_rng(3);z=rng.standard_normal((n,n));z=z+.8*weich(rng.standard_normal((n,n)),1.1)*3.9;o=z.copy();y0,x0=np.mgrid[:n,:n].astype(float)
+    for sg in(1,-1):
+        x,y,ux,uy=x0.copy(),y0.copy(),vx*sg,vy*sg
+        for i in range(20):
+            x+=ux;y+=uy;a,e=np.rint(y).astype(int)%n,np.rint(x).astype(int)%n;ex,ey=vx[a,e],vy[a,e];v=np.where(ex*ux+ey*uy<0,-1,1);ux,uy=ex*v,ey*v;o+=z[a,e]
+    o=(o-weich(o,4))/o.std();o*=np.clip(st*1.6-.25,0,1);fein=r/max(r[k>0].std(),.02);t=np.exp(b(np.log(l+8),26));t=t/np.percentile(t[k>0],90)
+    l=(.66+.34*np.clip(t,0,1))*np.exp(((.05*fein+.3*o) if kraus else (.15*fein+.15*o)).clip(-.8,.45))*.66;l=np.where(k>0,l,b(l,6)).clip(.12,1)
+    return l,q[...,3]/255,c2,s2
+def strich(Y,T,F,u,c2,s2):
+    """Strichrichtung je Punkt im Raum, Nachbarn gleich herum, dazu wie sicher sie ist"""
+    P,t=Y[F[:,:,0]],T[F[:,:,1]];a,b=P[:,1]-P[:,0],P[:,2]-P[:,0];e,f=t[:,1]-t[:,0],t[:,2]-t[:,0];d=e[:,0]*f[:,1]-e[:,1]*f[:,0];d=np.where(abs(d)<1e-12,1e-12,d)[:,None];pu,pv=(a*f[:,1:]-b*e[:,1:])/d,(b*e[:,:1]-a*f[:,:1])/d
+    n=len(c2);j=np.clip((t.mean(1)*n).astype(int),0,n-1);x,y=c2[j[:,1],j[:,0]],s2[j[:,1],j[:,0]];an=np.arctan2(y,x)/2;v=pu*np.cos(an)[:,None]+pv*np.sin(an)[:,None];v/=np.maximum(np.linalg.norm(v,axis=1,keepdims=True),1e-9)
+    # Als Produkt mit sich selbst gemittelt, da spielt das Vorzeichen keine Rolle
+    M=np.zeros((len(Y),3,3));w=np.hypot(x,y)+.02
+    for i in range(3):np.add.at(M,F[:,i,0],np.einsum('ni,nj,n->nij',v,v,w))
+    nb=[[] for _ in Y]
+    for q in F[:,:,0]:
+        for i in range(3):nb[q[i]]+=[q[i-1],q[i-2]]
+    for _ in range(2):M=np.array([M[i]+.5*M[q].mean(0) if q else M[i] for i,q in enumerate(nb)])
+    W_,E=np.linalg.eigh(M);o=E[:,:,2]*np.where(E[:,1:2,2]>0,-1,1);da=np.zeros(len(Y),bool)
+    for s in np.argsort(-Y[:,1]):
+        if da[s]:continue
+        da[s]=True;l=[s]
+        while l:
+            i=l.pop()
+            for q in nb[i]:
+                if not da[q]:
+                    da[q]=True;l.append(q)
+                    if o[q]@o[i]<0:o[q]*=-1
+    c=np.zeros(len(Y));z=np.zeros(len(Y))
+    for i in range(3):np.add.at(c,F[:,i,0],np.hypot(x,y));np.add.at(z,F[:,i,0],1)
+    return np.round(np.column_stack([o,np.clip(c/np.maximum(z,1)*1.5,0,1)])[u[:,0]]*127).astype('i1')
+def ponyhoch(Y,H,HN,AU,p):
+    """Haare vor der Stirn, die bis über die Augen hängen, auf das Stück über den Brauen zusammenschieben"""
+    Y=Y.copy();ay=(AU[0][1]+AU[1][1])/2;az=AU[0][2];ax=abs(AU[0][0]);grenze=ay+p[0];oben=ay+p[1];g=lambda a,b,x:np.clip((x-a)/(b-a),0,1)**2*(3-2*np.clip((x-a)/(b-a),0,1))
+    w=g(az-.045,az-.01,Y[:,2])*(1-g(ax+p[2],ax+p[2]+.03,abs(Y[:,0])));k=(w>.5)&(Y[:,1]<oben);u=Y[k,1].min();y=np.where(Y[:,1]<oben,oben-(oben-Y[:,1])*(oben-grenze)/(oben-u),Y[:,1]);Y[:,1]+=(y-Y[:,1])*w
+    for i in np.where((w>.01)&(Y[:,1]<oben+.03))[0]:
+        a=np.argmin(((H-Y[i])**2).sum(1));d=(Y[i]-H[a])@HN[a]
+        if d<.005:Y[i]+=HN[a]*(.005-d)
+    return Y
+# ---------- Falten: Das Hemd wird in Sitzhaltung mit den Unterarmen auf dem Tisch als Stoff gerechnet. Große Falten kommen in die Form, feine in die Normalentextur
+SITZ={'Hips':(.02,0,0,1),'Spine':(.03,0,0,1),'Spine1':(.04,0,0,1),'Spine2':(.05,0,0,1),'Neck':(-.05,0,0,1),'Head':(-.05,0,0,1),'LeftShoulder':(.05,0,.016,1),'LeftArm':(.139,.112,.041,.983),'LeftForeArm':(-.263,-.621,.066,.735),'LeftHand':(-.266,-.664,.291,.635),'LeftUpLeg':(-.673,.044,-.04,.737)}
+def sitzen(h):
+    D=[];t=[];p=np.zeros((len(BONES),3))
+    for i,(n,o) in enumerate(BONES):
+        q=SITZ.get(n) or (lambda a:a and (a[0],-a[1],-a[2],a[3]))(SITZ.get(n.replace('Right','Left')))
+        if q:x,y,z,w=np.array(q)/np.linalg.norm(q);R_=np.array([[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],[2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],[2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]])
+        else:R_=D[o]
+        D.append(R_);p[i]=h[i] if o<0 else p[o]+D[o]@(h[i]-h[o]);t.append(p[i]-R_@h[i])
+    return np.array(D),np.array(t)
+def einheit(a):return a/np.maximum(np.linalg.norm(a,axis=-1,keepdims=True),1e-12)
+def falten(Y,T,F,g,hemd,h,haut,n=5,schritte=700,weite=1.055):
+    """gibt neue Punkte, Normalentextur (n,n,3 in -1…1), Maske und Schatten der Falten zurück"""
+    D,t=sitzen(h);RM=np.einsum('vb,bij->vij',g,D);tv=g@t;pose=lambda X:np.einsum('vij,vj->vi',RM,X)+tv
+    K=F[hemd[F[:,0,1]]];FI=K[:,:,0];L=pose(Y);NL=einheit(np.einsum('vij,vj->vi',RM,normalen(Y,F[:,:,0])));NY=normalen(Y,F[:,:,0])
+    # Jedes Dreieck in n x n Teile
+    bi=[(i,j,n-i-j) for i in range(n+1) for j in range(n+1-i)];nr={b:k for k,b in enumerate(bi)};B=np.array(bi);sub=[]
+    for i,j,k in bi:
+        if k>0:sub.append((nr[i,j,k],nr[i+1,j,k-1],nr[i,j+1,k-1]))
+        if k>0 and i>0:sub.append((nr[i,j,k],nr[i,j+1,k-1],nr[i-1,j+1,k]))
+    sub=np.array(sub);key=np.sort(np.where(B[None]>0,FI[:,None,:]*(n+1)+B[None],-1),axis=2).reshape(-1,3);u,erst,zu=np.unique(key,axis=0,return_index=True,return_inverse=True);zu=zu.reshape(len(FI),-1);f3=zu[:,sub].reshape(-1,3)
+    tri,lo=erst//len(bi),erst%len(bi);w=B[lo]/n;ecke=FI[tri]
+    def rund(X,N):
+        p=(X[ecke]*w[:,:,None]).sum(1);q=sum(w[:,c:c+1]*(p-((p-X[ecke[:,c]])*N[ecke[:,c]]).sum(1,keepdims=True)*N[ecke[:,c]]) for c in range(3));return .4*p+.6*q
+    ruhe=rund(Y,NY);a0=rund(L,NL);nn=einheit((NL[ecke]*w[:,:,None]).sum(1))
+    e=np.sort(np.concatenate([f3[:,[0,1]],f3[:,[1,2]],f3[:,[2,0]]]),axis=1);geg=np.concatenate([f3[:,2],f3[:,0],f3[:,1]]);E,inv,anz=np.unique(e,axis=0,return_inverse=True,return_counts=True);inv=inv.reshape(-1);o=np.argsort(inv,kind='stable');st=np.cumsum(anz)-anz;zw=anz==2;Bg=np.column_stack([geg[o[st[zw]]],geg[o[st[zw]+1]]])
+    m=len(u);rand=np.zeros(m,bool);rand[E[anz==1].reshape(-1)]=True;print('  Stoff: %d Punkte, Kante %.1f mm'%(m,1000*np.linalg.norm(ruhe[E[:,0]]-ruhe[E[:,1]],axis=1).mean()))
+    # Spielraum: frei auf der Fläche, eng an Kragen, Säumen und unter Trägern
+    fr=np.ones(m);saum=np.ones(m);fest=np.where(~hemd_punkte(F,hemd,len(Y)))[0]
+    for Q,r0,mi in((a0[rand],.03,.3),(L[fest],.03,.06)):
+        if len(Q):
+            d=np.array([np.sqrt(((Q-x)**2).sum(1).min()) for x in a0]);saum=d if len(Q)==rand.sum() else saum;fr=np.minimum(fr,mi+(1-mi)*np.clip(d/r0,0,1))
+    # Wo Haut darunter sichtbar bleibt (Halsausschnitt, Ärmel), darf der Stoff nicht hinein
+    PH=haut[0];RH=einheit(haut[1]);nah=lambda X:(lambda z:(z[:,0].astype(int),z[:,1]))(np.array([(lambda q:(q.argmin(),q.min()**.5))(((PH-x)**2).sum(1)) for x in X]));tiefer=.001+.005*np.clip((nah(ruhe)[1]-.015)/.06,0,1)
+    GR=np.bincount(E.reshape(-1),minlength=m)[:,None];mit=lambda a:np.column_stack([np.bincount(E[:,0],a[E[:,1],j],m)+np.bincount(E[:,1],a[E[:,0],j],m) for j in range(a.shape[1])])/GR
+    for _ in range(12):fr,tiefer=mit(np.column_stack([fr,tiefer])).T # keine Stufen im Spielraum
+    A=np.concatenate([E,Bg]);l0=np.linalg.norm(ruhe[A[:,0]]-ruhe[A[:,1]],axis=1);l0[:len(E)]*=1+(weite-1)*np.minimum(fr[E[:,0]],fr[E[:,1]]);l0[len(E):]*=1.02
+    grad=np.bincount(A.reshape(-1),minlength=m).astype(float);rng=np.random.default_rng(2);x=a0+nn*(rng.standard_normal(m)*.0006)[:,None];v=np.zeros_like(x);k=np.where(np.arange(len(A))<len(E),1.,.07)
+    for s_ in range(schritte):
+        alt=x.copy();x=x+v*.965+np.array([0,-9.81*(1/90)**2*.35,0])*fr[:,None]
+        for _ in range(4):
+            d=x[A[:,1]]-x[A[:,0]];l=np.sqrt((d*d).sum(1))+1e-12;c=(k*.5*(1-l0/l))[:,None]*d;x=x+1.6*np.column_stack([np.bincount(A[:,0],c[:,j],m)-np.bincount(A[:,1],c[:,j],m) for j in range(3)])/grad[:,None]
+        q=x-a0;z=(q*nn).sum(1);ta=q-z[:,None]*nn;z=np.clip(z,-tiefer*fr,.022*fr);tl=np.sqrt((ta*ta).sum(1))+1e-12;ta*=np.minimum(1,.022*fr/tl)[:,None];x=a0+ta+z[:,None]*nn;v=(x-alt)*(.5 if s_>schritte*.8 else 1)
+    # weich gemittelte Verschiebung in die Form
+    d=x-a0;glatt=d
+    for _ in range(n*2):glatt=.5*glatt+.5*mit(glatt)
+    q=np.zeros((len(Y),3));c=np.zeros(len(Y));ei=w.max(1)>.999;vi=ecke[ei,w[ei].argmax(1)];q[vi]=glatt[ei];Ln=L+q;Yn=np.einsum('vij,vj->vi',np.linalg.inv(RM),Ln-tv)
+    a,b=nah(Yn);b=np.where((b<.03)&(c==0)&np.isin(np.arange(len(Y)),FI),np.clip(.0045-((Yn-PH[a])*RH[a]).sum(1),0,.02),0);Yn=Yn+RH[a]*b[:,None];Ln=pose(Yn)
+    nx=normalen(x,f3);hoehe=((x-a0)*nn).sum(1,keepdims=True);tiefe=np.zeros((m,1));g2=hoehe
+    for i in range(24):
+        g2=.5*g2+.5*mit(g2)
+        if i in(5,23):tiefe=tiefe+np.clip((g2-hoehe)/.004,-.6,1.2)
+    Nn=einheit(np.einsum('vij,vj->vi',RM,normalen(Yn,F[:,:,0])));S=1024;bild=np.zeros((S,S,3));bild[...,2]=1;sch=np.ones((S,S));ma=np.zeros((S,S),bool)
+    for i,q in enumerate(K):
+        t_=T[q[:,1]]*S-.5;a,b=np.floor(t_.min(0)-1).astype(int).clip(0,S-1),np.ceil(t_.max(0)+1).astype(int).clip(0,S-1);yy,xx=np.mgrid[a[1]:b[1]+1,a[0]:b[0]+1];e1,e2=t_[1]-t_[0],t_[2]-t_[0];de=e1[0]*e2[1]-e1[1]*e2[0]
+        if abs(de)<1e-9:continue
+        px,py=xx-t_[0,0],yy-t_[0,1];b1=(px*e2[1]-py*e2[0])/de;b2=(py*e1[0]-px*e1[1])/de;b0=1-b1-b2;ok=(b0>-.08)&(b1>-.08)&(b2>-.08);inn=(b0>=0)&(b1>=0)&(b2>=0);ok&=inn|~ma[yy,xx]
+        if not ok.any():continue
+        w3=np.stack([b0[ok],b1[ok],b2[ok]],1).clip(0,1);w3/=w3.sum(1,keepdims=True)
+        # Teildreieck und Gewichte darin
+        I=np.floor(w3*n-1e-9).clip(0,n-1).astype(int);fr_=w3*n-I;su=I.sum(1);auf=su==n-1
+        tab=TAB(n,nr);j=tab[0][I[:,0],I[:,1],I[:,2].clip(0,n)];g3=np.where(auf[:,None],fr_,1-fr_);ids=zu[i][j];g3=np.clip(g3,0,1);g3/=np.maximum(g3.sum(1,keepdims=True),1e-9)
+        ns=(nx[ids]*g3[:,:,None]).sum(1);ti=(tiefe[ids,0]*g3).sum(1)+.5*np.exp(-(((saum[ids]*g3).sum(1)-.017)/.0014)**2);nl=einheit((Nn[q[:,0]][None]*w3[:,:,None]).sum(1));P3=Ln[q[:,0]];d1,d2=P3[1]-P3[0],P3[2]-P3[0];Sv,Tv=einheit((d1*e2[1]-d2*e1[1])/de),einheit((d2*e1[0]-d1*e2[0])/de)
+        M=np.stack([np.broadcast_to(Sv,ns.shape),np.broadcast_to(Tv,ns.shape),nl],2);mn=np.linalg.solve(M+np.eye(3)*1e-9,ns[:,:,None])[:,:,0];mn[:,2]=np.maximum(mn[:,2],.15);mn[:,:2]*=1.2;bild[yy[ok],xx[ok]]=einheit(mn);sch[yy[ok],xx[ok]]=np.exp(-.42*ti);ma[yy[ok],xx[ok]]=True
+    return Yn,bild,ma,sch
+def hemd_punkte(F,hemd,n):
+    o=np.zeros(n,bool);o[F[:,:,0].reshape(-1)[hemd[F[:,:,1].reshape(-1)]]]=True;a=np.zeros(n,bool);a[F[:,:,0].reshape(-1)[~hemd[F[:,:,1].reshape(-1)]]]=True;return o&~a
+_tab={}
+def TAB(n,nr):
+    # Zu den drei abgerundeten Gewichten die Ecken des Teildreiecks
+    if n not in _tab:
+        o=np.zeros((n+1,n+1,n+1,3),int)
+        for i in range(n):
+            for j in range(n):
+                for k in range(n):
+                    if i+j+k==n-1:o[i,j,k]=[nr[i+1,j,k],nr[i,j+1,k],nr[i,j,k+1]]
+                    elif i+j+k==n-2:o[i,j,k]=[nr[i,j+1,k+1],nr[i+1,j,k+1],nr[i+1,j+1,k]]
+        _tab[n]=(o,)
+    return _tab[n]
 def baue(name):
     p=LEUTE[name];V=koerper(p);N,Tl,D,t=haltung(V);boden=stelle(V[:13380],W[:13380],D,t)[:,1].min();ab=np.array([0,-boden,0]);m10=lambda X:(X+ab)/10
     G=Datei();tex={};netze=[];EV=np.einsum('me,evc->mvc',MI,einheiten(p['rasse']))
@@ -233,7 +365,7 @@ def baue(name):
     # Kleidung zuerst: Sie sagt, welche Haut verdeckt ist
     weg=np.zeros(len(BV),bool);spaeter=[]
     for z in(p['zeug'],'shoes03'):
-        o=MH+'clothes/'+z;c,Y,T,F,g,_=teil('clothes',o,f'{o}/{z}.mhclo',0,0,0);weg[c['weg']]=1;m,u=netz(G,Y,T,F,g);m.update(kind='clothes',rough=.8,col='#ffffff',tr=False,ds=z!='shoes03',nrm=None,tex='textures/clothes-shoes03.webp')
+        o=MH+'clothes/'+z;c,Y,T,F,g,_=teil('clothes',o,f'{o}/{z}.mhclo',0,0,0);weg[c['weg']]=1
         if z!='shoes03':
             bild=Image.open(bilddatei(o,'diffuse')).convert('RGB').resize((1024,1024),Image.LANCZOS);px=np.asarray(bild).astype(float)/255;isl=inseln(F,len(T));hemd=np.zeros(len(T),bool);yv=np.zeros(len(T));yv[F[:,:,1].reshape(-1)]=Y[F[:,:,0].reshape(-1),1]
             taille=(N[ID['Hips'],1]+ab[1])/10+.02;maske=Image.new('L',(1024,1024));dr=ImageDraw.Draw(maske)
@@ -242,13 +374,16 @@ def baue(name):
             for f in F[:,:,1]:
                 if hemd[f[0]]:dr.polygon([tuple(T[j]*1024) for j in f],fill=255)
             mk=np.asarray(maske.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(1)))[...,None]/255.
-            # Hemd: Aufdrucke weg, übrig bleiben Schatten (AO) und feine Fäden. Die Farbe kommt im Spiel dazu
-            ao=bilddatei(o,'_ao');s=np.asarray(Image.open(ao).convert('L').resize((1024,1024),Image.LANCZOS)).astype(float)/255 if ao else np.ones((1024,1024));s=.35+.65*s/np.percentile(s[mk[...,0]>.5],90);rng=np.random.default_rng(1);y,x=np.mgrid[:1024,:1024]
-            garn=1+.05*np.sin(x*np.pi*.5)*np.sin(y*np.pi*.5)+.035*rng.standard_normal((1024,1024));gr=np.clip(s*garn*.72,0,1)[...,None]
+            Y,nb,nm,falt=falten(Y,T,F,g,hemd,np.array([m10(x) for x in N]).reshape(-1,3),(HX:=m10(stelle(V,W,D,t))[(k:=np.setdiff1d(np.unique(KB[:,:,0]),c['weg']))],normalen(m10(stelle(V,W,D,t)),KB[:,:,0])[k]));m,u=netz(G,Y,T,F,g)
+            # Hemd: Aufdrucke weg, übrig bleiben Schatten (AO) und die Tiefe der Falten. Farbe und Fäden kommen im Spiel dazu
+            ao=bilddatei(o,'_ao');s=np.asarray(Image.open(ao).convert('L').resize((1024,1024),Image.LANCZOS)).astype(float)/255 if ao else np.ones((1024,1024));s=.35+.65*s/np.percentile(s[mk[...,0]>.5],90);gr=np.clip(s*falt*.72,0,1)[...,None]
             bild=Image.fromarray((np.clip(px*(1-mk)+gr*mk,0,1)*255).astype('u1'));tn=f'kleid_{name}';tex[tn]=webp(bild,82);nf=bilddatei(o,'normal')
-            if nf:tex[tn+'_n']=webp(Image.open(nf).convert('RGB').resize((1024,1024),Image.LANCZOS),84);m['nrm']=tn+'_n'
+            # Hose: vorhandene Falten verstärkt. Beides im gleichen Maßstab, im Spiel normalScale 1
+            hn=np.asarray(Image.open(nf).convert('RGB').resize((1024,1024),Image.LANCZOS)).astype(float)/127.5-1 if nf else np.dstack([px*0,px*0+1])[...,:3];hn=einheit(hn*[2.6,-2.6,1]);nb=np.where(nm[...,None],nb,np.where(mk>.02,[0,0,1],hn))
+            tex[tn+'_n']=webp(Image.fromarray(((nb*.5+.5)*255).round().clip(0,255).astype('u1')),NQ);m['nrm']=tn+'_n';m['fal']=1
             hv=np.zeros((len(Y),3));hv[F[:,:,0].reshape(-1)[hemd[F[:,:,1].reshape(-1)]],0]=255;m['hm']=[G.leg(np.where(hemd[u[:,1]],255,0).astype('u1')),len(u)];m['tex']=tn
-        spaeter.append(m)
+        else:m,u=netz(G,Y,T,F,g)
+        m.update(dict(kind='clothes',rough=.8,col='#ffffff',tr=False,ds=z!='shoes03',nrm=None,tex='textures/clothes-shoes03.webp'),**{k:m[k] for k in('nrm','tex') if k in m});spaeter.append(m)
     F=KB[~weg[KB[:,:,0]].any(1)];X=m10(stelle(V,W,D,t));bd=BDV.copy()
     if not p.get('bart'):bd[:,0]=0
     bd[:,1]*=p.get('stirn',1)
@@ -257,8 +392,9 @@ def baue(name):
     m.update(kind='body',tex='haut_'+name,rough=.6,col='#e4dcd6' if 'african' in p['rasse'] else '#efded4',beard=[*(np.sqrt(hs**2.2)*.8).round(3).tolist(),p.get('bart',0)],fur=p.get('fur',0) if p.get('bart') else 0,hc=p['hf'],cz=float((N[ID['Head'],2])/10+.0533),us2=[.5,1]);netze.append(m)
     # Augen: Blick als Drehung um den Augapfel
     c,Y,T,F,g,_=teil('eyes',MH+'eyes/high-poly',MH+'eyes/high-poly/high-poly.mhclo',0,0,0);E=np.zeros((2,len(Y),3))
+    AU=[]
     for sx in(1,-1):
-        k=Y[:,0]*sx>0;ct=(Y[k].min(0)+Y[k].max(0))/2;q=Y[k]-ct;a=.36
+        k=Y[:,0]*sx>0;ct=(Y[k].min(0)+Y[k].max(0))/2;AU.append(ct);q=Y[k]-ct;a=.36
         E[0][k]=np.stack([q[:,0]*np.cos(a)+q[:,2]*np.sin(a),q[:,1],-q[:,0]*np.sin(a)+q[:,2]*np.cos(a)],1)-q;E[1][k]=np.stack([q[:,0],q[:,1]*np.cos(a)-q[:,2]*np.sin(a),q[:,1]*np.sin(a)+q[:,2]*np.cos(a)],1)-q
     m,u=netz(G,Y,T,F,g,E);ab_=np.asarray(Image.open(MH+f"eyes/materials/{p['auge']}_eye.png").convert('RGBA').resize((512,512),Image.LANCZOS)).astype(float);gr_=ab_[...,:3].mean(-1,keepdims=True);ab_[...,:3]=gr_+(ab_[...,:3]-gr_)*(.75 if 'brown' in p['auge'] else .42);tex['auge_'+name]=webp(Image.fromarray(ab_.clip(0,255).astype('u1')),86);m.update(kind='eyes',tex='auge_'+name,rough=.12,col='#ffffff',tr=True,ds=True,nrm=None);netze.append(m)
     for art,o,tn,col,k in(('teeth','teeth/teeth_base','textures/teeth-teeth_base.webp','#ffffff',{}),('tongue','tongue/tongue01','textures/tongue-tongue01.webp','#ffffff',{}),('eyelashes','eyelashes/eyelashes01','textures/eyelashes-eyelashes01.webp','#2a1f1a',dict(tr=True,ds=True)),('eyebrows','eyebrows/'+p['braue'],None,p['hf'],dict(tr=True,ds=True))):
@@ -266,11 +402,12 @@ def baue(name):
         if not tn:
             tn='braue_'+name;b=Image.open(bilddatei(d,'.png')).convert('RGBA').resize((256,256),Image.LANCZOS);q=np.asarray(b).copy();q[...,:3]=np.clip(q[...,:3].astype(float).mean(-1,keepdims=True)/max(q[...,:3][q[...,3]>99].mean(),1)*150,0,255);tex[tn]=webp(Image.fromarray(q),86)
         m.update(dict(kind=art,tex=tn,rough=.8,col=col,tr=False,ds=False,nrm=None),**k);netze.append(m)
-    d=MH+'hair/'+p['haar'];c,Y,T,F,g,_=teil('hair',d,glob.glob(d+'/*.mhclo')[0],0,0,0);m,u=netz(G,Y,T,F,g)
-    # Haarfarbe aus der Textur nehmen: fast weiß mit Strähnen, gefärbt wird im Spiel
-    b=Image.open(bilddatei(d,'diffuse')).convert('RGBA').resize((1024,1024),Image.LANCZOS);q=np.asarray(b).astype(float);l=q[...,:3]@[.3,.55,.15];k=(q[...,3]>128)&(l>14);tief=np.asarray(Image.fromarray(np.where(k,l,np.median(l[k])).astype('u1')).filter(ImageFilter.GaussianBlur(24))).astype(float)
-    r=np.log((l+6)/(tief+6));r*=.24/max(r[k].std(),.02);l=np.clip((.62+.38*np.clip(tief/np.percentile(tief[k],90),0,1))*np.exp(r.clip(-1,.6))*.72,0,1)*255 # überall gleich starke Strähnen
-    tex['haar_'+name]=webp(Image.fromarray(np.dstack([l,l,l,q[...,3]]).astype('u1')),66,alpha_quality=50);m.update(kind='hair',tex='haar_'+name,rough=.55,col=p['hf'],tr=True,ds=True,nrm=None);netze.append(m)
+    d=MH+'hair/'+p['haar'];c,Y,T,F,g,_=teil('hair',d,glob.glob(d+'/*.mhclo')[0],0,0,0)
+    if p.get('pony'):Y=ponyhoch(Y,X[:13380],normalen(X,KB[:,:,0]),AU,p['pony'])
+    # Lockenkopf aus vielen Karten: Licht wie auf einer Kugel, sonst sieht man jede Karte
+    ku=Y-Y.mean(0)+[0,.03,0] if p.get('kraus') else None;m,u=netz(G,Y,T,F,g,N=None if ku is None else ku/np.linalg.norm(ku,axis=1,keepdims=True));m['ku']=ku is not None
+    l,al,c2,s2=haarbild(bilddatei(d,'diffuse'),p.get('kraus',0));q=np.dstack([l,l,l,al]);m['st']=[G.leg(strich(Y,T,F,u,c2,s2)),len(u)*4]
+    tex['haar_'+name]=webp(Image.fromarray((q.clip(0,1)*255).astype('u1')),HQ-24*(p.get('kraus',0)>0),alpha_quality=50);m.update(kind='hair',tex='haar_'+name,rough=.55,col=p['hf'],tr=True,ds=True,nrm=None);netze.append(m)
     netze+=spaeter;z=gzip.compress(bytes(G.b),9,mtime=0);kopf=dict(name=name,g=p['g'],bones=[dict(n=n,p=q,h=m10(N[i]).round(5).tolist(),t=m10(Tl[i]).round(5).tolist()) for i,(n,q) in enumerate(BONES)],meshes=netze,form=len(z),bilder={k:len(v) for k,v in tex.items()})
     k=json.dumps(kopf,separators=(',',':')).encode();os.makedirs(R+'leute',exist_ok=True);dat=struct.pack('<I',len(k))+k+z+b''.join(tex.values());open(R+f'leute/{name}.bin','wb').write(dat)
     print(name,'%.2f m'%(m10(V[:13380])[:,1].max()-m10(V[:13380])[:,1].min()),'Punkte',[(q['kind'],q['n']) for q in netze],'KB',len(dat)//1024,'Form',len(z)//1024,{a:len(b)//1024 for a,b in tex.items()})
