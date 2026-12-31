@@ -6,6 +6,7 @@ ORD=sys.argv[1];os.makedirs(f'{OUT}/{ORD}',exist_ok=True)
 # Name: (Plätze, Sekunden bis zum Foto, {Kamera: (Ort, Blickziel, Öffnung)})
 K={
  'runde':(8,4,{'gast':((30,75,-40),(0,45,-150),34),'nah':((25,58,-92),(0,52,-150),22),'tisch':((60,60,60),(0,0,-40),40),'raum':((0,70,190),(0,35,-150),60)}),
+ 'letzter':(8,4,{}),
 }
 for w in sys.argv[2:] or K:
     id,_,n2=w.partition(':');n,sek,kam=K[id];n=int(n2 or n) # runde:16 = mit 16 Plätzen

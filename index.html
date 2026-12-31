@@ -1469,6 +1469,7 @@
     <script src="leute.js?v=5"></script>
     <script src="spiele/rundtisch.js?v=5"></script>
     <script src="spiele/runde.js?v=5"></script>
+    <script src="spiele/letzter.js?v=5"></script>
     <script src="game.js?v=5"></script>
     <script>
       (function check() {
@@ -1492,7 +1493,7 @@
             if (!window.DFFlug) await add("flug.js");
             if (!window.DFLeute) await add("leute.js");
             if (!window.DFRundtisch) await add("spiele/rundtisch.js");
-            for (const n of ["runde"]) if (!DFGames.get(n)) await add("spiele/" + n + ".js"); // weitere Spielarten hier ergänzen
+            for (const n of ["runde", "letzter"]) if (!DFGames.get(n)) await add("spiele/" + n + ".js"); // weitere Spielarten hier ergänzen
             await add("game.js");
           }
           check();
