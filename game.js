@@ -3207,7 +3207,8 @@ th.length > 1
     }
     if (!count(0) || !count(1)) return;
     spielZu();
-    const wer = DFPlaetze.wahl(net.players, 4, 2),
+    const da = net.players.filter((p) => live(p.id)), // wer offline ist, bekommt keinen Platz, solange andere warten
+      wer = DFPlaetze.wahl(da.some((p) => !p.k) && da.some((p) => p.k) && net.players.length > 4 ? da : net.players, 4, 2),
       a = wer.filter((p) => p.k == 0),
       b = wer.filter((p) => p.k == 1);
     if (net.players.length > 4) {

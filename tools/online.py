@@ -62,7 +62,7 @@ with Tisch(N) as t:
     if act=='over':
         [t.bild(i,f'n{N}_sieg{i}') for i in (0,1)]
         P[0].click('#nm');t.warte(lambda:all(t.js(i,'!net.run') for i in alle()),'zurück in der Lobby')
-        t.dazu('Dora');t.tick(1);P[0].click('#onstart')
+        t.dazu('Dora');t.tick(1);t.P[0].click('#ongames .card:nth-child(1)');t.warte(lambda:t.js(len(P)-1,'net.g')=='deckel','Wahl');P[0].click('#onstart') # zu fünft schlägt die Lobby die Große Runde vor
         try:t.warte(lambda:all(t.js(i,'!!G&&!!net.run') for i in alle()),'neue Partie')
         except AssertionError:print([t.js(i,"JSON.stringify({me:myName(),g:!!G,run:net.run,seats:net.seats,p:net.players,host:amHost(),setup:!$('setup').hidden,s:$('onstart').disabled})") for i in alle()]);t.bild(0,'n_fehl');raise
         t.tick(2);gleich('neue Partie');print('neue Partie mit Dora',t.js(len(P)-1,'S.names+""'))

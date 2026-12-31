@@ -18,7 +18,7 @@ const DFFeld = (() => {
       FLASCHE_X: 11,
       FLASCHE_Z: 88,
       KREIS_R: 7, // runde Aussparung für die Flasche
-      THEKE_T: 6, // Tiefe der Theke
+      THEKE_T: 3, // Tiefe der Theke
       ECKE: 28.5, // Schenkel des Eckdreiecks
       START: 9.5, // Abstand des Startplatzes von beiden Kanten
       LINIE: 1.2, // Trennlinie zwischen den Feldern
@@ -196,7 +196,7 @@ const DFFeld = (() => {
         linie(GELB, 0.6);
       }
       feld(FELD[4], ROT, null, 1);
-      text("Theke", 0, M.FLASCHE_Z, 2.8, "#fff0cc", 1.5);
+      text("Theke", 0, M.FLASCHE_Z, 2.7, "#fff0cc", 1.15);
       g.restore();
     }
     // Schriftzug
