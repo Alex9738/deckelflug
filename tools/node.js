@@ -18,6 +18,7 @@ const box = {
 };
 box.window = box;
 vm.createContext(box);
+vm.runInContext(fs.readFileSync(root + "/spiele/plaetze.js", "utf8"), box);
 vm.runInContext(fs.readFileSync(root + "/spiele.js", "utf8"), box);
 let src = fs.readFileSync(root + "/game.js", "utf8");
 const i = src.lastIndexOf("}");
@@ -27,4 +28,5 @@ setTimeout(() => {
   box.__ev(fs.readFileSync(__dirname + "/sim.js", "utf8"));
   const r = box.__ev(process.argv[2]);
   console.log(typeof r == "string" ? r : JSON.stringify(r));
+  process.exit(0); // sonst hält der Takt der Seite node offen
 }, 30);

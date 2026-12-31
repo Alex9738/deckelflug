@@ -270,6 +270,8 @@ DFGames.add({
       g.textAlign = "center";
       g.textBaseline = "middle";
       const lg = Math.min(20, F * 0.19);
+      g.save();
+      g.rotate(-M.w(Math.max(0, ich))); // jeder liest den Schriftzug von seinem Platz aus
       g.font = big(lg);
       g.fillStyle = "rgba(0,0,0,.4)";
       g.fillText("Deckelflug", 0.5, 0.6);
@@ -277,6 +279,7 @@ DFGames.add({
       g.globalAlpha = 0.85;
       g.fillText("Deckelflug", 0, 0);
       g.globalAlpha = 1;
+      g.restore();
       pl.forEach((p, i) => {
         const z = ziel[i],
           l = los[i],
@@ -505,10 +508,12 @@ DFGames.add({
     const schild = pl.map((p, i) => {
       if (i == ich) return null;
       const e = document.createElement("div"),
-        b = document.createElement("b");
+        b = document.createElement("b"),
+        m = document.createElement("span");
+      m.textContent = p.name;
       e.className = "rname";
       e.style.setProperty("--t", a.COL[i]);
-      e.append(p.name, b);
+      e.append(m, b);
       ui.append(e);
       return { e, b };
     });
@@ -751,7 +756,7 @@ DFGames.add({
           fov = 46,
           tv = Math.tan((fov * Math.PI) / 360),
           hoch = as < 1 ? 1.02 : 0.82, // Blickwinkel von oben
-          ab = Math.max((TR + 3) / (tv * as), (TR * Math.sin(hoch) + 34) / (tv * 0.86)),
+          ab = Math.max((TR + 3) / (tv * as), (TR * Math.sin(hoch) + 34) / (tv * (as < 1 ? 0.86 : 0.76))),
           nah = drag && n > 8 && d ? 0.72 : 1,
           w = ich >= 0 ? M.w(ich) : calm ? 0.4 : mt * 0.05,
           zx = nah < 1 ? (los[ich].x + Math.sin(d.w) * d.p * WEIT * 0.5) * 0.5 : 0,
@@ -766,7 +771,7 @@ DFGames.add({
           L: V(zx, 0, zz),
           zoom: fov,
           rate: 5,
-          o: as < 1 ? 0.03 : 0.02,
+          o: as < 1 ? 0.03 : 0.07, // im Querformat Platz für den Hinweis unten
         });
       },
       end() {

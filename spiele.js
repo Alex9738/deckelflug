@@ -65,7 +65,7 @@ window.DFGames = (() => {
     if (!players.some((p) => p.id == me)) {
       const z = document.createElement("p");
       z.className = "zuschauer";
-      z.textContent = "Du schaust zu. In der nächsten Partie bist du dran.";
+      z.textContent = "Du schaust zu, gleich wird gewechselt";
       ui.append(z);
     }
     $("gui").replaceChildren(ui);

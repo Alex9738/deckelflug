@@ -4,7 +4,7 @@ DFGames.add({
   id: "curling",
   name: "Kneipen-Curling",
   min: 1,
-  max: 4,
+  max: 8,
   teams: true,
   leute: true,
   kurz: "Volle Biergläser über den Tresen ins Ziel schieben. Wer zu fest schiebt, verschüttet. Das Team wischt die Bahn frei.",
@@ -51,7 +51,7 @@ DFGames.add({
         return l.length ? l[num() % l.length] : null;
       },
       ich = () => dran()?.id == a.me && s.ph == "ziel",
-      name = (k) => leute(k).map((p) => p.name).join(" + ") || "Computer";
+      name = (k) => (leute(k).length > 2 ? ["Team Blau", "Team Rot"][k] : leute(k).map((p) => p.name).join(" + ") || "Computer");
     const neu = () => {
       s.dirt = [];
       // Klebrige Streifen quer über die Bahn, in der Mitte dichter
@@ -251,7 +251,7 @@ q = me.z > ZZ && v2 / 2 < arbeit(me.x, me.z, Math.atan2(me.vx, -me.vz), me.z - Z
           w = x == y ? -1 : x > y ? 0 : 1;
         a.event({ sieg: w });
         return a.finish({
-          title: w < 0 ? "Unentschieden!" : name(w) + (leute(w).length > 1 ? " gewinnen!" : " gewinnt!"),
+          title: w < 0 ? "Unentschieden!" : name(w) + (leute(w).length == 2 ? " gewinnen!" : " gewinnt!"),
           text: any(["Der Wirt wischt den Rest auf.", "Der Tresen klebt, die Stimmung stimmt.", "Letzte Bestellung, bitte."]),
           rows: [0, 1].sort((p, q) => s.pts[q] - s.pts[p]).map((k) => ({ name: name(k), val: s.pts[k], col: a.COL[k] })),
         });

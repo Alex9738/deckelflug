@@ -2946,7 +2946,7 @@
     const D = DFGames.get(net.g);
     if (D.create) {
       const da = net.players.filter((p) => live(p.id)), // wer offline ist, bekommt keinen Platz, solange andere warten
-        wer = DFPlaetze.wahl(da.length > 1 ? da : net.players, D.tisch ? net.N : D.max),
+        wer = DFPlaetze.wahl(da.length > 1 ? da : net.players, D.tisch ? net.N : D.max, D.teams ? D.max / 2 : undefined),
         l = wer.map(({ id, name, k }) => ({ id, name, k })),
         pl = D.tisch ? DFPlaetze.auffuellen(l, net.N) : l,
         r = DFNet.id();

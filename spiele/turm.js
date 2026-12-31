@@ -5,7 +5,7 @@ DFGames.add({
   id: "turm",
   name: "Wackelturm",
   min: 1,
-  max: 4,
+  max: 6,
   leute: true,
   kurz: "Reihum einen Stein ziehen und oben drauflegen. Die anderen pusten, rütteln am Tisch oder schicken eine Taube.",
   regeln: [

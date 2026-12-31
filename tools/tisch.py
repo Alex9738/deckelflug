@@ -39,7 +39,7 @@ class Tisch:
         p.on('pageerror',lambda e:s.err.append(name+': '+str(e)+(e.stack or '')[:500]));p.on('console',lambda m:s.err.append(name+': '+m.text[:300]) if m.type=='error' and 'GL Driver' not in m.text else 0)
         p.add_init_script(WS+('' if s.netz else f"window.DF_BROKER=['ws://127.0.0.1:{s.port}/mqtt'];")+('' if s.echt else RAF));p.route('**/game.js*',lambda r:r.fulfill(body=s.src,content_type='text/javascript'))
         if not s.echt:p.route('**/mqtt.min.js',MQTT)
-        p.goto(s.link);s.lade(p);p.fill('#onn',name);p.click('#ongo');p.wait_for_selector('#onroom:not([hidden])');s.P.append(p)
+        p.goto(s.link);s.lade(p);p.fill('#onn',name);p.click('#ongo');p.wait_for_function("__ev('!!net&&net.in')",polling=50);s.P.append(p)
         if len(s.P)==1:s.link=p.evaluate('location.href')
         return p
     def js(s,i,c):return s.P[i].evaluate('c=>__ev(c)',c)

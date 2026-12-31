@@ -5,7 +5,7 @@ DFGames.add({
   id: "golf",
   name: "Betrunkenes Minigolf",
   min: 1,
-  max: 4,
+  max: 8,
   sprung: 45,
   kurz: "Mit dem Ball quer durch die WG-Party bis in den Hausschuh. Die Katze klaut Bälle, und mit jedem Schlag schwankst du mehr.",
   regeln: [
@@ -116,7 +116,8 @@ DFGames.add({
       ruht = (i) => s.b[i] && !s.b[i].f && !s.b[i].g && Math.hypot(B[i].vx, B[i].vz) < 0.01;
     function aufbau() {
       const [x, z] = Z().start;
-      B = pl.map((_, i) => ({ x: x + (i - (pl.length - 1) / 2) * 7, z, vx: 0, vz: 0 }));
+      const br = pl.length > 4 ? Math.ceil(pl.length / 2) : pl.length; // ab fünf in zwei Reihen
+      B = pl.map((_, i) => ({ x: x + ((i % br) - (br - 1) / 2) * (br < pl.length ? 9 : 7), z: z - Math.floor(i / br) * 9, vx: 0, vz: 0 }));
       s.b = pl.map(() => ({ s: 0, f: 0, g: 0 }));
       s.k = { p: "schlaf", b: -1 };
       K = { x: Z().katze[0], z: Z().katze[1], a: 0.6, t: 9 + Math.random() * 4 };
